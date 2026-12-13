@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="organic-title organic-desc">
+  <title id="organic-title">Organic Waste Composting Cycle Diagram</title>
+  <desc id="organic-desc">Visual comparison showing how aerobic composting combines green nitrogen food scraps, brown carbon leaves, oxygen, and moisture to create living soil instead of landfill methane.</desc>
+  <rect width="960" height="440" rx="16" fill="#f6f7f4" />
+  <rect x="24" y="24" width="912" height="68" rx="10" fill="#0d3a2a" />
+  <text x="48" y="56" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">Organic Waste Cycle: Aerobic Compost vs. Landfill Methane</text>
+  <text x="48" y="78" fill="#a7f3d0" font-family="system-ui, -apple-system, sans-serif" font-size="13">Balance Nitrogen (Greens) + Carbon (Browns) + Oxygen + Moisture</text>
+
+  <!-- Greens -->
+  <rect x="24" y="116" width="210" height="236" rx="12" fill="#ffffff" stroke="#166534" stroke-width="2" />
+  <rect x="40" y="132" width="178" height="36" rx="8" fill="#dcfce7" />
+  <text x="129" y="155" text-anchor="middle" fill="#166534" font-family="system-ui, sans-serif" font-size="15" font-weight="700">1. Greens (Nitrogen)</text>
+  <text x="40" y="198" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Fruit &amp; vegetable peels</text>
+  <text x="40" y="222" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Coffee grounds &amp; tea</text>
+  <text x="40" y="246" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Fresh garden clippings</text>
+  <text x="40" y="280" fill="#991b1b" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Keep out of basic home bins:</text>
+  <text x="40" y="302" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Meat, dairy, oils, pet waste</text>
+  <text x="40" y="324" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">No plastic bags or stickers</text>
+
+  <!-- Plus sign -->
+  <text x="249" y="242" text-anchor="middle" fill="#14533c" font-family="system-ui, sans-serif" font-size="26" font-weight="700">+</text>
+
+  <!-- Browns -->
+  <rect x="266" y="116" width="210" height="236" rx="12" fill="#ffffff" stroke="#92400e" stroke-width="2" />
+  <rect x="282" y="132" width="178" height="36" rx="8" fill="#fef3c7" />
+  <text x="371" y="155" text-anchor="middle" fill="#92400e" font-family="system-ui, sans-serif" font-size="15" font-weight="700">2. Browns (Carbon)</text>
+  <text x="282" y="198" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Dry fallen leaves</text>
+  <text x="282" y="222" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Shredded plain cardboard</text>
+  <text x="282" y="246" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Untreated sawdust / twigs</text>
+  <text x="282" y="280" fill="#78350f" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Why Browns Matter:</text>
+  <text x="282" y="302" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Absorbs excess moisture</text>
+  <text x="282" y="324" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Creates air pockets &amp; stops odor</text>
+
+  <!-- Arrow -->
+  <line x1="482" y1="234" x2="500" y2="234" stroke="#14533c" stroke-width="3" />
+  <polygon points="500,227 512,234 500,241" fill="#14533c" />
+
+  <!-- Air & Moisture -->
+  <rect x="514" y="116" width="204" height="236" rx="12" fill="#ffffff" stroke="#1d4ed8" stroke-width="2" />
+  <rect x="530" y="132" width="172" height="36" rx="8" fill="#dbeafe" />
+  <text x="616" y="155" text-anchor="middle" fill="#1e3a8a" font-family="system-ui, sans-serif" font-size="15" font-weight="700">3. Air &amp; Moisture</text>
+  <circle cx="616" cy="212" r="28" fill="#ebf2ee" stroke="#1d4ed8" stroke-width="2" />
+  <text x="616" y="217" text-anchor="middle" fill="#1e3a8a" font-family="system-ui, sans-serif" font-size="13" font-weight="700">O2 + H2O</text>
+  <text x="530" y="268" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Turn pile for airflow</text>
+  <text x="530" y="292" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Damp sponge moisture</text>
+  <text x="530" y="316" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Prevents methane buildup</text>
+
+  <!-- Arrow -->
+  <line x1="724" y1="234" x2="742" y2="234" stroke="#14533c" stroke-width="3" />
+  <polygon points="742,227 754,234 742,241" fill="#14533c" />
+
+  <!-- Finished Compost -->
+  <rect x="756" y="116" width="180" height="236" rx="12" fill="#ffffff" stroke="#14533c" stroke-width="2" />
+  <rect x="772" y="132" width="148" height="36" rx="8" fill="#14533c" />
+  <text x="846" y="155" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="15" font-weight="700">4. Living Soil</text>
+  <ellipse cx="846" cy="212" rx="46" ry="24" fill="#78350f" />
+  <text x="846" y="217" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="700">COMPOST</text>
+  <text x="772" y="268" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Feeds gardens &amp; crops</text>
+  <text x="772" y="292" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Retains soil water</text>
+  <text x="772" y="316" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Cuts landfill volume</text>
+
+  <rect x="24" y="372" width="912" height="44" rx="8" fill="#ebf2ee" stroke="#d4dfd9" />
+  <text x="44" y="399" fill="#14533c" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Attribution: Original Infographic by SMSI (CC BY 4.0) — Global Environmental Education Platform</text>
+</svg>

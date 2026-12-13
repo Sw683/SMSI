@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Visual &amp; Expanded Learning Hub | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <span>Visual &amp; Expanded Modules</span>
+      </nav>
+      <p class="eyebrow">Level 1 &bull; Global Environmental Knowledge</p>
+      <h1>SMSI Visual Educational Learning System</h1>
+      <p class="hero-subtitle">
+        Ten comprehensive modules covering universal environmental science, original SVG
+        infographics, cited statistics, real-world case studies, safety guidance, 5R
+        hierarchies, FAQs, glossaries, and interactive quizzes.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="separation-banner" role="note">
+        <strong>Global vs. Country-Specific Separation:</strong>
+        These Level 1 modules teach environmental principles valid everywhere on Earth.
+        Always pair them with <a href="{{ url_for('global_resources') }}">Official Government Agencies in the Global Resource Directory</a>
+        before deciding local collection bin colors or legal disposal channels.
+      </div>
+
+      {% if db_error %}
+        <div class="card error-card">
+          <h2>Database Connection Issue</h2>
+          <p>{{ db_error }}</p>
+        </div>
+      {% else %}
+        <header class="section-header">
+          <h2>Core Visual Learning Modules (4 Topics)</h2>
+          <p>Fetched live from MongoDB collection <code>global_knowledge_modules</code>.</p>
+        </header>
+
+        <div class="visual-modules-grid">
+          {% for mod in visual_modules %}
+            <article class="card visual-module-card accent-{{ mod.accent }}">
+              <div class="module-card-top">
+                <span class="pill-tag">{{ mod.short_name }}</span>
+                <span class="module-category-label">{{ mod.category }}</span>
+              </div>
+
+              {% if mod.diagrams %}
+                <div class="module-thumb-wrap">
+                  <img
+                    src="{{ mod.diagrams[0].image_url }}"
+                    alt="{{ mod.diagrams[0].alt_text }}"
+                    class="module-thumb-img"
+                    loading="lazy"
+                  />
+                </div>
+              {% endif %}
+
+              <h3>{{ mod.title }}</h3>
+              <p>{{ mod.summary }}</p>
+
+              <div class="module-card-footer">
+                <span class="module-meta-pill">
+                  {{ mod.tutorial_steps | length }} Steps &bull;
+                  {{ mod.diagrams | length }} SVG Diagram &bull;
+                  {{ mod.quiz | length }} Quiz Questions
+                </span>
+                <a
+                  href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+                  class="btn btn-dark"
+                >
+                  Open Module &rarr;
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+
+        {% if additional_modules %}
+          <header class="section-header sub-header">
+            <h2>Specialized Waste-Stream Modules (6 Topics)</h2>
+            <p>
+              Deep-dive modules for municipal, healthcare, construction, agricultural,
+              battery, and industrial waste streams—each with an original SVG infographic and quiz.
+            </p>
+          </header>
+
+          <div class="visual-modules-grid">
+            {% for mod in additional_modules %}
+              <article class="card visual-module-card accent-{{ mod.accent }}">
+                <div class="module-card-top">
+                  <span class="pill-tag">{{ mod.short_name }}</span>
+                  <span class="module-category-label">{{ mod.category }}</span>
+                </div>
+
+                {% if mod.diagrams %}
+                  <div class="module-thumb-wrap">
+                    <img
+                      src="{{ mod.diagrams[0].image_url }}"
+                      alt="{{ mod.diagrams[0].alt_text }}"
+                      class="module-thumb-img"
+                      loading="lazy"
+                    />
+                  </div>
+                {% endif %}
+
+                <h3>{{ mod.title }}</h3>
+                <p>{{ mod.summary }}</p>
+
+                <div class="module-card-footer">
+                  <span class="module-meta-pill">
+                    {{ mod.tutorial_steps | length }} Steps &bull;
+                    {{ mod.diagrams | length }} SVG Diagram &bull;
+                    {{ mod.quiz | length }} Quiz Questions
+                  </span>
+                  <a
+                    href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+                    class="btn btn-dark"
+                  >
+                    Open Module &rarr;
+                  </a>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if other_modules %}
+          <header class="section-header sub-header">
+            <h3>Additional Published Global Modules</h3>
+            <p>Foundational text modules also stored in <code>global_knowledge_modules</code>.</p>
+          </header>
+
+          <div class="levels-grid">
+            {% for mod in other_modules %}
+              <article class="card">
+                <span class="pill-tag">{{ mod.category }}</span>
+                <h4>{{ mod.title }}</h4>
+                <p>{{ mod.summary }}</p>
+                <p class="mt-sm">
+                  <a href="{{ url_for('education_module_detail', slug=mod.slug) }}" class="module-link">
+                    Read Module &rarr;
+                  </a>
+                </p>
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

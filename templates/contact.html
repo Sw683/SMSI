@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Contact | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <span>Contact</span>
+      </nav>
+      <h1>Contact &amp; Official Inquiries</h1>
+      <p class="hero-subtitle">Transparent status of SMSI community communication channels.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="card">
+        <h2>Planned Communication Channels</h2>
+        <p>
+          SMSI is currently in active Phase 2 development. To follow strict accuracy and
+          privacy practices, we do not publish placeholder email addresses, unverified phone
+          numbers, or residential addresses.
+        </p>
+        <p class="mt-sm">
+          Community feedback, misleading-content reporting, and translation review queues
+          will be introduced directly inside authenticated platform features in upcoming
+          community phases.
+        </p>
+        <p class="mt-md">
+          For immediate official disposal guidance in your country, consult our verified
+          <a href="{{ url_for('global_resources') }}">Global Resource Directory</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+{% endblock %}

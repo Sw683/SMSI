@@ -1,0 +1,69 @@
+{
+  "_meta": {
+    "language_code": "en",
+    "language_name": "English",
+    "direction": "ltr",
+    "reviewed": true,
+    "review_note": "Primary launch language maintained with human verification."
+  },
+  "brand": {
+    "name": "SMSI",
+    "tagline": "Global Environmental Education & Waste-Management Community",
+    "vision": "Connecting People Worldwide to Share Knowledge and Build a Cleaner Planet.",
+    "mission": "One Planet. Shared Responsibility. Cleaner Future."
+  },
+  "nav": {
+    "home": "Home",
+    "visual_modules": "Visual Modules",
+    "resources": "Global Resources",
+    "education": "Global Education",
+    "countries": "Country Guides",
+    "ideas": "Global Ideas",
+    "support": "Open Access & Support",
+    "language_label": "Language"
+  },
+  "hero": {
+    "eyebrow": "Global Environmental Knowledge Network",
+    "title": "Connecting People Worldwide to Share Knowledge and Build a Cleaner Planet.",
+    "subtitle": "Learn universal waste-management principles, explore country-specific disposal rules, and share practical local solutions with a privacy-first global community.",
+    "cta_primary": "Explore Global Curriculum",
+    "cta_secondary": "Browse Country Systems"
+  },
+  "education_section": {
+    "heading": "Two-Level Global Educational System",
+    "intro": "Waste segregation rules differ from Berlin to Bengaluru to Tokyo. SMSI teaches universal science first, then pairs it with local municipal rules."
+  },
+  "pillars_section": {
+    "heading": "Eight Core Waste Management Pillars",
+    "intro": "Structured environmental education designed for households, students, educators, and community organizers worldwide."
+  },
+  "countries_section": {
+    "heading": "Built for Every Country Worldwide",
+    "intro": "Registration and knowledge sharing are open globally. Here is our initial multi-region catalog — expandable to every nation and territory.",
+    "disclaimer": "Always verify final collection schedules with your local municipality; SMSI never assumes sorting rules are identical everywhere."
+  },
+  "community_section": {
+    "heading": "Global Ideas & Privacy-First Community",
+    "intro": "Share practical solutions using Country (required) and optional State/Province or City — never exact home addresses.",
+    "filters_heading": "Planned Global Discovery Filters"
+  },
+  "multilingual_section": {
+    "heading": "Multilingual & Review-First Architecture",
+    "intro": "Launching in English with Unicode, right-to-left (RTL) readiness, and community translation review prepared for eight additional global languages.",
+    "review_policy": "Automatic translations are never treated as final; every translated guide supports community correction and human review."
+  },
+  "support_section": {
+    "heading": "Keeping Environmental Education Free Worldwide",
+    "intro": "SMSI is committed to keeping environmental learning open and accessible without paywalls.",
+    "payment_notice": "Optional multi-currency support and transparent donation records are planned in our roadmap. Real payments remain disabled until proper legal and payment-provider configuration is complete."
+  },
+  "status_bar": {
+    "utc_label": "Server UTC Reference",
+    "local_label": "Your Local Time",
+    "api_label": "Backend API Status"
+  },
+  "footer": {
+    "copyright": "SMSI Global Platform — Built openly step by step.",
+    "privacy_note": "Privacy-first profiles: no residential street addresses are ever collected or published."
+  }
+}

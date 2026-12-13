@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <!-- ========================================================================
+       1. HERO SECTION
+       ======================================================================== -->
+  <section class="hero-section">
+    <div class="container hero-layout">
+      <div class="hero-copy">
+        <p class="eyebrow">{{ t.hero.eyebrow }}</p>
+        <h1>{{ t.hero.title }}</h1>
+        <p class="hero-subtitle">{{ t.hero.subtitle }}</p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{{ url_for('education_hub') }}">Explore Visual Modules</a>
+          <a class="btn btn-secondary" href="{{ url_for('global_resources') }}">Global Resource Directory</a>
+          <a class="btn btn-secondary" href="#countries">{{ t.hero.cta_secondary }}</a>
+        </div>
+      </div>
+
+      <aside class="hero-panel" aria-label="Platform status and global time check">
+        <p class="panel-label">Brand Mission</p>
+        <p class="panel-mission">{{ app_mission }}</p>
+
+        <dl class="status-list">
+          <div class="status-row">
+            <dt>{{ t.status_bar.utc_label }}</dt>
+            <dd id="server-utc-time" data-utc="{{ server_utc_now }}">{{ server_utc_now }}</dd>
+          </div>
+          <div class="status-row">
+            <dt>{{ t.status_bar.local_label }}</dt>
+            <dd id="visitor-local-time">Detecting browser timezone...</dd>
+          </div>
+          <div class="status-row">
+            <dt>{{ t.status_bar.api_label }}</dt>
+            <dd id="api-health-status" class="status-badge">Checking /api/health...</dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       2. TWO-LEVEL GLOBAL EDUCATIONAL SYSTEM, VISUAL MODULES & SPECIALIZED TOPICS
+       ======================================================================== -->
+  <section id="education" class="section">
+    <div class="container">
+      <header class="section-header">
+        <h2>{{ t.education_section.heading }}</h2>
+        <p>{{ t.education_section.intro }}</p>
+      </header>
+
+      <div class="levels-grid">
+        {% for item in education_levels %}
+          <article class="card level-card">
+            <span class="pill-tag">Level {{ item.level }}</span>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.summary }}</p>
+          </article>
+        {% endfor %}
+      </div>
+
+      <!-- Featured Core Visual Learning Modules -->
+      <header class="section-header sub-header">
+        <h3>Visual Learning Modules (Infographics, Tutorials, Citations &amp; Quizzes)</h3>
+        <p>
+          Explore our four core visual learning modules loaded from MongoDB
+          <code>global_knowledge_modules</code>, expanded with lifecycle science,
+          cited statistics, case studies, FAQs, glossaries, and quizzes.
+        </p>
+      </header>
+
+      {% if modules_db_error %}
+        <p class="callout-note">{{ modules_db_error }}</p>
+      {% elif visual_modules %}
+        <div class="visual-modules-grid">
+          {% for mod in visual_modules %}
+            <article class="card visual-module-card accent-{{ mod.accent }}">
+              <div class="module-card-top">
+                <span class="pill-tag">{{ mod.short_name }}</span>
+                <span class="module-category-label">{{ mod.category }}</span>
+              </div>
+
+              {% if mod.diagrams %}
+                <div class="module-thumb-wrap">
+                  <img
+                    src="{{ mod.diagrams[0].image_url }}"
+                    alt="{{ mod.diagrams[0].alt_text }}"
+                    class="module-thumb-img"
+                    loading="lazy"
+                  />
+                </div>
+              {% endif %}
+
+              <h4>{{ mod.title }}</h4>
+              <p>{{ mod.summary }}</p>
+
+              <div class="module-card-footer">
+                <span class="module-meta-pill">{{ mod.tutorial_steps | length }} Tutorial Steps &bull; {{ mod.quiz | length }} Quiz Qs</span>
+                <a
+                  href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+                  class="module-link"
+                >
+                  Open Learning Module &rarr;
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if additional_modules %}
+        <header class="section-header sub-header">
+          <h3>Specialized Waste-Management Modules</h3>
+          <p>
+            Comprehensive global knowledge modules covering municipal, biomedical,
+            construction, agricultural, battery, and industrial waste streams.
+          </p>
+        </header>
+
+        <div class="specialized-links-grid">
+          {% for mod in additional_modules %}
+            <a
+              href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+              class="card related-card"
+            >
+              <div class="module-card-top">
+                <span class="pill-tag">{{ mod.short_name }}</span>
+                <span class="module-category-label">{{ mod.category }}</span>
+              </div>
+              <h4>{{ mod.title }}</h4>
+              <p>{{ mod.summary }}</p>
+            </a>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <header class="section-header sub-header">
+        <h3>{{ t.pillars_section.heading }}</h3>
+        <p>{{ t.pillars_section.intro }}</p>
+      </header>
+
+      <div class="pillars-grid">
+        {% for pillar in waste_pillars %}
+          <article class="card pillar-card">
+            <span class="pillar-number" aria-hidden="true">{{ pillar.icon }}</span>
+            <h4>{{ pillar.title }}</h4>
+            <p>{{ pillar.description }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       3. COUNTRY-SPECIFIC WASTE SYSTEMS & GLOBAL RESOURCE DIRECTORY CALLOUT
+       ======================================================================== -->
+  <section id="countries" class="section section-tinted">
+    <div class="container">
+      <header class="section-header">
+        <h2>{{ t.countries_section.heading }}</h2>
+        <p>{{ t.countries_section.intro }}</p>
+      </header>
+
+      <div class="countries-grid">
+        {% for country in global_countries %}
+          <article class="card country-card">
+            <div class="country-top">
+              <span class="country-code">{{ country.code }}</span>
+              <span class="country-region">{{ country.region }}</span>
+            </div>
+            <h3>{{ country.name }}</h3>
+            <p>{{ country.note }}</p>
+          </article>
+        {% endfor %}
+      </div>
+
+      <p class="callout-note">
+        {{ t.countries_section.disclaimer }}
+        <a href="{{ url_for('global_resources') }}"><strong>Open the Global Resource Directory &rarr;</strong></a>
+      </p>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       4. GLOBAL IDEAS & PRIVACY-FIRST COMMUNITY PREVIEW
+       ======================================================================== -->
+  <section id="ideas" class="section">
+    <div class="container community-grid">
+      <div>
+        <header class="section-header">
+          <h2>{{ t.community_section.heading }}</h2>
+          <p>{{ t.community_section.intro }}</p>
+        </header>
+
+        <ul class="feature-list">
+          <li>Open user registration and contributions for every country worldwide.</li>
+          <li>Post locations store <strong>Country (required)</strong>, <strong>State/Province (optional)</strong>, and <strong>City (optional)</strong>.</li>
+          <li>Never collects or displays exact residential addresses.</li>
+          <li>Supports educational articles, images/videos, appreciation, comments, and misleading-content reporting (built in upcoming phases).</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>{{ t.community_section.filters_heading }}</h3>
+        <div class="chip-group" role="list" aria-label="Planned discovery filters">
+          {% for filter_name in discovery_filters %}
+            <span class="chip" role="listitem">{{ filter_name }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       5. MULTILINGUAL & TRANSLATION REVIEW ARCHITECTURE
+       ======================================================================== -->
+  <section id="languages" class="section section-tinted">
+    <div class="container">
+      <header class="section-header">
+        <h2>{{ t.multilingual_section.heading }}</h2>
+        <p>{{ t.multilingual_section.intro }}</p>
+      </header>
+
+      <div class="languages-grid">
+        {% for code, lang in supported_languages.items() %}
+          <a href="{{ url_for('home', lang=code) }}" class="card lang-card">
+            <div class="lang-card-top">
+              <strong>{{ lang.native_name }}</strong>
+              <span class="badge {% if lang.status == 'live' %}badge-live{% else %}badge-planned{% endif %}">
+                {{ lang.status | capitalize }}
+              </span>
+            </div>
+            <p class="lang-meta">
+              {{ lang.name }} &bull; Code: <code>{{ lang.code }}</code> &bull; Dir: <code>{{ lang.dir | upper }}</code>
+            </p>
+            <p class="lang-review">
+              {% if lang.reviewed %}
+                Human-reviewed launch dictionary
+              {% else %}
+                Architecture ready; awaits translation review
+              {% endif %}
+            </p>
+          </a>
+        {% endfor %}
+      </div>
+
+      <p class="callout-note">{{ t.multilingual_section.review_policy }}</p>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       6. OPEN ACCESS & TRANSPARENT GLOBAL DONATION ARCHITECTURE
+       ======================================================================== -->
+  <section id="support" class="section">
+    <div class="container">
+      <div class="card support-card">
+        <h2>{{ t.support_section.heading }}</h2>
+        <p>{{ t.support_section.intro }}</p>
+        <p class="payment-notice">{{ t.support_section.payment_notice }}</p>
+      </div>
+    </div>
+  </section>
+{% endblock %}

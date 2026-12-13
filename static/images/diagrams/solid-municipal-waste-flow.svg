@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="msw-title msw-desc">
+  <title id="msw-title">Solid Municipal Waste Management Flow</title>
+  <desc id="msw-desc">Four-stage universal municipal solid waste system: 1 Source Reduction, 2 Clean At-Source Segregation, 3 Material and Organic Recovery, and 4 Sanitary Containment instead of open dumping.</desc>
+  <rect width="960" height="440" rx="16" fill="#f6f7f4" />
+  <rect x="24" y="24" width="912" height="68" rx="10" fill="#0d3a2a" />
+  <text x="48" y="56" fill="#ffffff" font-family="system-ui, sans-serif" font-size="22" font-weight="700">Solid Municipal Waste: Source Segregation &amp; Recovery Pathway</text>
+  <text x="48" y="78" fill="#a7f3d0" font-family="system-ui, sans-serif" font-size="13">Universal Municipal Waste Hierarchy (Bin colors follow local city rules)</text>
+
+  <rect x="24" y="116" width="206" height="236" rx="12" fill="#ffffff" stroke="#14533c" stroke-width="2" />
+  <circle cx="56" cy="148" r="16" fill="#14533c" />
+  <text x="56" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">1</text>
+  <text x="82" y="153" fill="#0d3a2a" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Prevent Waste</text>
+  <text x="40" y="202" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Cut food spoilage</text>
+  <text x="40" y="226" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Choose durable goods</text>
+  <text x="40" y="250" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Refuse extra packaging</text>
+  <text x="40" y="300" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Shrinks total tonnage</text>
+
+  <line x1="234" y1="234" x2="254" y2="234" stroke="#14533c" stroke-width="3" />
+  <polygon points="254,227 266,234 254,241" fill="#14533c" />
+
+  <rect x="268" y="116" width="206" height="236" rx="12" fill="#ffffff" stroke="#1d4ed8" stroke-width="2" />
+  <circle cx="300" cy="148" r="16" fill="#1d4ed8" />
+  <text x="300" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">2</text>
+  <text x="326" y="153" fill="#1e3a8a" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Segregate Cleanly</text>
+  <text x="284" y="202" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Organics / food scraps</text>
+  <text x="284" y="226" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Clean dry recyclables</text>
+  <text x="284" y="250" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Separate hazardous items</text>
+  <text x="284" y="300" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Follow local city schedule</text>
+
+  <line x1="478" y1="234" x2="498" y2="234" stroke="#1d4ed8" stroke-width="3" />
+  <polygon points="498,227 510,234 498,241" fill="#1d4ed8" />
+
+  <rect x="512" y="116" width="206" height="236" rx="12" fill="#ffffff" stroke="#166534" stroke-width="2" />
+  <circle cx="544" cy="148" r="16" fill="#166534" />
+  <text x="544" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">3</text>
+  <text x="570" y="153" fill="#166534" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Recover Resources</text>
+  <text x="528" y="202" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Compost / biogas</text>
+  <text x="528" y="226" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• MRF material sorting</text>
+  <text x="528" y="250" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Reuse &amp; repair hubs</text>
+  <text x="528" y="300" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Cuts methane &amp; mining</text>
+
+  <line x1="722" y1="234" x2="742" y2="234" stroke="#166534" stroke-width="3" />
+  <polygon points="742,227 754,234 742,241" fill="#166534" />
+
+  <rect x="756" y="116" width="180" height="236" rx="12" fill="#ffffff" stroke="#b45309" stroke-width="2" />
+  <circle cx="786" cy="148" r="16" fill="#b45309" />
+  <text x="786" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">4</text>
+  <text x="810" y="153" fill="#78350f" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Sanitary Residual</text>
+  <text x="772" y="202" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Engineered lining</text>
+  <text x="772" y="226" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Leachate capture</text>
+  <text x="772" y="250" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• No open dumps/fires</text>
+  <text x="772" y="300" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Protects water &amp; air</text>
+
+  <rect x="24" y="372" width="912" height="44" rx="8" fill="#ebf2ee" stroke="#d4dfd9" />
+  <text x="44" y="399" fill="#14533c" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Attribution: Original Infographic by SMSI (CC BY 4.0) — Global Environmental Education Platform</text>
+</svg>

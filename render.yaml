@@ -1,0 +1,31 @@
+# ==============================================================================
+# render.yaml - Render Blueprint Infrastructure-as-Code for SMSI
+# ==============================================================================
+# How Render uses this file:
+# Connects your GitHub repository to a Python Web Service running Flask via Gunicorn.
+# Never put real passwords, SECRET_KEY values, or MONGO_URI strings in this file.
+
+services:
+  - type: web
+    name: smsi-global-platform
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /api/health
+    envVars:
+      # Match local Python 3.14 environment on Render
+      - key: PYTHON_VERSION
+        value: 3.14.3
+      # Keep Flask debug mode disabled in production
+      - key: FLASK_DEBUG
+        value: "false"
+      # Mark session cookies Secure over Render HTTPS
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      # Render automatically generates a secure random secret key
+      - key: SECRET_KEY
+        generateValue: true
+      # Prompt you securely in the Render dashboard; never store in Git
+      - key: MONGO_URI
+        sync: false

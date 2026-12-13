@@ -1,0 +1,155 @@
+# SMSI Development Log
+
+Project: **SMSI — Global Environmental Education & Waste-Management Community Platform**
+Vision: *"Connecting People Worldwide to Share Knowledge and Build a Cleaner Planet."*
+Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
+
+---
+
+## Completed Phases
+
+### Phase 1: Global Project Foundation, Flask Architecture & Multilingual-Ready Landing Page
+- **Status**: Completed (5/5 Phase 1 tests passing)
+
+### Phase 2 – Step 1: Reusable MongoDB Atlas Connection Module
+- **Status**: Completed (live Atlas ping verified; 12/12 tests passing)
+- **Features Implemented**:
+  - Created `db/` package (`db/__init__.py`, `db/connection.py`) using `PyMongo` `MongoClient` with `python-dotenv` `.env` loading, explicit connection/server-selection/socket timeouts, UTC `tz_aware=True`, singleton client pooling, credential masking (`_sanitize_error_message`), placeholder/bracket validation, and admin `ping` verification.
+  - Updated `requirements.txt` with `pymongo==4.20.3` and `dnspython==2.9.2`.
+  - Updated `/api/health` in `app.py` to report live database ping status without exposing any URI or credentials.
+  - Added `tests/test_phase2_connection.py` covering missing URI, placeholder URI, angle-bracket password, credential masking, client pooling, and live Atlas ping.
+
+### Phase 2 – Step 2: Educational Database Foundation (Schemas, Indexes & Seed Data)
+- **Status**: Completed (23/23 tests passing across Phase 1, Phase 2 Step 1, and Phase 2 Step 2)
+- **Features Implemented**:
+  - Created `db/schemas.py` defining `global_knowledge_modules` (Level 1 universal education) and `country_waste_guides` (Level 2 country-specific municipal disposal guidance), Python validation builders, MongoDB `$jsonSchema` strict validators, and index definitions (`uq_global_module_slug`, `uq_country_guide_country_lang`, `uq_country_guide_slug`, plus category/language/status/region query indexes).
+  - Created `db/seed_data.py` with 3 universal modules (`waste-reduction`, `composting`, `ewaste-management`) and 4 country guides (`IN`, `DE`, `JP`, `KE`).
+  - Created `db/init_db.py` (`initialize_educational_database`) using non-destructive collection creation/verification, idempotent `create_index`, and `$setOnInsert` upserts so repeated runs never duplicate or delete data.
+  - Added `tests/test_phase2_education_db.py` with Python schema unit tests, mocked PyMongo tests, and non-destructive live Atlas verification tests.
+
+### Phase 2 – Step 3: Visual Educational Learning System
+- **Status**: Completed (33/33 tests passing across Phase 1, Phase 2 Step 1, Step 2, and Step 3)
+- **Features Implemented**:
+  - Created 4 original, accessible, SMSI-attributed SVG infographics in `static/images/diagrams/` (`plastic-waste-lifecycle.svg`, `ewaste-recovery-flow.svg`, `organic-composting-cycle.svg`, `hazardous-waste-containment.svg`).
+  - Extended `db/schemas.py` with image metadata validation (`image_url`, `alt_text`, `caption`, `source_url`, `license`, `media_status`), video metadata validation (`video_url`, `title`, `source`, `duration`, `media_status`), tutorial steps, 5R hierarchy guidance (`reduce`, `reuse`, `repair`, `recycle`, `disposal`), and interactive quiz schema.
+  - Created `db/visual_modules_data.py` with complete educational content for **Plastic Waste**, **E-Waste**, **Organic Waste**, and **Hazardous Waste**, keeping real photo and video slots cleanly marked `pending_verified_media` (no fake URLs).
+  - Added `ensure_visual_learning_modules()` to `db/init_db.py` (inserted `plastic-waste-management` and `hazardous-waste-management` into `global_knowledge_modules` on Atlas, preserving `waste-reduction-fundamentals`, `composting-organic-waste`, and `electronic-waste-safety` intact).
+  - Created `services/education_service.py` querying `global_knowledge_modules` from MongoDB Atlas and hydrating visual payloads seamlessly even before `collMod` runs.
+  - Added `/education`, `/education/<slug>`, `/api/education/modules`, `/api/education/modules/<slug>`, homepage module preview cards, header `Visual Modules` link, responsive CSS (`static/css/styles.css`), and interactive JS quiz grading (`static/js/main.js`).
+
+### Phase 2 – Step 3.5: Global Resource Directory, Expanded 21-Section Knowledge Base & Professional Footer
+- **Status**: Completed (40/40 tests passing across Phase 1 and Phase 2)
+- **Features Implemented**:
+  - Created 6 additional original SMSI CC BY 4.0 SVG infographics (`solid-municipal-waste-flow.svg`, `biomedical-waste-safety.svg`, `construction-demolition-recovery.svg`, `agricultural-waste-cycle.svg`, `battery-waste-safety.svg`, `industrial-waste-flow.svg`) in `static/images/diagrams/`.
+  - Expanded all 4 existing core modules (`Plastic Waste`, `E-Waste`, `Organic Waste`, `Hazardous Waste`) in `db/visual_modules_data.py` and added 6 specialized modules (`Solid Municipal Waste`, `Biomedical Waste`, `Construction and Demolition Waste`, `Agricultural Waste`, `Battery Waste`, `Industrial Waste`) in `db/additional_modules_data.py`—each with 21 structured sections, cited statistics with years and verified URLs, case studies, misconceptions, FAQs, glossaries, 5R hierarchies, tutorials, and interactive quizzes.
+  - Created `global_resources` MongoDB collection, strict `$jsonSchema` validator, indexes, and 26 verified official resources in `db/resources_data.py`, `db/init_db.py`, and `services/resource_service.py` (all external URLs checked live returning HTTP 200 OK on `2026-12-13`, with broken `www.`/404 paths fixed or excluded).
+  - Built `/resources` searchable/filterable Global Resource Directory + `/api/resources` JSON endpoint + progressive JS live filtering (`initResourceDirectoryFilter()`).
+  - Built the responsive 7-section Professional Global Footer in `templates/base.html` and live internal routes `/solutions`, `/about`, `/contact`, `/contribute`, `/guidelines`, `/legal` (without inventing contact details or organizations).
+
+### Production Hosting Preparation (Render)
+- **Status**: Completed (44/44 tests passing across all suites)
+- **Features Implemented**:
+  - Inspected Git state (`D:\SMSI` not yet initialized as a Git repo; no remote configured) and verified static/template asset paths contain zero hardcoded `localhost` or `127.0.0.1` URLs.
+  - Added `gunicorn==27.0.1` to `requirements.txt` for production WSGI hosting on Render.
+  - Hardened `config.py` (`DEBUG` defaults to `False` when unset; added `SESSION_COOKIE_HTTPONLY`, `SESSION_COOKIE_SAMESITE`, `SESSION_COOKIE_SECURE` env support) and added Werkzeug `ProxyFix` + Render `SECRET_KEY` check in `app.py`.
+  - Created `render.yaml` Blueprint (`gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60`, `/api/health` check, `PYTHON_VERSION=3.14.3`, `sync: false` for `MONGO_URI`).
+  - Created `DEPLOYMENT.md` covering Git/GitHub initialization, Render Blueprint/manual setup, MongoDB Atlas Network Access options, and post-deploy verification.
+  - Added `tests/test_production_config.py` verifying fail-safe debug defaults, `RENDER=true` secret validation, `ProxyFix` HTTPS handling, and zero leaked secrets.
+
+### Phase 1 Notes (Archived Features Implemented)
+  - Modular Flask application factory (`create_app()`) with environment-based configuration (`config.py`, `.env.example`).
+  - Global Two-Level Educational Framework & 8 Universal Environmental Education Pillars (`data/global_catalog.py`).
+  - Global multi-continent starter country catalog (India, US, UK, Germany, Japan, Australia, Canada, France, Brazil, Kenya, Nigeria, South Africa, Singapore, Indonesia, Vietnam) open to worldwide expansion.
+  - Translation-ready i18n architecture (`i18n/en.json`, `i18n/loader.py`) launching in English with UTF-8 Unicode support, RTL readiness (`dir="rtl"` for Arabic), and `reviewed` status tracking for 8 planned languages (`hi`, `es`, `fr`, `de`, `ja`, `ar`, `pt`, `zh`).
+  - UTC backend timestamps (`get_utc_iso_now()`) + client-side browser local time formatting (`Intl.DateTimeFormat` in `static/js/main.js`).
+  - Live JSON endpoints (`/api/health`, `/api/i18n/<lang_code>`, `/api/catalog`).
+  - Accessible, responsive HTML/CSS frontend (`templates/base.html`, `templates/index.html`, `static/css/styles.css`) including privacy-first community rules and inactive donation transparency notice.
+
+---
+
+## Files Created
+- `.gitignore` — Excludes `venv/`, `__pycache__/`, `.env`, and future `static/uploads/`.
+- `.env.example` — Safe template for environment variables (`FLASK_APP`, `FLASK_DEBUG`, `PORT`, `SECRET_KEY`, `MONGO_URI`).
+- `requirements.txt` — Python dependencies (`Flask==3.1.3`, `python-dotenv==1.2.4`, `pymongo==4.20.3`, `dnspython==2.9.2`).
+- `db/__init__.py` — Package marker for `db/`.
+- `db/connection.py` — Reusable MongoDB Atlas `MongoClient`, `.env` loader, timeouts, credential-safe error handling, and `ping` verification.
+- `db/schemas.py` — Level 1 & Level 2 MongoDB `$jsonSchema` validators, Python builders (including visual media & quiz validation), and index definitions.
+- `db/seed_data.py` — Starter sample documents (3 global modules, 4 country guides).
+- `db/visual_modules_data.py` — Expanded 21-section data for Plastic Waste, E-Waste, Organic Waste, and Hazardous Waste.
+- `db/additional_modules_data.py` — Expanded 21-section data for Solid Municipal, Biomedical, C&D, Agricultural, Battery, and Industrial Waste.
+- `db/resources_data.py` — 26 HTTP-verified official organization, government, research, and dataset entries.
+- `db/init_db.py` — Idempotent, non-destructive database initializer CLI (`initialize_educational_database`, `ensure_visual_learning_modules`, `ensure_additional_educational_modules`, `ensure_global_resources`).
+- `services/__init__.py` — Package marker for `services/`.
+- `services/education_service.py` — MongoDB query & 21-section hydration layer across all 10+ educational modules.
+- `services/resource_service.py` — Search & multi-facet filter service for MongoDB `global_resources`.
+- `static/images/diagrams/plastic-waste-lifecycle.svg` — Original Plastic Waste SVG infographic.
+- `static/images/diagrams/ewaste-recovery-flow.svg` — Original E-Waste SVG infographic.
+- `static/images/diagrams/organic-composting-cycle.svg` — Original Organic Composting SVG infographic.
+- `static/images/diagrams/hazardous-waste-containment.svg` — Original Hazardous Waste SVG infographic.
+- `static/images/diagrams/solid-municipal-waste-flow.svg` — Original Solid Municipal Waste SVG infographic.
+- `static/images/diagrams/biomedical-waste-safety.svg` — Original Biomedical Waste SVG infographic.
+- `static/images/diagrams/construction-demolition-recovery.svg` — Original C&D Waste SVG infographic.
+- `static/images/diagrams/agricultural-waste-cycle.svg` — Original Agricultural Waste SVG infographic.
+- `static/images/diagrams/battery-waste-safety.svg` — Original Battery Waste SVG infographic.
+- `static/images/diagrams/industrial-waste-flow.svg` — Original Industrial Waste SVG infographic.
+- `templates/education_hub.html` — Visual & Specialized Modules hub page (`/education`).
+- `templates/education_module.html` — Expanded 21-section visual module detail page (`/education/<slug>`).
+- `templates/resources.html` — Searchable Global Resource Directory (`/resources`).
+- `templates/solutions.html`, `templates/about.html`, `templates/contact.html`, `templates/contribute.html`, `templates/guidelines.html`, `templates/legal.html` — Internal footer pages.
+- `templates/404.html` — Friendly 404/error page template.
+- `render.yaml` — Render Blueprint definition (`gunicorn`, `/api/health`, safe env vars).
+- `DEPLOYMENT.md` — Step-by-step Git, Render, and MongoDB Atlas Network Access guide.
+- `tests/test_production_config.py` — Automated Render production safety and config tests.
+- `tests/test_phase2_connection.py` — Automated connection, safety, and live Atlas ping tests.
+- `tests/test_phase2_education_db.py` — Automated schema unit, mock DB, and non-destructive Atlas tests.
+- `tests/test_phase2_visual_modules.py` — Automated tests for all 4 core visual modules, SVGs, routes, and APIs.
+- `tests/test_phase2_step3_5_resources_and_expanded.py` — Automated tests for `global_resources`, `/resources`, all 10 expanded modules, and the 7-section footer.
+- `config.py` — Central configuration, UTC standard, and global language registry.
+- `data/__init__.py` — Package marker for `data/`.
+- `data/global_catalog.py` — Global education levels, 8 waste pillars, starter countries, and discovery filters.
+- `i18n/__init__.py` — Package marker for `i18n/`.
+- `i18n/en.json` — English UI text dictionary.
+- `i18n/loader.py` — UTF-8 translation loader with safe English fallback.
+- `app.py` — Flask application factory, HTML routes, and JSON APIs.
+- `templates/base.html` — Master accessible Jinja2 layout with dynamic `lang` and `dir`.
+- `templates/index.html` — Global SMSI landing page.
+- `static/css/styles.css` — Responsive design tokens, Flexbox, CSS Grid, and RTL-friendly logical CSS.
+- `static/js/main.js` — Mobile nav toggle, language selector, UTC-to-local time formatter, and `/api/health` fetch check.
+- `tests/__init__.py` — Package marker for `tests/`.
+- `tests/test_phase1.py` — Automated `unittest` test suite for Phase 1.
+- `DEV_LOG.md` — This development log.
+
+## Files Modified
+- `requirements.txt` — Added `pymongo==4.20.3`, `dnspython==2.9.2`, and `gunicorn==27.0.1`.
+- `.env.example` — Added `SESSION_COOKIE_SECURE=False` local dev setting.
+- `config.py` — Changed `DEBUG` default to `False` and added cookie hardening flags.
+- `app.py` — Added `ProxyFix` middleware, `/resources`, `/api/resources`, footer routes, `?scope=` support, and `RENDER=true` `SECRET_KEY` guard.
+- `i18n/en.json` — Added `nav.visual_modules` and `nav.resources` labels.
+- `templates/base.html` — Added `Global Resources` nav link and responsive 7-section Professional Global Footer.
+- `templates/index.html` — Added Specialized Waste-Management Modules grid and Resource Directory links.
+- `static/css/styles.css` — Added styling for 7-column global footer, `/resources` filters, and 21-section module blocks.
+- `static/js/main.js` — Added `initModuleQuiz()`, `.utc-timestamp` conversion, and `initResourceDirectoryFilter()`.
+- `db/schemas.py` — Extended validator for 14 categories, 21-section modules, and added `GLOBAL_RESOURCES_VALIDATOR`.
+- `db/init_db.py` — Added `ensure_additional_educational_modules()` and `ensure_global_resources()`.
+- `services/education_service.py` — Extended hydration across all 10+ educational modules.
+- `DEV_LOG.md` — Recorded Phase 2 and Render Production Hosting Preparation progress.
+
+---
+
+## Known Errors / Environment Notes
+- **Git / GitHub Setup Pending User Execution**: `D:\SMSI` is not initialized with Git yet; follow Section 2 of `DEPLOYMENT.md` to run `git init`, verify `.env` is ignored, and push to GitHub before connecting Render.
+- Atlas `global_resources` collection is live on MongoDB Atlas (`smsi_db`, 26 verified docs, 4 indexes). Because `smsi_dev` on Atlas still has `readWrite` without `dbAdmin` (`collMod` returns code 8000), `global_knowledge_modules` on Atlas preserves its 5 core docs while `services/education_service.py` transparently supplements the expanded 21-section data and 6 new category modules until temporary `dbAdmin` is toggled on `smsi_db` and `python -m db.init_db` runs once.
+- During HTTP link verification on `2026-12-13`, `https://www.cpcb.nic.in/` and `https://www.swm.cpcb.gov.in/` failed TLS certificate checks, while canonical CPCB URLs **`https://cpcb.gov.in/`** and **`https://swm.cpcb.gov.in/`** returned `200 OK`; `https://www.fao.org/platform-food-loss-and-waste/en/` returned `404` and was excluded.
+- Automated browser QA could not connect to Google Chrome (`DevToolsActivePort` missing), so live browser inspection should be verified at `http://127.0.0.1:5000/`.
+
+---
+
+## Pending Tasks (Roadmap)
+- **Optional Atlas Migration Completion**: Temporarily add `dbAdmin` on `smsi_db` to `smsi_dev`, run `.\venv\Scripts\python.exe -m db.init_db` to write embedded visual fields into MongoDB documents via `collMod`, then remove `dbAdmin`.
+- **Phase 2 – Step 4 (Next)**: Level 2 Country-Specific Waste Guidance pages and APIs powered by `country_waste_guides`.
+- **Phase 3**: Global Privacy-First User Accounts & Authentication (Country + Preferred Language, no residential addresses).
+- **Phase 4**: Community Articles, Practical Solutions, Location Tagging (Required Country, Optional State/Province & City) & Secure Media Uploads.
+- **Phase 5**: Global Content Discovery Filters & Global Ideas Hub.
+- **Phase 6**: Comments, Appreciation, Misleading Content Reporting & Moderation Queue.
+- **Phase 7**: Multilingual Expansion & Community Translation Review Workflow.
+- **Phase 8**: Global Open-Access Donation Transparency Architecture (disabled until legal & payment-provider setup).

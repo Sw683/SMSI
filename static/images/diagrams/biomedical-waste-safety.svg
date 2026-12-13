@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="bio-title bio-desc">
+  <title id="bio-title">Biomedical and Healthcare Waste Segregation Diagram</title>
+  <desc id="bio-desc">Shows WHO separation of healthcare waste into approximately 85 percent general non-hazardous waste and 15 percent hazardous infectious, sharps, chemical, and pharmaceutical streams for safe treatment.</desc>
+  <rect width="960" height="440" rx="16" fill="#f6f7f4" />
+  <rect x="24" y="24" width="912" height="68" rx="10" fill="#7f1d1d" />
+  <text x="48" y="56" fill="#ffffff" font-family="system-ui, sans-serif" font-size="22" font-weight="700">Biomedical Waste: Point-of-Generation Segregation &amp; Safe Treatment</text>
+  <text x="48" y="78" fill="#fecaca" font-family="system-ui, sans-serif" font-size="13">Never mix hazardous sharps or infectious waste with general municipal trash</text>
+
+  <rect x="24" y="116" width="210" height="236" rx="12" fill="#ffffff" stroke="#14533c" stroke-width="2" />
+  <text x="40" y="152" fill="#0d3a2a" font-family="system-ui, sans-serif" font-size="16" font-weight="700">General (~85%)</text>
+  <text x="40" y="192" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Clean paper &amp; boxes</text>
+  <text x="40" y="216" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Uncontaminated wraps</text>
+  <text x="40" y="240" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Kitchen food waste</text>
+  <text x="40" y="294" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Keep separate from clinical</text>
+
+  <rect x="258" y="116" width="216" height="236" rx="12" fill="#ffffff" stroke="#b45309" stroke-width="2" />
+  <text x="274" y="152" fill="#78350f" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Infectious &amp; Sharps</text>
+  <text x="274" y="192" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Needles in rigid boxes</text>
+  <text x="274" y="216" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Blood-soiled dressings</text>
+  <text x="274" y="240" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Lab cultures &amp; swabs</text>
+  <text x="274" y="294" fill="#991b1b" font-family="system-ui, sans-serif" font-size="12">Never recap or bend needles</text>
+
+  <rect x="498" y="116" width="210" height="236" rx="12" fill="#ffffff" stroke="#1d4ed8" stroke-width="2" />
+  <text x="514" y="152" fill="#1e3a8a" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Pharma &amp; Chemical</text>
+  <text x="514" y="192" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Expired medicines</text>
+  <text x="514" y="216" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Cytotoxic vials</text>
+  <text x="514" y="240" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Disinfectant solvents</text>
+  <text x="514" y="294" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Use pharmacy/facility return</text>
+
+  <rect x="732" y="116" width="204" height="236" rx="12" fill="#ffffff" stroke="#991b1b" stroke-width="2" />
+  <text x="748" y="152" fill="#7f1d1d" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Certified Treatment</text>
+  <text x="748" y="192" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Steam autoclaving</text>
+  <text x="748" y="216" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Controlled high-temp</text>
+  <text x="748" y="240" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Secure sharps burial</text>
+  <text x="748" y="294" fill="#7f1d1d" font-family="system-ui, sans-serif" font-size="12">Avoid low-temp burning</text>
+
+  <rect x="24" y="372" width="912" height="44" rx="8" fill="#ebf2ee" stroke="#d4dfd9" />
+  <text x="44" y="399" fill="#14533c" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Attribution: Original Infographic by SMSI (CC BY 4.0) — Global Environmental Education Platform</text>
+</svg>

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}Global Resource Directory | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <!-- ========================================================================
+       GLOBAL RESOURCE DIRECTORY (/resources)
+       Search and filter verified official agencies, international organizations,
+       research reports, and datasets backed by MongoDB 'global_resources'.
+       ======================================================================== -->
+  <section class="module-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <span>Global Resource Directory</span>
+      </nav>
+      <p class="eyebrow">Verified Official Sources &amp; Datasets</p>
+      <h1>Global Waste-Management Resource Directory</h1>
+      <p class="hero-subtitle">
+        Search trusted international organizations, national pollution-control portals,
+        government disposal rules, research reports, and empirical waste datasets.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="separation-banner" role="note">
+        <strong>Official Guidance vs. Educational Material:</strong>
+        SMSI clearly tags <strong>Official Regulatory / Agency Guidance</strong> (legally
+        authoritative portals such as CPCB, US EPA, WHO, Basel Convention, GOV.UK, and Japan MoE)
+        separately from <strong>Educational &amp; Policy Publications</strong> and
+        <strong>Verified Empirical Datasets</strong>. Always check local rules for disposal compliance.
+      </div>
+
+      {% if db_error %}
+        <div class="card error-card">
+          <h2>Database Connection Issue</h2>
+          <p>{{ db_error }}</p>
+        </div>
+      {% else %}
+        <!-- Search & Multi-Facet Filter Form -->
+        <form id="resource-filter-form" class="card resource-filter-card" method="get" action="{{ url_for('global_resources') }}">
+          <div class="resource-filter-grid">
+            <div class="filter-field">
+              <label for="res-q">Search by keyword or organization</label>
+              <input
+                type="search"
+                id="res-q"
+                name="q"
+                value="{{ filters.q }}"
+                placeholder="e.g. UNEP, CPCB, e-waste, plastics..."
+              />
+            </div>
+
+            <div class="filter-field">
+              <label for="res-type">Organization / Resource Type</label>
+              <select id="res-type" name="type">
+                <option value="">All Resource Types</option>
+                {% for item in facets.resource_types %}
+                  <option value="{{ item.value }}" {% if filters.type == item.value %}selected{% endif %}>
+                    {{ item.label }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="res-category">Waste Category</label>
+              <select id="res-category" name="category">
+                <option value="">All Categories</option>
+                {% for item in facets.categories %}
+                  <option value="{{ item.value }}" {% if filters.category == item.value %}selected{% endif %}>
+                    {{ item.label }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="res-country">Country / Region</label>
+              <select id="res-country" name="country">
+                <option value="">All Countries / Global</option>
+                {% for item in facets.countries %}
+                  <option value="{{ item.value }}" {% if filters.country == item.value %}selected{% endif %}>
+                    {{ item.label }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="res-guidance">Guidance Distinction</label>
+              <select id="res-guidance" name="guidance">
+                <option value="">All Guidance Types</option>
+                {% for item in facets.guidance_kinds %}
+                  <option value="{{ item.value }}" {% if filters.guidance == item.value %}selected{% endif %}>
+                    {{ item.label }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-dark">Apply Filters</button>
+            <a href="{{ url_for('global_resources') }}" class="btn btn-outline">Reset Filters</a>
+            <span id="resource-result-count" class="resource-count-text" aria-live="polite">
+              Showing <strong>{{ resources | length }}</strong> verified resources
+            </span>
+          </div>
+        </form>
+
+        <!-- Results Grid -->
+        <div id="resource-results-grid" class="resources-grid">
+          {% if resources %}
+            {% for res in resources %}
+              <article class="card resource-card">
+                <div class="resource-badges">
+                  <span class="pill-tag">{{ res.resource_type_label }}</span>
+                  <span class="badge {% if res.guidance_kind == 'official_guidance' %}badge-live{% else %}badge-planned{% endif %}">
+                    {{ res.guidance_kind_label }}
+                  </span>
+                </div>
+
+                <h3>{{ res.title }}</h3>
+                <p class="resource-org"><strong>Organization:</strong> {{ res.organization_name }}</p>
+                <p>{{ res.description }}</p>
+
+                <div class="chip-group">
+                  {% for cat in res.waste_categories %}
+                    <span class="chip">{{ cat }}</span>
+                  {% endfor %}
+                </div>
+
+                <div class="resource-meta-footer">
+                  <p class="media-meta-line">
+                    <span><strong>Country / Region:</strong> {{ res.country_or_region }}</span>
+                    <span><strong>Language:</strong> {{ res.language | upper }}</span>
+                    <span><strong>Last Verified:</strong> {{ res.last_verified_date }}</span>
+                  </p>
+                  <p class="mt-sm">
+                    <a
+                      href="{{ res.official_url }}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="module-link"
+                    >
+                      Visit Official Source &rarr;
+                    </a>
+                  </p>
+                </div>
+              </article>
+            {% endfor %}
+          {% else %}
+            <article class="card">
+              <h3>No matching resources found</h3>
+              <p>Try clearing one of the filters or searching a broader keyword.</p>
+            </article>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

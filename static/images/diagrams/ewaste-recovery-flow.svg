@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="ewaste-title ewaste-desc">
+  <title id="ewaste-title">Electronic Waste Recovery and Safety Diagram</title>
+  <desc id="ewaste-desc">Four-stage universal e-waste workflow: 1 Repair and extend device life, 2 Back up and wipe data while taping battery terminals, 3 Use authorized e-waste drop-off points, and 4 Recover valuable metals while safely isolating toxins.</desc>
+  <rect width="960" height="440" rx="16" fill="#f6f7f4" />
+  <rect x="24" y="24" width="912" height="68" rx="10" fill="#0d3a2a" />
+  <text x="48" y="56" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">E-Waste Recovery Flow: Protect Data, Prevent Fires, Recover Metals</text>
+  <text x="48" y="78" fill="#a7f3d0" font-family="system-ui, -apple-system, sans-serif" font-size="13">Universal Electronic Waste Safety &amp; Circular Recovery Diagram</text>
+
+  <!-- Stage 1 -->
+  <rect x="24" y="116" width="206" height="236" rx="12" fill="#ffffff" stroke="#14533c" stroke-width="2" />
+  <circle cx="56" cy="148" r="16" fill="#14533c" />
+  <text x="56" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">1</text>
+  <text x="82" y="153" fill="#0d3a2a" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Repair &amp; Reuse</text>
+  <rect x="74" y="176" width="104" height="54" rx="8" fill="#ebf2ee" stroke="#14533c" stroke-width="2" />
+  <circle cx="126" cy="203" r="14" fill="none" stroke="#14533c" stroke-width="3" />
+  <line x1="116" y1="203" x2="136" y2="203" stroke="#14533c" stroke-width="3" />
+  <text x="40" y="264" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Replace worn batteries</text>
+  <text x="40" y="286" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Donate working devices</text>
+  <text x="40" y="308" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Visit community repair</text>
+  <text x="40" y="330" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Cuts mining demand</text>
+
+  <!-- Arrow -->
+  <line x1="234" y1="234" x2="254" y2="234" stroke="#14533c" stroke-width="3" />
+  <polygon points="254,227 266,234 254,241" fill="#14533c" />
+
+  <!-- Stage 2 -->
+  <rect x="268" y="116" width="206" height="236" rx="12" fill="#ffffff" stroke="#b45309" stroke-width="2" />
+  <circle cx="300" cy="148" r="16" fill="#b45309" />
+  <text x="300" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">2</text>
+  <text x="326" y="153" fill="#78350f" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Prepare Safely</text>
+  <rect x="318" y="176" width="106" height="54" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="2" />
+  <text x="371" y="199" text-anchor="middle" fill="#78350f" font-family="system-ui, sans-serif" font-size="12" font-weight="700">TAPE TERMINALS</text>
+  <text x="371" y="217" text-anchor="middle" fill="#78350f" font-family="system-ui, sans-serif" font-size="11">Prevent short-circuits</text>
+  <text x="284" y="264" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Back up &amp; factory reset</text>
+  <text x="284" y="286" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Tape battery contacts</text>
+  <text x="284" y="308" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Isolate swollen cells</text>
+  <text x="284" y="330" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Prevents truck fires</text>
+
+  <!-- Arrow -->
+  <line x1="478" y1="234" x2="498" y2="234" stroke="#b45309" stroke-width="3" />
+  <polygon points="498,227 510,234 498,241" fill="#b45309" />
+
+  <!-- Stage 3 -->
+  <rect x="512" y="116" width="206" height="236" rx="12" fill="#ffffff" stroke="#1d4ed8" stroke-width="2" />
+  <circle cx="544" cy="148" r="16" fill="#1d4ed8" />
+  <text x="544" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">3</text>
+  <text x="570" y="153" fill="#1e3a8a" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Certified Drop-Off</text>
+  <rect x="556" y="176" width="118" height="54" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" />
+  <text x="615" y="199" text-anchor="middle" fill="#1e3a8a" font-family="system-ui, sans-serif" font-size="12" font-weight="700">E-WASTE CENTER</text>
+  <text x="615" y="217" text-anchor="middle" fill="#1e3a8a" font-family="system-ui, sans-serif" font-size="11">Authorized Take-Back</text>
+  <text x="528" y="264" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Never use regular trash</text>
+  <text x="528" y="286" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Use retail drop boxes</text>
+  <text x="528" y="308" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Keep cords &amp; bulbs</text>
+  <text x="528" y="330" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Follows local take-back</text>
+
+  <!-- Arrow -->
+  <line x1="722" y1="234" x2="742" y2="234" stroke="#1d4ed8" stroke-width="3" />
+  <polygon points="742,227 754,234 742,241" fill="#1d4ed8" />
+
+  <!-- Stage 4 -->
+  <rect x="756" y="116" width="180" height="236" rx="12" fill="#ffffff" stroke="#14533c" stroke-width="2" />
+  <circle cx="786" cy="148" r="16" fill="#14533c" />
+  <text x="786" y="153" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="700">4</text>
+  <text x="810" y="153" fill="#0d3a2a" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Urban Mining</text>
+  <rect x="784" y="176" width="124" height="54" rx="8" fill="#dcfce7" stroke="#166534" stroke-width="2" />
+  <text x="846" y="199" text-anchor="middle" fill="#166534" font-family="system-ui, sans-serif" font-size="12" font-weight="700">SAFE RECOVERY</text>
+  <text x="846" y="217" text-anchor="middle" fill="#166534" font-family="system-ui, sans-serif" font-size="11">Cu • Au • Al • Li</text>
+  <text x="772" y="264" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Recovers rare metals</text>
+  <text x="772" y="286" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Seals lead &amp; mercury</text>
+  <text x="772" y="308" fill="#1b2420" font-family="system-ui, sans-serif" font-size="13">• Stops open acid leach</text>
+  <text x="772" y="330" fill="#4b5b54" font-family="system-ui, sans-serif" font-size="12">Protects soil &amp; workers</text>
+
+  <rect x="24" y="372" width="912" height="44" rx="8" fill="#ebf2ee" stroke="#d4dfd9" />
+  <text x="44" y="399" fill="#14533c" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Attribution: Original Infographic by SMSI (CC BY 4.0) — Global Environmental Education Platform</text>
+</svg>

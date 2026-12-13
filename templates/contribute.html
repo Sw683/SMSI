@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Contribute Knowledge | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <span>Contribute Knowledge</span>
+      </nav>
+      <h1>Contribute Knowledge Worldwide</h1>
+      <p class="hero-subtitle">Open participation for educators, recyclers, researchers, and communities across all nations.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container two-col-grid">
+      <article class="card">
+        <h2>Upcoming Community Features (Phases 3–7)</h2>
+        <ul class="feature-list">
+          <li>Global accounts open to every country without regional restrictions.</li>
+          <li>Privacy-first location tags storing Country (required), State/Province (optional), and City (optional).</li>
+          <li>Practical local waste-management solutions, verified media uploads, and citations.</li>
+          <li>Human-reviewed translation suggestions across Hindi, Spanish, French, German, Japanese, Arabic, Portuguese, and Chinese.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h2>Evidence &amp; Attribution Standard</h2>
+        <p>
+          Every external statistic requires a named official source and publication year,
+          and every photograph or video requires verified source attribution and an explicit
+          open or permitted license before publication.
+        </p>
+      </article>
+    </div>
+  </section>
+{% endblock %}

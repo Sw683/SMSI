@@ -1,0 +1,635 @@
+{% extends "base.html" %}
+
+{% block title %}{{ module.short_name }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <!-- ========================================================================
+       MODULE HERO & TOPIC METADATA
+       ======================================================================== -->
+  <section class="module-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('education_hub') }}">Visual Modules</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ module.short_name }}</span>
+      </nav>
+
+      <div class="module-badges-row">
+        <span class="hero-pill">Level {{ module.level }} &bull; Universal Knowledge</span>
+        <span class="hero-pill">Category: {{ module.category }}</span>
+        <span class="hero-pill">Language: {{ module.language | upper }} ({{ module.translation_status | replace('_', ' ') }})</span>
+      </div>
+
+      <h1>{{ module.title }}</h1>
+      <p class="hero-subtitle">{{ module.summary }}</p>
+
+      {% if module.updated_at_utc %}
+        <p class="module-timestamp">
+          Last updated (UTC): <code>{{ module.updated_at_utc }}</code> &bull;
+          Local time: <span class="utc-timestamp" data-utc="{{ module.updated_at_utc }}">{{ module.updated_at_utc }}</span>
+        </p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Quick section jump navigation -->
+  <nav class="module-subnav" aria-label="Module sections">
+    <div class="container subnav-links">
+      <a href="#introduction">1. Introduction</a>
+      {% if module.definition_and_classification %}<a href="#classification">2. Classification</a>{% endif %}
+      {% if module.environmental_impacts %}<a href="#impacts">3. Impacts &amp; Health</a>{% endif %}
+      {% if module.waste_lifecycle %}<a href="#lifecycle">4. Lifecycle &amp; Prevention</a>{% endif %}
+      {% if module.diagrams %}<a href="#diagrams">5. Process Diagram</a>{% endif %}
+      {% if module.images %}<a href="#images">6. Photography</a>{% endif %}
+      {% if module.tutorial_steps %}<a href="#tutorials">7. Tutorial</a>{% endif %}
+      {% if module.videos %}<a href="#videos">8. Videos</a>{% endif %}
+      <a href="#safety">9. Safety</a>
+      {% if module.waste_hierarchy_guidance %}<a href="#hierarchy">10. 5R Guidance</a>{% endif %}
+      {% if module.facts_and_statistics %}<a href="#facts">11. Stats &amp; Case Studies</a>{% endif %}
+      {% if module.faqs or module.glossary %}<a href="#reference">12. FAQs &amp; Glossary</a>{% endif %}
+      {% if module.quiz %}<a href="#quiz">13. Quiz</a>{% endif %}
+    </div>
+  </nav>
+
+  <!-- ========================================================================
+       1. INTRODUCTION, LEARNING OBJECTIVES & PRACTICAL PRINCIPLES
+       ======================================================================== -->
+  <section id="introduction" class="section">
+    <div class="container">
+      <div class="separation-banner" role="note">
+        <strong>Universal Guidance Only (Separate from Country Rules):</strong>
+        This module explains environmental science and safe handling valid in every country.
+        Consult <a href="{{ url_for('global_resources') }}">Global Resource Directory</a> or
+        <a href="{{ url_for('home') }}#countries">Country-Specific Waste Guidance</a> for local bin colors and legal collection rules.
+      </div>
+
+      <div class="module-intro-grid">
+        <article class="card">
+          <h2>Topic Introduction</h2>
+          <p class="lead-copy">{{ module.topic_introduction }}</p>
+
+          {% if module.learning_objectives %}
+            <h3 class="mt-md">Learning Objectives</h3>
+            <ul class="feature-list">
+              {% for obj in module.learning_objectives %}
+                <li>{{ obj }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+
+          <h3 class="mt-md">Universal Environmental Principles</h3>
+          <ul class="feature-list">
+            {% for item in module.universal_principles %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+        </article>
+
+        <aside class="card">
+          <h3>Practical Everyday Actions</h3>
+          <ul class="feature-list">
+            {% for action in module.practical_actions %}
+              <li>{{ action }}</li>
+            {% endfor %}
+          </ul>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       2. DEFINITION, CLASSIFICATION & SOURCES / CAUSES
+       ======================================================================== -->
+  {% if module.definition_and_classification or module.sources_and_causes %}
+    <section id="classification" class="section section-tinted">
+      <div class="container two-col-grid">
+        {% if module.definition_and_classification %}
+          <article class="card">
+            <h2>Definition &amp; Classification</h2>
+            <p>{{ module.definition_and_classification }}</p>
+          </article>
+        {% endif %}
+
+        {% if module.sources_and_causes %}
+          <article class="card">
+            <h2>Primary Sources &amp; Causes</h2>
+            <ul class="feature-list">
+              {% for src in module.sources_and_causes %}
+                <li>{{ src }}</li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       3. ENVIRONMENTAL IMPACTS & HUMAN HEALTH CONSIDERATIONS
+       ======================================================================== -->
+  {% if module.environmental_impacts or module.human_health_considerations %}
+    <section id="impacts" class="section">
+      <div class="container two-col-grid">
+        {% if module.environmental_impacts %}
+          <article class="card">
+            <h2>Environmental Impacts</h2>
+            <ul class="feature-list">
+              {% for imp in module.environmental_impacts %}
+                <li>{{ imp }}</li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endif %}
+
+        {% if module.human_health_considerations %}
+          <article class="card">
+            <h2>Human Health Considerations</h2>
+            <ul class="feature-list">
+              {% for health in module.human_health_considerations %}
+                <li>{{ health }}</li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       4. WASTE LIFECYCLE & PREVENTION METHODS
+       ======================================================================== -->
+  {% if module.waste_lifecycle or module.prevention_methods %}
+    <section id="lifecycle" class="section section-tinted">
+      <div class="container two-col-grid">
+        {% if module.waste_lifecycle %}
+          <article class="card">
+            <h2>Waste Lifecycle</h2>
+            <ul class="feature-list">
+              {% for stage in module.waste_lifecycle %}
+                <li>{{ stage }}</li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endif %}
+
+        {% if module.prevention_methods %}
+          <article class="card">
+            <h2>Prevention Methods</h2>
+            <ul class="feature-list">
+              {% for prev in module.prevention_methods %}
+                <li>{{ prev }}</li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       5. PROCESS DIAGRAMS / ORIGINAL LOCAL SVG INFOGRAPHICS
+       ======================================================================== -->
+  {% if module.diagrams %}
+    <section id="diagrams" class="section">
+      <div class="container">
+        <header class="section-header">
+          <h2>Process Diagram &amp; Infographic</h2>
+          <p>Original accessible vector educational diagram created by SMSI.</p>
+        </header>
+
+        {% for diag in module.diagrams %}
+          <figure class="card diagram-figure">
+            <img
+              src="{{ diag.image_url }}"
+              alt="{{ diag.alt_text }}"
+              class="diagram-image"
+              loading="lazy"
+            />
+            <figcaption class="media-figcaption">
+              <p><strong>{{ diag.caption }}</strong></p>
+              <p class="media-meta-line">
+                <span><strong>License:</strong> {{ diag.license }}</span>
+                {% if diag.source_url %}
+                  <span><strong>Source:</strong> <a href="{{ diag.source_url }}">{{ diag.source_url }}</a></span>
+                {% endif %}
+              </p>
+            </figcaption>
+          </figure>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       6. VERIFIED EDUCATIONAL PHOTOGRAPHY (MEDIA-UNAVAILABLE STATE WHEN PENDING)
+       ======================================================================== -->
+  {% if module.images %}
+    <section id="images" class="section section-tinted">
+      <div class="container">
+        <header class="section-header">
+          <h2>Educational Photography &amp; Attribution</h2>
+          <p>
+            SMSI displays only verified, openly licensed photographs with full
+            source attribution—never invented URLs or unattributed media.
+          </p>
+        </header>
+
+        <div class="media-grid">
+          {% for img in module.images %}
+            <figure class="card media-card">
+              {% if img.image_url and img.media_status == 'verified' %}
+                <img
+                  src="{{ img.image_url }}"
+                  alt="{{ img.alt_text }}"
+                  class="educational-photo"
+                  loading="lazy"
+                />
+              {% else %}
+                <div class="media-unavailable-box" role="status">
+                  <span class="badge badge-planned">Verified Photo Pending</span>
+                  <p class="unavailable-title">Verified Educational Photograph Not Yet Attached</p>
+                  <p class="unavailable-desc">
+                    <strong>Planned visual:</strong> {{ img.alt_text }}
+                  </p>
+                </div>
+              {% endif %}
+
+              <figcaption class="media-figcaption">
+                <p><strong>Caption:</strong> {{ img.caption }}</p>
+                <p class="media-meta-line">
+                  <span><strong>Alt Text:</strong> {{ img.alt_text }}</span>
+                </p>
+                <p class="media-meta-line">
+                  <span><strong>License:</strong> {{ img.license }}</span>
+                  <span>
+                    <strong>Source URL:</strong>
+                    {% if img.source_url %}
+                      <a href="{{ img.source_url }}" rel="noopener noreferrer">{{ img.source_url }}</a>
+                    {% else %}
+                      Pending verified attribution
+                    {% endif %}
+                  </span>
+                </p>
+              </figcaption>
+            </figure>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       7. STEP-BY-STEP VISUAL TUTORIALS
+       ======================================================================== -->
+  {% if module.tutorial_steps %}
+    <section id="tutorials" class="section">
+      <div class="container">
+        <header class="section-header">
+          <h2>Step-by-Step Visual Tutorial</h2>
+          <p>Sequential handling guidance from preparation to responsible collection.</p>
+        </header>
+
+        <div class="tutorial-grid">
+          {% for step in module.tutorial_steps %}
+            <article class="card tutorial-card">
+              <div class="tutorial-step-header">
+                <span class="step-badge">Step {{ step.step_number }}</span>
+                <h3>{{ step.title }}</h3>
+              </div>
+
+              <p class="tutorial-instruction">{{ step.instruction }}</p>
+
+              {% if step.image.image_url and step.image.media_status == 'verified' %}
+                <figure class="tutorial-figure">
+                  <img
+                    src="{{ step.image.image_url }}"
+                    alt="{{ step.image.alt_text }}"
+                    class="educational-photo"
+                    loading="lazy"
+                  />
+                  <figcaption class="media-figcaption">
+                    <p>{{ step.image.caption }}</p>
+                    <p class="media-meta-line">
+                      <span>License: {{ step.image.license }}</span>
+                    </p>
+                  </figcaption>
+                </figure>
+              {% else %}
+                <div class="media-unavailable-box compact" role="status">
+                  <span class="badge badge-planned">Step Photo Pending Verification</span>
+                  <p class="unavailable-desc"><strong>Planned image:</strong> {{ step.image.alt_text }}</p>
+                  <p class="media-meta-line">
+                    <span><strong>Caption:</strong> {{ step.image.caption }}</span>
+                  </p>
+                  <p class="media-meta-line">
+                    <span><strong>License:</strong> {{ step.image.license }}</span>
+                  </p>
+                </div>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       8. EMBEDDED EDUCATIONAL VIDEO SECTION
+       ======================================================================== -->
+  {% if module.videos %}
+    <section id="videos" class="section section-tinted">
+      <div class="container">
+        <header class="section-header">
+          <h2>Educational Video Resources</h2>
+          <p>Only verified open-license or officially approved educational videos are embedded.</p>
+        </header>
+
+        <div class="media-grid">
+          {% for vid in module.videos %}
+            <article class="card video-card">
+              {% if vid.video_url and vid.media_status == 'verified' %}
+                <div class="video-frame-wrapper">
+                  {% if vid.video_url.endswith('.mp4') or vid.video_url.endswith('.webm') %}
+                    <video controls preload="metadata">
+                      <source src="{{ vid.video_url }}" />
+                      Your browser does not support embedded HTML5 video.
+                    </video>
+                  {% else %}
+                    <iframe
+                      src="{{ vid.video_url }}"
+                      title="{{ vid.title }}"
+                      loading="lazy"
+                      allowfullscreen
+                    ></iframe>
+                  {% endif %}
+                </div>
+              {% else %}
+                <div class="media-unavailable-box" role="status">
+                  <span class="badge badge-planned">Verified Video Pending</span>
+                  <p class="unavailable-title">Verified Educational Video Not Yet Attached</p>
+                  <p class="unavailable-desc">
+                    No external video link has been embedded yet because SMSI never
+                    invents URLs or embeds unverified copyrighted material.
+                  </p>
+                </div>
+              {% endif %}
+
+              <div class="video-meta">
+                <h3>{{ vid.title }}</h3>
+                <p class="media-meta-line">
+                  <span><strong>Source:</strong> {{ vid.source }}</span>
+                  <span><strong>Duration:</strong> {{ vid.duration }}</span>
+                </p>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       9. IMPORTANT SAFETY GUIDELINES
+       ======================================================================== -->
+  {% if module.safety_notes %}
+    <section id="safety" class="section">
+      <div class="container">
+        <div class="card safety-card" role="region" aria-labelledby="safety-heading">
+          <h2 id="safety-heading">Important Safety Guidelines</h2>
+          <ul class="feature-list">
+            {% for note in module.safety_notes %}
+              <li>{{ note }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       10. REDUCE, REUSE, REPAIR, RECYCLE & DISPOSAL GUIDANCE
+       ======================================================================== -->
+  {% if module.waste_hierarchy_guidance %}
+    <section id="hierarchy" class="section section-tinted">
+      <div class="container">
+        <header class="section-header">
+          <h2>Reduce, Reuse, Repair, Recycle &amp; Disposal Guidance</h2>
+          <p>Actionable choices ordered from highest environmental benefit to safe final containment.</p>
+        </header>
+
+        <div class="hierarchy-grid">
+          <article class="card hierarchy-card">
+            <span class="pill-tag">1. Reduce</span>
+            <p>{{ module.waste_hierarchy_guidance.reduce }}</p>
+          </article>
+          <article class="card hierarchy-card">
+            <span class="pill-tag">2. Reuse</span>
+            <p>{{ module.waste_hierarchy_guidance.reuse }}</p>
+          </article>
+          <article class="card hierarchy-card">
+            <span class="pill-tag">3. Repair</span>
+            <p>{{ module.waste_hierarchy_guidance.repair }}</p>
+          </article>
+          <article class="card hierarchy-card">
+            <span class="pill-tag">4. Recycle</span>
+            <p>{{ module.waste_hierarchy_guidance.recycle }}</p>
+          </article>
+          <article class="card hierarchy-card">
+            <span class="pill-tag">5. Safe Disposal</span>
+            <p>{{ module.waste_hierarchy_guidance.disposal }}</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       11. CITED FACTS, STATISTICS & REAL-WORLD CASE STUDIES
+       ======================================================================== -->
+  {% if module.facts_and_statistics or module.case_studies %}
+    <section id="facts" class="section">
+      <div class="container">
+        {% if module.facts_and_statistics %}
+          <header class="section-header">
+            <h2>Facts &amp; Statistics (With Verified Citations)</h2>
+            <p>Every statistic below cites its official publication year and verified source URL.</p>
+          </header>
+
+          <div class="stats-grid">
+            {% for item in module.facts_and_statistics %}
+              <article class="card stat-card">
+                <p class="stat-text">{{ item.stat }}</p>
+                <p class="stat-citation">
+                  <strong>Source:</strong> {{ item.source_name }} ({{ item.year }}) &bull;
+                  <a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">Official Reference &rarr;</a>
+                </p>
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if module.case_studies %}
+          <header class="section-header sub-header">
+            <h2>Real-World Case Studies</h2>
+            <p>Documented policy and waste-recovery frameworks from around the globe.</p>
+          </header>
+
+          <div class="two-col-grid">
+            {% for cs in module.case_studies %}
+              <article class="card">
+                <span class="pill-tag">{{ cs.location }}</span>
+                <h3>{{ cs.title }}</h3>
+                <p>{{ cs.summary }}</p>
+                <p class="mt-sm"><strong>Outcome:</strong> {{ cs.outcome }}</p>
+                {% if cs.reference_url %}
+                  <p class="mt-sm">
+                    <a href="{{ cs.reference_url }}" target="_blank" rel="noopener noreferrer" class="module-link">
+                      View Official Program &rarr;
+                    </a>
+                  </p>
+                {% endif %}
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       12. COMMON MISCONCEPTIONS, FAQS, GLOSSARY & OFFICIAL REFERENCES
+       ======================================================================== -->
+  {% if module.common_misconceptions or module.faqs or module.glossary or module.official_references %}
+    <section id="reference" class="section section-tinted">
+      <div class="container">
+        {% if module.common_misconceptions %}
+          <header class="section-header">
+            <h2>Common Misconceptions</h2>
+          </header>
+          <div class="two-col-grid">
+            {% for item in module.common_misconceptions %}
+              <article class="card">
+                <p class="myth-label"><strong>Misconception:</strong> {{ item.myth }}</p>
+                <p class="mt-sm"><strong>Reality:</strong> {{ item.reality }}</p>
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if module.faqs %}
+          <header class="section-header sub-header">
+            <h2>Frequently Asked Questions</h2>
+          </header>
+          <div class="faq-list">
+            {% for faq in module.faqs %}
+              <article class="card">
+                <h3>{{ faq.question }}</h3>
+                <p>{{ faq.answer }}</p>
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if module.glossary %}
+          <header class="section-header sub-header">
+            <h2>Glossary of Key Terms</h2>
+          </header>
+          <div class="glossary-grid">
+            {% for term in module.glossary %}
+              <article class="card">
+                <h3>{{ term.term }}</h3>
+                <p>{{ term.definition }}</p>
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if module.official_references %}
+          <header class="section-header sub-header">
+            <h2>Further Reading &amp; Official References</h2>
+          </header>
+          <div class="card">
+            <ul class="feature-list">
+              {% for ref in module.official_references %}
+                <li>
+                  <strong>{{ ref.organization }}</strong> &mdash;
+                  <a href="{{ ref.url }}" target="_blank" rel="noopener noreferrer">{{ ref.title }}</a>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- ========================================================================
+       13. INTERACTIVE KNOWLEDGE QUIZ
+       ======================================================================== -->
+  {% if module.quiz %}
+    <section id="quiz" class="section">
+      <div class="container">
+        <header class="section-header">
+          <h2>Knowledge Check Quiz</h2>
+          <p>Test what you learned in this module. Instant feedback runs right in your browser.</p>
+        </header>
+
+        <form id="module-quiz-form" class="quiz-form" novalidate>
+          {% for q in module.quiz %}
+            {% set q_index = loop.index0 %}
+            <fieldset
+              class="card quiz-question"
+              data-correct-index="{{ q.correct_index }}"
+              data-explanation="{{ q.explanation }}"
+            >
+              <legend>Question {{ loop.index }}: {{ q.question }}</legend>
+
+              <div class="quiz-options">
+                {% for opt in q.options %}
+                  <label class="quiz-option">
+                    <input
+                      type="radio"
+                      name="question-{{ q_index }}"
+                      value="{{ loop.index0 }}"
+                    />
+                    <span>{{ opt }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+
+              <p class="quiz-item-feedback" aria-live="polite"></p>
+            </fieldset>
+          {% endfor %}
+
+          <div class="quiz-actions">
+            <button type="submit" class="btn btn-dark">Check Quiz Answers</button>
+            <button type="button" id="quiz-reset-btn" class="btn btn-outline">Reset Quiz</button>
+          </div>
+
+          <div id="quiz-score-banner" class="quiz-score-banner" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Related Learning Modules -->
+  {% if related_modules %}
+    <section class="section section-tinted">
+      <div class="container">
+        <header class="section-header">
+          <h2>Explore More Educational Modules</h2>
+        </header>
+        <div class="related-links-grid">
+          {% for rel in related_modules %}
+            <a href="{{ url_for('education_module_detail', slug=rel.slug) }}" class="card related-card">
+              <span class="pill-tag">{{ rel.short_name }}</span>
+              <h3>{{ rel.title }}</h3>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

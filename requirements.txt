@@ -1,0 +1,17 @@
+# ==============================================================================
+# SMSI Python Dependencies (Production Ready)
+# ==============================================================================
+# Flask: Lightweight Python web framework for routing, templates, and JSON APIs.
+Flask==3.1.3
+
+# python-dotenv: Loads environment variables from local .env during development.
+python-dotenv==1.2.4
+
+# pymongo: Official MongoDB driver for Python (provides MongoClient and database APIs).
+pymongo==4.20.3
+
+# dnspython: Required by PyMongo to resolve mongodb+srv:// DNS records for MongoDB Atlas.
+dnspython==2.9.2
+
+# gunicorn: Production WSGI HTTP server used to run Flask on Render (Linux).
+gunicorn==27.0.1
