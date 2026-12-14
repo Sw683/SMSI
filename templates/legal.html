@@ -1,65 +1,48 @@
 {% extends "base.html" %}
 
-{% block title %}Legal, Privacy &amp; Accessibility | {{ app_name }}{% endblock %}
+{% block title %}{{ t.pages.legal.page_title }} | {{ app_name }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
         <span aria-hidden="true">/</span>
-        <span>Legal &amp; Governance</span>
+        <span>{{ t.pages.legal.breadcrumb }}</span>
       </nav>
-      <h1>Legal, Privacy &amp; Content Policies</h1>
-      <p class="hero-subtitle">Transparent policies governing privacy, educational disclaimers, accessibility, and media attribution.</p>
+      <h1>{{ t.pages.legal.heading }}</h1>
+      <p class="hero-subtitle">{{ t.pages.legal.subtitle }}</p>
     </div>
   </section>
 
   <section class="section">
     <div class="container legal-stack">
       <article id="privacy" class="card">
-        <h2>Privacy Policy</h2>
-        <p>
-          SMSI follows a privacy-first design. We do not collect exact residential street
-          addresses, do not sell user data, and store backend timestamps in UTC. In the
-          current educational phase, no visitor accounts or payment processing are active.
-        </p>
+        <h2>{{ t.pages.legal.privacy_title }}</h2>
+        <p>{{ t.pages.legal.privacy_body }}</p>
       </article>
 
       <article id="terms" class="card">
-        <h2>Terms of Use</h2>
-        <p>
-          SMSI educational materials are provided freely for global learning and community
-          awareness. Visitors using SMSI agree to follow community safety and lawful
-          attribution rules.
-        </p>
+        <h2>{{ t.pages.legal.terms_title }}</h2>
+        <p>{{ t.pages.legal.terms_body }}</p>
       </article>
 
       <article id="disclaimer" class="card">
-        <h2>Content Disclaimer</h2>
-        <p>
-          SMSI provides educational environmental guidance and verified links to official
-          agencies. Always verify legal disposal rules, collection schedules, and hazardous
-          handling permits directly with your local municipality or national environmental authority.
-        </p>
+        <h2>{{ t.pages.legal.disclaimer_title }}</h2>
+        <p>{{ t.pages.legal.disclaimer_body }}</p>
       </article>
 
       <article id="accessibility" class="card">
-        <h2>Accessibility</h2>
-        <p>
-          SMSI targets accessible semantic HTML, keyboard navigation with visible focus states,
-          skip-to-content links, screen-reader alt text on educational diagrams, ARIA live
-          feedback on quizzes and filters, and RTL/LTR layout support.
-        </p>
+        <h2>{{ t.pages.legal.accessibility_title }}</h2>
+        <p>{{ t.pages.legal.accessibility_body }}</p>
       </article>
 
       <article id="copyright" class="card">
-        <h2>Copyright and Attribution</h2>
+        <h2>{{ t.pages.legal.copyright_title }}</h2>
         <p>
-          Original SVG educational infographics created by SMSI in <code>static/images/diagrams/</code>
-          are published under <strong>CC BY 4.0</strong> with SMSI attribution. External official
-          publications and government portals remain the property of their respective agencies and
-          are linked directly with source attribution and verification dates.
+          {{ t.pages.legal.copyright_body_prefix }} <code>static/images/diagrams/</code>
+          {{ t.pages.legal.copyright_body_mid }} <strong>CC BY 4.0</strong>
+          {{ t.pages.legal.copyright_body_suffix }}
         </p>
       </article>
     </div>

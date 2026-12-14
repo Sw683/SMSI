@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Global Resource Directory | {{ app_name }}{% endblock %}
+{% block title %}{{ t.resources.page_title }} | {{ app_name }}{% endblock %}
 
 {% block content %}
   <!-- ========================================================================
@@ -11,32 +11,30 @@
   <section class="module-hero">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
         <span aria-hidden="true">/</span>
-        <span>Global Resource Directory</span>
+        <span>{{ t.resources.breadcrumb }}</span>
       </nav>
-      <p class="eyebrow">Verified Official Sources &amp; Datasets</p>
-      <h1>Global Waste-Management Resource Directory</h1>
-      <p class="hero-subtitle">
-        Search trusted international organizations, national pollution-control portals,
-        government disposal rules, research reports, and empirical waste datasets.
-      </p>
+      <p class="eyebrow">{{ t.resources.eyebrow }}</p>
+      <h1>{{ t.resources.heading }}</h1>
+      <p class="hero-subtitle">{{ t.resources.subtitle }}</p>
     </div>
   </section>
 
   <section class="section">
     <div class="container">
       <div class="separation-banner" role="note">
-        <strong>Official Guidance vs. Educational Material:</strong>
-        SMSI clearly tags <strong>Official Regulatory / Agency Guidance</strong> (legally
-        authoritative portals such as CPCB, US EPA, WHO, Basel Convention, GOV.UK, and Japan MoE)
-        separately from <strong>Educational &amp; Policy Publications</strong> and
-        <strong>Verified Empirical Datasets</strong>. Always check local rules for disposal compliance.
+        <strong>{{ t.resources.separation_title }}</strong>
+        {{ t.resources.separation_body }}
       </div>
+
+      {% if current_lang.code != 'en' %}
+        <p class="callout-note mb-md">{{ t.resources.source_language_notice }}</p>
+      {% endif %}
 
       {% if db_error %}
         <div class="card error-card">
-          <h2>Database Connection Issue</h2>
+          <h2>{{ t.common.db_error_heading }}</h2>
           <p>{{ db_error }}</p>
         </div>
       {% else %}
@@ -44,20 +42,20 @@
         <form id="resource-filter-form" class="card resource-filter-card" method="get" action="{{ url_for('global_resources') }}">
           <div class="resource-filter-grid">
             <div class="filter-field">
-              <label for="res-q">Search by keyword or organization</label>
+              <label for="res-q">{{ t.resources.search_label }}</label>
               <input
                 type="search"
                 id="res-q"
                 name="q"
                 value="{{ filters.q }}"
-                placeholder="e.g. UNEP, CPCB, e-waste, plastics..."
+                placeholder="{{ t.resources.search_placeholder }}"
               />
             </div>
 
             <div class="filter-field">
-              <label for="res-type">Organization / Resource Type</label>
+              <label for="res-type">{{ t.resources.type_label }}</label>
               <select id="res-type" name="type">
-                <option value="">All Resource Types</option>
+                <option value="">{{ t.resources.all_types }}</option>
                 {% for item in facets.resource_types %}
                   <option value="{{ item.value }}" {% if filters.type == item.value %}selected{% endif %}>
                     {{ item.label }}
@@ -67,9 +65,9 @@
             </div>
 
             <div class="filter-field">
-              <label for="res-category">Waste Category</label>
+              <label for="res-category">{{ t.resources.category_label }}</label>
               <select id="res-category" name="category">
-                <option value="">All Categories</option>
+                <option value="">{{ t.resources.all_categories }}</option>
                 {% for item in facets.categories %}
                   <option value="{{ item.value }}" {% if filters.category == item.value %}selected{% endif %}>
                     {{ item.label }}
@@ -79,9 +77,9 @@
             </div>
 
             <div class="filter-field">
-              <label for="res-country">Country / Region</label>
+              <label for="res-country">{{ t.resources.country_label }}</label>
               <select id="res-country" name="country">
-                <option value="">All Countries / Global</option>
+                <option value="">{{ t.resources.all_countries }}</option>
                 {% for item in facets.countries %}
                   <option value="{{ item.value }}" {% if filters.country == item.value %}selected{% endif %}>
                     {{ item.label }}
@@ -91,9 +89,9 @@
             </div>
 
             <div class="filter-field">
-              <label for="res-guidance">Guidance Distinction</label>
+              <label for="res-guidance">{{ t.resources.guidance_label }}</label>
               <select id="res-guidance" name="guidance">
-                <option value="">All Guidance Types</option>
+                <option value="">{{ t.resources.all_guidance }}</option>
                 {% for item in facets.guidance_kinds %}
                   <option value="{{ item.value }}" {% if filters.guidance == item.value %}selected{% endif %}>
                     {{ item.label }}
@@ -104,10 +102,10 @@
           </div>
 
           <div class="filter-actions">
-            <button type="submit" class="btn btn-dark">Apply Filters</button>
-            <a href="{{ url_for('global_resources') }}" class="btn btn-outline">Reset Filters</a>
+            <button type="submit" class="btn btn-dark">{{ t.resources.apply_filters }}</button>
+            <a href="{{ url_for('global_resources') }}" class="btn btn-outline">{{ t.resources.reset_filters }}</a>
             <span id="resource-result-count" class="resource-count-text" aria-live="polite">
-              Showing <strong>{{ resources | length }}</strong> verified resources
+              {{ t.resources.showing_prefix }} <strong>{{ resources | length }}</strong> {{ t.resources.showing_suffix }}
             </span>
           </div>
         </form>
@@ -125,20 +123,20 @@
                 </div>
 
                 <h3>{{ res.title }}</h3>
-                <p class="resource-org"><strong>Organization:</strong> {{ res.organization_name }}</p>
+                <p class="resource-org"><strong>{{ t.resources.org_label }}</strong> {{ res.organization_name }}</p>
                 <p>{{ res.description }}</p>
 
                 <div class="chip-group">
                   {% for cat in res.waste_categories %}
-                    <span class="chip">{{ cat }}</span>
+                    <span class="chip">{{ t.catalog.categories.get(cat, cat) }}</span>
                   {% endfor %}
                 </div>
 
                 <div class="resource-meta-footer">
                   <p class="media-meta-line">
-                    <span><strong>Country / Region:</strong> {{ res.country_or_region }}</span>
-                    <span><strong>Language:</strong> {{ res.language | upper }}</span>
-                    <span><strong>Last Verified:</strong> {{ res.last_verified_date }}</span>
+                    <span><strong>{{ t.resources.country_card_label }}</strong> {{ res.country_or_region }}</span>
+                    <span><strong>{{ t.resources.language_card_label }}</strong> {{ res.language | upper }}</span>
+                    <span><strong>{{ t.resources.verified_card_label }}</strong> {{ res.last_verified_date }}</span>
                   </p>
                   <p class="mt-sm">
                     <a
@@ -147,7 +145,7 @@
                       rel="noopener noreferrer"
                       class="module-link"
                     >
-                      Visit Official Source &rarr;
+                      {{ t.resources.visit_source_cta }}
                     </a>
                   </p>
                 </div>
@@ -155,8 +153,8 @@
             {% endfor %}
           {% else %}
             <article class="card">
-              <h3>No matching resources found</h3>
-              <p>Try clearing one of the filters or searching a broader keyword.</p>
+              <h3>{{ t.resources.empty_heading }}</h3>
+              <p>{{ t.resources.empty_body }}</p>
             </article>
           {% endif %}
         </div>

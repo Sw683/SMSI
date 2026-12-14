@@ -1,62 +1,62 @@
 {% extends "base.html" %}
 
-{% block title %}Waste Solutions | {{ app_name }}{% endblock %}
+{% block title %}{{ t.pages.solutions.page_title }} | {{ app_name }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
         <span aria-hidden="true">/</span>
-        <span>Waste Solutions</span>
+        <span>{{ t.pages.solutions.breadcrumb }}</span>
       </nav>
-      <h1>Practical Global Waste Solutions</h1>
-      <p class="hero-subtitle">Core circular-economy strategies linking universal principles to hands-on learning modules.</p>
+      <h1>{{ t.pages.solutions.heading }}</h1>
+      <p class="hero-subtitle">{{ t.pages.solutions.subtitle }}</p>
     </div>
   </section>
 
   <section class="section">
     <div class="container two-col-grid">
       <article id="segregation" class="card">
-        <h2>Waste Segregation</h2>
-        <p>Keeping wet organic food scraps, clean dry recyclables, and hazardous or biomedical items apart at the source preserves material value and protects workers.</p>
-        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='solid-municipal-waste') }}" class="module-link">Explore Solid Municipal Waste &rarr;</a></p>
+        <h2>{{ t.pages.solutions.cards.segregation.title }}</h2>
+        <p>{{ t.pages.solutions.cards.segregation.body }}</p>
+        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='solid-municipal-waste') }}" class="module-link">{{ t.pages.solutions.cards.segregation.cta }}</a></p>
       </article>
 
       <article id="reduce-reuse" class="card">
-        <h2>Reduce and Reuse</h2>
-        <p>Preventing unnecessary packaging and single-use items sits at the top of the global waste hierarchy before recycling or disposal is ever needed.</p>
-        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='waste-reduction-fundamentals') }}" class="module-link">Explore Waste Reduction &rarr;</a></p>
+        <h2>{{ t.pages.solutions.cards.reduce_reuse.title }}</h2>
+        <p>{{ t.pages.solutions.cards.reduce_reuse.body }}</p>
+        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='waste-reduction-fundamentals') }}" class="module-link">{{ t.pages.solutions.cards.reduce_reuse.cta }}</a></p>
       </article>
 
       <article id="repair" class="card">
-        <h2>Repair</h2>
-        <p>Extending the life of phones, appliances, tools, and clothing through modular spare parts and community Repair Cafes prevents e-waste and cuts mining footprints.</p>
-        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='electronic-waste-safety') }}" class="module-link">Explore E-Waste &amp; Repair &rarr;</a></p>
+        <h2>{{ t.pages.solutions.cards.repair.title }}</h2>
+        <p>{{ t.pages.solutions.cards.repair.body }}</p>
+        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='electronic-waste-safety') }}" class="module-link">{{ t.pages.solutions.cards.repair.cta }}</a></p>
       </article>
 
       <article id="recycling" class="card">
-        <h2>Recycling</h2>
-        <p>Clean, dry sorting matched to your local municipality's accepted material list prevents contamination ('wish-cycling') across plastics, paper, glass, and metals.</p>
-        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='plastic-waste-management') }}" class="module-link">Explore Plastic Management &rarr;</a></p>
+        <h2>{{ t.pages.solutions.cards.recycling.title }}</h2>
+        <p>{{ t.pages.solutions.cards.recycling.body }}</p>
+        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='plastic-waste-management') }}" class="module-link">{{ t.pages.solutions.cards.recycling.cta }}</a></p>
       </article>
 
       <article id="composting" class="card">
-        <h2>Composting</h2>
-        <p>Balancing nitrogen-rich kitchen scraps with dry carbon browns and oxygen turns organic waste into fertile soil instead of landfill methane.</p>
-        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='composting-organic-waste') }}" class="module-link">Explore Organic Composting &rarr;</a></p>
+        <h2>{{ t.pages.solutions.cards.composting.title }}</h2>
+        <p>{{ t.pages.solutions.cards.composting.body }}</p>
+        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='composting-organic-waste') }}" class="module-link">{{ t.pages.solutions.cards.composting.cta }}</a></p>
       </article>
 
       <article id="circular-economy" class="card">
-        <h2>Circular Economy</h2>
-        <p>Designing durable goods, enforcing Extended Producer Responsibility (EPR), and exchanging industrial byproducts through symbiosis closes resource loops.</p>
-        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='industrial-waste') }}" class="module-link">Explore Industrial Symbiosis &rarr;</a></p>
+        <h2>{{ t.pages.solutions.cards.circular_economy.title }}</h2>
+        <p>{{ t.pages.solutions.cards.circular_economy.body }}</p>
+        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='industrial-waste') }}" class="module-link">{{ t.pages.solutions.cards.circular_economy.cta }}</a></p>
       </article>
 
       <article id="disposal" class="card">
-        <h2>Responsible Disposal</h2>
-        <p>Items that cannot be prevented or safely recycled—such as asbestos, medical sharps, solvents, and spent batteries—require certified containment rather than open burning or dumping.</p>
-        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='hazardous-waste-management') }}" class="module-link">Explore Hazardous Containment &rarr;</a></p>
+        <h2>{{ t.pages.solutions.cards.disposal.title }}</h2>
+        <p>{{ t.pages.solutions.cards.disposal.body }}</p>
+        <p class="mt-sm"><a href="{{ url_for('education_module_detail', slug='hazardous-waste-management') }}" class="module-link">{{ t.pages.solutions.cards.disposal.cta }}</a></p>
       </article>
     </div>
   </section>

@@ -1,39 +1,32 @@
 {% extends "base.html" %}
 
-{% block title %}About SMSI | {{ app_name }}{% endblock %}
+{% block title %}{{ t.pages.about.page_title }} | {{ app_name }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
         <span aria-hidden="true">/</span>
-        <span>About SMSI</span>
+        <span>{{ t.pages.about.breadcrumb }}</span>
       </nav>
-      <h1>About {{ app_name }}</h1>
-      <p class="hero-subtitle">{{ app_vision }}</p>
+      <h1>{{ t.pages.about.heading_prefix }} {{ app_name }}</h1>
+      <p class="hero-subtitle">{{ t.brand.vision }}</p>
     </div>
   </section>
 
   <section id="mission" class="section">
     <div class="container two-col-grid">
       <article class="card">
-        <h2>Mission and Vision</h2>
-        <p><strong>Vision:</strong> {{ app_vision }}</p>
-        <p class="mt-sm"><strong>Mission:</strong> {{ app_mission }}</p>
-        <p class="mt-sm">
-          SMSI is built as an international environmental education and waste-management
-          knowledge platform accessible freely across every country.
-        </p>
+        <h2>{{ t.pages.about.mission_heading }}</h2>
+        <p><strong>{{ t.pages.about.vision_label }}</strong> {{ t.brand.vision }}</p>
+        <p class="mt-sm"><strong>{{ t.pages.about.mission_label }}</strong> {{ t.brand.mission }}</p>
+        <p class="mt-sm">{{ t.pages.about.mission_body }}</p>
       </article>
 
       <article class="card">
-        <h2>Two-Level Educational Philosophy</h2>
-        <p>
-          Waste sorting rules are never identical worldwide. SMSI separates universal
-          environmental science (Level 1) from country-specific municipal collection laws
-          (Level 2) and pairs learning modules with verified official government and UN resources.
-        </p>
+        <h2>{{ t.pages.about.philosophy_heading }}</h2>
+        <p>{{ t.pages.about.philosophy_body }}</p>
       </article>
     </div>
   </section>

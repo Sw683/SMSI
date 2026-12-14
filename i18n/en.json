@@ -8,7 +8,8 @@
   },
   "brand": {
     "name": "SMSI",
-    "tagline": "Global Environmental Education & Waste-Management Community",
+    "foundation_name": "Global Waste Research Foundation",
+    "tagline": "Global Waste Research Foundation — Environmental Knowledge & Education",
     "vision": "Connecting People Worldwide to Share Knowledge and Build a Cleaner Planet.",
     "mission": "One Planet. Shared Responsibility. Cleaner Future."
   },
@@ -22,12 +23,70 @@
     "support": "Open Access & Support",
     "language_label": "Language"
   },
+  "common": {
+    "skip_to_content": "Skip to main content",
+    "home_aria": "SMSI Home",
+    "toggle_nav_aria": "Toggle navigation menu",
+    "primary_nav_aria": "Primary navigation",
+    "db_error_heading": "Database Connection Issue",
+    "utc_label": "UTC",
+    "local_time_label": "Local time",
+    "status_labels": {
+      "live": "Live",
+      "planned": "Planned"
+    },
+    "fallback_banner": {
+      "prefix": "Language Preview",
+      "dir_label": "Layout direction is set to",
+      "notice": "Human-reviewed translations for this language are scheduled for a later phase, so verified English text is shown below."
+    }
+  },
   "hero": {
-    "eyebrow": "Global Environmental Knowledge Network",
-    "title": "Connecting People Worldwide to Share Knowledge and Build a Cleaner Planet.",
-    "subtitle": "Learn universal waste-management principles, explore country-specific disposal rules, and share practical local solutions with a privacy-first global community.",
-    "cta_primary": "Explore Global Curriculum",
-    "cta_secondary": "Browse Country Systems"
+    "eyebrow": "SMSI — Global Waste Research Foundation",
+    "title": "Building a Sustainable Future",
+    "subtitle": "Learn universal environmental science, discover country-specific municipal disposal rules, and access verified international waste research in a privacy-first global knowledge platform.",
+    "cta_primary": "Explore Global Research",
+    "cta_secondary": "Explore Waste Categories",
+    "diagram_aria": "Circular economy environmental model showing four interconnected stages around SMSI",
+    "diagram_title": "Circular Resource Model: Reduce, Segregate, Recover, Reuse",
+    "diagram_desc": "Four continuous stages around SMSI: 1. Reduce & Reuse, 2. Source Segregation, 3. Clean Collection & Recovery, 4. Compost & Certified Recycling.",
+    "diagram_caption": "Figure 0.1 — Universal circular-economy research cycle integrating prevention, clean separation, recovery, and soil or material regeneration.",
+    "diagram_node_1": "Reduce & Reuse",
+    "diagram_node_2": "Source Segregation",
+    "diagram_node_3": "Clean Recovery",
+    "diagram_node_4": "Compost & Recycle"
+  },
+  "home": {
+    "explore_visual_modules": "Explore Visual Modules",
+    "global_resource_directory": "Global Resource Directory",
+    "status_panel_aria": "Platform status and global time check",
+    "brand_mission_label": "Brand Mission",
+    "detecting_timezone": "Detecting browser timezone...",
+    "status_online": "Online",
+    "status_phase": "Phase",
+    "db_connected": "MongoDB Connected",
+    "db_offline": "DB Offline",
+    "visual_modules_heading": "Visual Learning Modules (Infographics, Tutorials, Citations & Quizzes)",
+    "visual_modules_intro_prefix": "Explore our four core visual learning modules loaded from MongoDB",
+    "visual_modules_intro_suffix": ", expanded with lifecycle science, cited statistics, case studies, FAQs, glossaries, and quizzes.",
+    "tutorial_steps_label": "Tutorial Steps",
+    "quiz_qs_label": "Quiz Qs",
+    "open_module_cta": "Open Learning Module →",
+    "specialized_modules_heading": "Specialized Waste-Management Modules",
+    "specialized_modules_intro": "Comprehensive global knowledge modules covering municipal, biomedical, construction, agricultural, battery, and industrial waste streams.",
+    "open_directory_cta": "Open the Global Resource Directory →",
+    "planned_filters_aria": "Planned discovery filters",
+    "code_label": "Code",
+    "dir_label": "Dir",
+    "reviewed_note": "Human-reviewed launch dictionary",
+    "live_open_review_note": "Complete interface translation live; open for community review",
+    "planned_note": "Architecture ready; awaits translation review",
+    "community_features": [
+      "Open user registration and contributions for every country worldwide.",
+      "Post locations store Country (required), State/Province (optional), and City (optional).",
+      "Never collects or displays exact residential addresses.",
+      "Supports educational articles, images/videos, appreciation, comments, and misleading-content reporting (built in upcoming phases)."
+    ]
   },
   "education_section": {
     "heading": "Two-Level Global Educational System",
@@ -49,7 +108,7 @@
   },
   "multilingual_section": {
     "heading": "Multilingual & Review-First Architecture",
-    "intro": "Launching in English with Unicode, right-to-left (RTL) readiness, and community translation review prepared for eight additional global languages.",
+    "intro": "Launching with English and Hindi live alongside Unicode, right-to-left (RTL) readiness, and community translation review prepared for seven additional global languages.",
     "review_policy": "Automatic translations are never treated as final; every translated guide supports community correction and human review."
   },
   "support_section": {
@@ -62,8 +121,615 @@
     "local_label": "Your Local Time",
     "api_label": "Backend API Status"
   },
+  "catalog": {
+    "education_levels": {
+      "global-knowledge": {
+        "label": "Level 1",
+        "title": "Level 1: Global Waste Management Knowledge",
+        "summary": "Universal environmental science and practical habits that apply everywhere on Earth — from reducing single-use packaging to handling hazardous materials safely."
+      },
+      "country-guidance": {
+        "label": "Level 2",
+        "title": "Level 2: Country-Specific Waste Management Guidance",
+        "summary": "Local collection systems, regional sorting rules, and official municipal disposal guidance. Segregation rules are never assumed to be identical across countries."
+      }
+    },
+    "waste_pillars": {
+      "waste-reduction": {
+        "title": "Waste Reduction",
+        "description": "Preventing waste before it is created through mindful purchasing and packaging choices."
+      },
+      "reuse-and-repair": {
+        "title": "Reuse and Repair",
+        "description": "Extending product lifespans via repair cafes, refurbishing, and shared community tools."
+      },
+      "recycling": {
+        "title": "Recycling",
+        "description": "Understanding material recovery, clean sorting, and avoiding wish-cycling contamination."
+      },
+      "composting": {
+        "title": "Composting",
+        "description": "Turning food scraps and garden organics into healthy soil while cutting methane emissions."
+      },
+      "plastic-management": {
+        "title": "Plastic Management",
+        "description": "Identifying resin codes, reducing microplastics, and managing hard-to-recycle films."
+      },
+      "ewaste-management": {
+        "title": "Electronic Waste Management",
+        "description": "Safely collecting batteries, phones, and appliances to recover metals and stop toxic leaks."
+      },
+      "hazardous-waste": {
+        "title": "Hazardous Waste Awareness",
+        "description": "Handling paints, chemicals, medical sharps, and fluorescent bulbs via certified drop-offs."
+      },
+      "sustainable-consumption": {
+        "title": "Sustainable Consumption",
+        "description": "Choosing durable, repairable, low-impact goods and supporting circular local economies."
+      }
+    },
+    "countries": {
+      "IN": {
+        "name": "India",
+        "region": "South Asia",
+        "note": "Initial content focus; multi-city municipal segregation systems."
+      },
+      "US": {
+        "name": "United States",
+        "region": "North America",
+        "note": "Municipality-dependent single-stream and drop-off recycling."
+      },
+      "GB": {
+        "name": "United Kingdom",
+        "region": "Europe",
+        "note": "Local council kerbside sorting, food waste, and household recycling centres."
+      },
+      "DE": {
+        "name": "Germany",
+        "region": "Europe",
+        "note": "Color-coded bin system (Gelber Sack, Papier, Bio, Restmuell) and Pfand deposits."
+      },
+      "JP": {
+        "name": "Japan",
+        "region": "East Asia",
+        "note": "Strict municipal sorting categories (burnable, non-burnable, PET, cans)."
+      },
+      "AU": {
+        "name": "Australia",
+        "region": "Oceania",
+        "note": "Council three-bin FOGO, recycling, and general waste systems."
+      },
+      "CA": {
+        "name": "Canada",
+        "region": "North America",
+        "note": "Provincial blue-box recycling, green-bin organics, and e-waste depots."
+      },
+      "FR": {
+        "name": "France",
+        "region": "Europe",
+        "note": "Tri selectif yellow-bin packaging, compost obligations, and repairability index."
+      },
+      "BR": {
+        "name": "Brazil",
+        "region": "South America",
+        "note": "Coleta seletiva, cooperative recycling hubs, and urban waste programs."
+      },
+      "KE": {
+        "name": "Kenya",
+        "region": "Africa",
+        "note": "Community waste recovery, single-use plastic bans, and urban composting."
+      },
+      "NG": {
+        "name": "Nigeria",
+        "region": "Africa",
+        "note": "Community plastic buy-back hubs and informal-to-formal recycling networks."
+      },
+      "ZA": {
+        "name": "South Africa",
+        "region": "Africa",
+        "note": "Separation-at-source pilots, e-waste associations, and municipal drop-offs."
+      },
+      "SG": {
+        "name": "Singapore",
+        "region": "Southeast Asia",
+        "note": "National blue recycling bin guidance and e-waste producer responsibility."
+      },
+      "ID": {
+        "name": "Indonesia",
+        "region": "Southeast Asia",
+        "note": "Community waste banks (Bank Sampah) and organic waste processing."
+      },
+      "VN": {
+        "name": "Vietnam",
+        "region": "Southeast Asia",
+        "note": "Emerging source separation rules and community plastic recovery initiatives."
+      },
+      "GLOBAL": {
+        "name": "Global (Worldwide)",
+        "region": "Worldwide",
+        "note": "International reference framework."
+      },
+      "EU": {
+        "name": "European Union",
+        "region": "Europe",
+        "note": "Regional European reference framework."
+      }
+    },
+    "discovery_filters": [
+      "Worldwide",
+      "Country",
+      "Region",
+      "City",
+      "Waste Category",
+      "Language",
+      "Newest Posts",
+      "Featured Solutions"
+    ],
+    "categories": {
+      "waste-reduction": "Waste Reduction",
+      "reuse-and-repair": "Reuse and Repair",
+      "recycling": "Recycling",
+      "composting": "Composting",
+      "plastic-management": "Plastic Management",
+      "ewaste-management": "E-Waste Management",
+      "hazardous-waste": "Hazardous Waste",
+      "sustainable-consumption": "Sustainable Consumption",
+      "solid-municipal-waste": "Solid Municipal Waste",
+      "biomedical-waste": "Biomedical Waste",
+      "construction-demolition-waste": "C&D Waste",
+      "agricultural-waste": "Agricultural Waste",
+      "battery-waste": "Battery Waste",
+      "industrial-waste": "Industrial Waste"
+    },
+    "resource_types": {
+      "international_organization": "International Organization",
+      "government": "Government Agency",
+      "research_report": "Research Report",
+      "dataset": "Verified Dataset",
+      "ngo": "NGO Resource",
+      "academic": "Academic Publication"
+    },
+    "guidance_kinds": {
+      "official_guidance": "Official Regulatory / Agency Guidance",
+      "educational_publication": "Educational & Policy Publication",
+      "dataset": "Verified Empirical Dataset"
+    },
+    "modules": {
+      "plastic-waste-management": {
+        "short_name": "Plastic Waste",
+        "title": "Plastic Waste: Reduction, Clean Sorting, and Lifecycle Management",
+        "summary": "Understand plastic resin codes, health and ocean pollution risks, reduction hierarchies, and clean recycling practices without assuming identical bin rules worldwide."
+      },
+      "electronic-waste-safety": {
+        "short_name": "E-Waste",
+        "title": "Electronic Waste (E-Waste): Repair, Data Wipe, and Certified Recovery",
+        "summary": "Prevent toxic heavy-metal leaks and lithium fires by choosing repair first, wiping personal data, and routing spent electronics through certified collection systems."
+      },
+      "composting-organic-waste": {
+        "short_name": "Organic Waste",
+        "title": "Organic Waste & Composting: From Food Scraps to Living Soil",
+        "summary": "Prevent food waste first, then turn kitchen and garden organics into nutrient-rich compost using balanced carbon-to-nitrogen science and landfill methane prevention."
+      },
+      "hazardous-waste-management": {
+        "short_name": "Hazardous Waste",
+        "title": "Hazardous Waste Awareness: Household Toxins, Batteries & Safe Containment",
+        "summary": "Identify household hazardous materials, protect sanitation workers and groundwater, and keep reactive, toxic, or ignitable wastes completely out of household bins and drains."
+      },
+      "solid-municipal-waste": {
+        "short_name": "Solid Municipal Waste",
+        "title": "Solid Municipal Waste: Source Segregation & Clean Material Streams",
+        "summary": "Prevent wet-dry contamination in everyday household and commercial waste so organic matter, recyclables, and residual fractions stay recoverable and safe."
+      },
+      "biomedical-waste": {
+        "short_name": "Biomedical Waste",
+        "title": "Biomedical & Healthcare Waste: Sharps Safety and Infection Control",
+        "summary": "Protect patients, caregivers, sanitation staff, and communities from needles, bandages, expired pharmaceuticals, and infectious waste using safe containment."
+      },
+      "construction-demolition-waste": {
+        "short_name": "C&D Waste",
+        "title": "Construction & Demolition Waste: Deconstruction, Aggregates & Asbestos Safety",
+        "summary": "Recover concrete, bricks, timber, and metals cleanly during building projects while screening and isolating hazardous legacy materials like asbestos and lead paint."
+      },
+      "agricultural-waste": {
+        "short_name": "Agricultural Waste",
+        "title": "Agricultural Waste: Biomass Valorization, Biogas & Agro-Chemical Containers",
+        "summary": "Replace crop-residue open burning with soil mulching, composting, and anaerobic biogas while ensuring safe triple-rinsed return of pesticide containers."
+      },
+      "battery-waste": {
+        "short_name": "Battery Waste",
+        "title": "Battery Waste: Terminal Taping, Thermal Runaway Prevention & Critical Metals",
+        "summary": "Stop lithium-ion waste fires in trucks and sorting plants by taping battery terminals, storing damaged cells safely, and returning spent batteries to certified recyclers."
+      },
+      "industrial-waste": {
+        "short_name": "Industrial Waste",
+        "title": "Industrial Waste: Cleaner Production, Resource Symbiosis & Zero-Discharge Compliance",
+        "summary": "Minimize factory waste at the source through input substitution, byproduct exchange, closed-loop water recovery, and hazardous manifest tracking."
+      },
+      "waste-reduction-fundamentals": {
+        "short_name": "Waste Reduction",
+        "title": "Waste Reduction Fundamentals: Preventing Waste Before Disposal",
+        "summary": "Master universal source-reduction habits, durable product choices, and reuse principles that apply before recycling or disposal is ever required."
+      }
+    }
+  },
+  "resources": {
+    "page_title": "Global Resource Directory",
+    "breadcrumb": "Global Resource Directory",
+    "eyebrow": "Verified Official Sources & Datasets",
+    "heading": "Global Waste-Management Resource Directory",
+    "subtitle": "Search trusted international organizations, national pollution-control portals, government disposal rules, research reports, and empirical waste datasets.",
+    "separation_title": "Official Guidance vs. Educational Material:",
+    "separation_body": "SMSI clearly tags Official Regulatory / Agency Guidance (legally authoritative portals such as CPCB, US EPA, WHO, Basel Convention, GOV.UK, and Japan MoE) separately from Educational & Policy Publications and Verified Empirical Datasets. Always check local rules for disposal compliance.",
+    "search_label": "Search by keyword or organization",
+    "search_placeholder": "e.g. UNEP, CPCB, e-waste, plastics...",
+    "type_label": "Organization / Resource Type",
+    "all_types": "All Resource Types",
+    "category_label": "Waste Category",
+    "all_categories": "All Categories",
+    "country_label": "Country / Region",
+    "all_countries": "All Countries / Global",
+    "guidance_label": "Guidance Distinction",
+    "all_guidance": "All Guidance Types",
+    "apply_filters": "Apply Filters",
+    "reset_filters": "Reset Filters",
+    "showing_prefix": "Showing",
+    "showing_suffix": "verified resources",
+    "org_label": "Organization:",
+    "country_card_label": "Country / Region:",
+    "language_card_label": "Language:",
+    "verified_card_label": "Last Verified:",
+    "visit_source_cta": "Visit Official Source →",
+    "empty_heading": "No matching resources found",
+    "empty_body": "Try clearing one of the filters or searching a broader keyword.",
+    "source_language_notice": "Directory controls and category labels are shown in your selected language. Linked external government portals and source descriptions remain in their verified source text."
+  },
+  "education": {
+    "hub_page_title": "Visual & Expanded Learning Hub",
+    "hub_breadcrumb": "Visual & Expanded Modules",
+    "hub_eyebrow": "Level 1 • Global Environmental Knowledge",
+    "hub_heading": "SMSI Visual Educational Learning System",
+    "hub_subtitle": "Ten comprehensive modules covering universal environmental science, original SVG infographics, cited statistics, real-world case studies, safety guidance, 5R hierarchies, FAQs, glossaries, and interactive quizzes.",
+    "hub_separation_title": "Global vs. Country-Specific Separation:",
+    "hub_separation_body_prefix": "These Level 1 modules teach environmental principles valid everywhere on Earth. Always pair them with",
+    "hub_separation_link": "Official Government Agencies in the Global Resource Directory",
+    "hub_separation_body_suffix": "before deciding local collection bin colors or legal disposal channels.",
+    "core_heading": "Core Visual Learning Modules (4 Topics)",
+    "core_intro": "Fetched live from MongoDB collection global_knowledge_modules.",
+    "specialized_heading": "Specialized Waste-Stream Modules (6 Topics)",
+    "specialized_intro": "Deep-dive modules for municipal, healthcare, construction, agricultural, battery, and industrial waste streams—each with an original SVG infographic and quiz.",
+    "other_heading": "Additional Published Global Modules",
+    "other_intro": "Foundational text modules also stored in global_knowledge_modules.",
+    "steps_unit": "Steps",
+    "svg_unit": "SVG Diagram",
+    "quiz_unit": "Quiz Questions",
+    "open_module_btn": "Open Module →",
+    "read_module_cta": "Read Module →",
+    "article_language_notice": "Interface labels, section titles, and quiz controls are shown in your selected language. Deep scientific text, cited statistics, and quiz questions are shown in their verified English source version until human-reviewed translations are published.",
+    "level_universal_pill_prefix": "Level",
+    "universal_knowledge_label": "Universal Knowledge",
+    "category_label": "Category",
+    "language_label": "Language",
+    "last_updated_utc": "Last updated (UTC)",
+    "jump_nav_aria": "Module sections",
+    "jump_links": {
+      "introduction": "1. Introduction",
+      "classification": "2. Classification",
+      "impacts": "3. Impacts & Health",
+      "lifecycle": "4. Lifecycle & Prevention",
+      "diagrams": "5. Process Diagram",
+      "images": "6. Photography",
+      "tutorials": "7. Tutorial",
+      "videos": "8. Videos",
+      "safety": "9. Safety",
+      "hierarchy": "10. 5R Guidance",
+      "facts": "11. Stats & Case Studies",
+      "reference": "12. FAQs & Glossary",
+      "quiz": "13. Quiz"
+    },
+    "detail_separation_title": "Universal Guidance Only (Separate from Country Rules):",
+    "detail_separation_body_1": "This module explains environmental science and safe handling valid in every country. Consult",
+    "detail_separation_or": "or",
+    "detail_separation_country_link": "Country-Specific Waste Guidance",
+    "detail_separation_body_2": "for local bin colors and legal collection rules.",
+    "topic_introduction": "Topic Introduction",
+    "learning_objectives": "Learning Objectives",
+    "universal_principles": "Universal Environmental Principles",
+    "practical_actions": "Practical Everyday Actions",
+    "definition_classification": "Definition & Classification",
+    "sources_causes": "Primary Sources & Causes",
+    "environmental_impacts": "Environmental Impacts",
+    "human_health": "Human Health Considerations",
+    "waste_lifecycle": "Waste Lifecycle",
+    "prevention_methods": "Prevention Methods",
+    "diagrams_heading": "Process Diagram & Infographic",
+    "diagrams_subtitle": "Original accessible vector educational diagram created by SMSI.",
+    "license_label": "License:",
+    "source_label": "Source:",
+    "photography_heading": "Educational Photography & Attribution",
+    "photography_subtitle": "SMSI displays only verified, openly licensed photographs with full source attribution—never invented URLs or unattributed media.",
+    "photo_pending_badge": "Verified Photo Pending",
+    "photo_pending_title": "Verified Educational Photograph Not Yet Attached",
+    "planned_visual_label": "Planned visual:",
+    "caption_label": "Caption:",
+    "alt_text_label": "Alt Text:",
+    "source_url_label": "Source URL:",
+    "pending_attribution": "Pending verified attribution",
+    "tutorial_heading": "Step-by-Step Visual Tutorial",
+    "tutorial_subtitle": "Sequential handling guidance from preparation to responsible collection.",
+    "step_label": "Step",
+    "step_photo_pending_badge": "Step Photo Pending Verification",
+    "planned_image_label": "Planned image:",
+    "video_heading": "Educational Video Resources",
+    "video_subtitle": "Only verified open-license or officially approved educational videos are embedded.",
+    "video_unsupported": "Your browser does not support embedded HTML5 video.",
+    "video_pending_badge": "Verified Video Pending",
+    "video_pending_title": "Verified Educational Video Not Yet Attached",
+    "video_pending_desc": "No external video link has been embedded yet because SMSI never invents URLs or embeds unverified copyrighted material.",
+    "duration_label": "Duration:",
+    "safety_heading": "Important Safety Guidelines",
+    "hierarchy_heading": "Reduce, Reuse, Repair, Recycle & Disposal Guidance",
+    "hierarchy_subtitle": "Actionable choices ordered from highest environmental benefit to safe final containment.",
+    "hierarchy_reduce": "1. Reduce",
+    "hierarchy_reuse": "2. Reuse",
+    "hierarchy_repair": "3. Repair",
+    "hierarchy_recycle": "4. Recycle",
+    "hierarchy_disposal": "5. Safe Disposal",
+    "facts_heading": "Facts & Statistics (With Verified Citations)",
+    "facts_subtitle": "Every statistic below cites its official publication year and verified source URL.",
+    "official_ref_cta": "Official Reference →",
+    "case_studies_heading": "Real-World Case Studies",
+    "case_studies_subtitle": "Documented policy and waste-recovery frameworks from around the globe.",
+    "outcome_label": "Outcome:",
+    "view_official_program": "View Official Program →",
+    "misconceptions_heading": "Common Misconceptions",
+    "misconception_label": "Misconception:",
+    "reality_label": "Reality:",
+    "faqs_heading": "Frequently Asked Questions",
+    "glossary_heading": "Glossary of Key Terms",
+    "references_heading": "Further Reading & Official References",
+    "quiz_heading": "Knowledge Check Quiz",
+    "quiz_subtitle": "Test what you learned in this module. Instant feedback runs right in your browser.",
+    "question_label": "Question",
+    "check_quiz_btn": "Check Quiz Answers",
+    "reset_quiz_btn": "Reset Quiz",
+    "related_heading": "Explore More Educational Modules"
+  },
   "footer": {
+    "aria_label": "Global Footer",
+    "mission_kicker": "SMSI — Global Waste Research Foundation",
+    "quick_nav_aria": "Footer key sections",
+    "quick_links": {
+      "education": "Global Education Hub",
+      "resources": "Global Resource Directory",
+      "countries": "Country Waste Guides",
+      "contact": "Contact & Inquiries"
+    },
     "copyright": "SMSI Global Platform — Built openly step by step.",
-    "privacy_note": "Privacy-first profiles: no residential street addresses are ever collected or published."
+    "privacy_note": "Privacy-first profiles: no residential street addresses are ever collected or published.",
+    "columns": {
+      "learn": {
+        "heading": "Learn",
+        "plastic_waste": "Plastic Waste",
+        "ewaste": "E-Waste",
+        "organic_waste": "Organic Waste",
+        "hazardous_waste": "Hazardous Waste",
+        "solid_waste": "Solid Waste",
+        "biomedical_waste": "Biomedical Waste",
+        "cd_waste": "Construction & Demolition Waste",
+        "agricultural_waste": "Agricultural Waste",
+        "battery_waste": "Battery Waste",
+        "industrial_waste": "Industrial Waste"
+      },
+      "solutions": {
+        "heading": "Waste Solutions",
+        "segregation": "Waste Segregation",
+        "reduce_reuse": "Reduce and Reuse",
+        "repair": "Repair",
+        "recycling": "Recycling",
+        "composting": "Composting",
+        "circular_economy": "Circular Economy",
+        "disposal": "Responsible Disposal"
+      },
+      "orgs": {
+        "heading": "Global Organizations",
+        "unep": "UNEP Solid Waste",
+        "who": "WHO Health-Care Waste",
+        "basel": "Basel Convention",
+        "us_epa": "US EPA Directory",
+        "eea": "European Environment Agency",
+        "browse_directory": "Browse Full Directory"
+      },
+      "gov": {
+        "heading": "Government Resources",
+        "cpcb_india": "CPCB India",
+        "moefcc_india": "MoEFCC India",
+        "us_epa_smm": "US EPA (SMM)",
+        "uk_gov": "UK GOV.UK Waste",
+        "germany_uba": "Germany UBA",
+        "japan_moe": "Japan Ministry of Environment",
+        "singapore_nea": "Singapore NEA"
+      },
+      "research": {
+        "heading": "Research & Reports",
+        "global_waste_outlook": "Global Waste Outlook 2024",
+        "ewaste_monitor": "Global E-waste Monitor",
+        "world_bank": "World Bank What a Waste",
+        "food_waste_index": "Food Waste Index 2024",
+        "verified_datasets": "Verified Datasets"
+      },
+      "about": {
+        "heading": "About SMSI",
+        "mission_vision": "Mission and Vision",
+        "about_us": "About Us",
+        "contact": "Contact",
+        "contribute": "Contribute Knowledge",
+        "guidelines": "Community Guidelines"
+      },
+      "legal": {
+        "heading": "Legal",
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Use",
+        "disclaimer": "Content Disclaimer",
+        "accessibility": "Accessibility",
+        "copyright": "Copyright & Attribution"
+      }
+    }
+  },
+  "pages": {
+    "solutions": {
+      "page_title": "Waste Solutions",
+      "breadcrumb": "Waste Solutions",
+      "heading": "Practical Global Waste Solutions",
+      "subtitle": "Core circular-economy strategies linking universal principles to hands-on learning modules.",
+      "cards": {
+        "segregation": {
+          "title": "Waste Segregation",
+          "body": "Keeping wet organic food scraps, clean dry recyclables, and hazardous or biomedical items apart at the source preserves material value and protects workers.",
+          "cta": "Explore Solid Municipal Waste →"
+        },
+        "reduce_reuse": {
+          "title": "Reduce and Reuse",
+          "body": "Preventing unnecessary packaging and single-use items sits at the top of the global waste hierarchy before recycling or disposal is ever needed.",
+          "cta": "Explore Waste Reduction →"
+        },
+        "repair": {
+          "title": "Repair",
+          "body": "Extending the life of phones, appliances, tools, and clothing through modular spare parts and community Repair Cafes prevents e-waste and cuts mining footprints.",
+          "cta": "Explore E-Waste & Repair →"
+        },
+        "recycling": {
+          "title": "Recycling",
+          "body": "Clean, dry sorting matched to your local municipality's accepted material list prevents contamination ('wish-cycling') across plastics, paper, glass, and metals.",
+          "cta": "Explore Plastic Management →"
+        },
+        "composting": {
+          "title": "Composting",
+          "body": "Balancing nitrogen-rich kitchen scraps with dry carbon browns and oxygen turns organic waste into fertile soil instead of landfill methane.",
+          "cta": "Explore Organic Composting →"
+        },
+        "circular_economy": {
+          "title": "Circular Economy",
+          "body": "Designing durable goods, enforcing Extended Producer Responsibility (EPR), and exchanging industrial byproducts through symbiosis closes resource loops.",
+          "cta": "Explore Industrial Symbiosis →"
+        },
+        "disposal": {
+          "title": "Responsible Disposal",
+          "body": "Items that cannot be prevented or safely recycled—such as asbestos, medical sharps, solvents, and spent batteries—require certified containment rather than open burning or dumping.",
+          "cta": "Explore Hazardous Containment →"
+        }
+      }
+    },
+    "about": {
+      "page_title": "About SMSI",
+      "breadcrumb": "About SMSI",
+      "heading_prefix": "About",
+      "mission_heading": "Mission and Vision",
+      "vision_label": "Vision:",
+      "mission_label": "Mission:",
+      "mission_body": "SMSI is built as an international environmental education and waste-management knowledge platform accessible freely across every country.",
+      "philosophy_heading": "Two-Level Educational Philosophy",
+      "philosophy_body": "Waste sorting rules are never identical worldwide. SMSI separates universal environmental science (Level 1) from country-specific municipal collection laws (Level 2) and pairs learning modules with verified official government and UN resources."
+    },
+    "contact": {
+      "page_title": "Contact",
+      "breadcrumb": "Contact",
+      "heading": "Contact & Official Inquiries",
+      "subtitle": "Transparent status of SMSI community communication channels.",
+      "card_heading": "Planned Communication Channels",
+      "p1": "SMSI is currently in active Phase 2 development. To follow strict accuracy and privacy practices, we do not publish placeholder email addresses, unverified phone numbers, or residential addresses.",
+      "p2": "Community feedback, misleading-content reporting, and translation review queues will be introduced directly inside authenticated platform features in upcoming community phases.",
+      "p3_prefix": "For immediate official disposal guidance in your country, consult our verified",
+      "p3_suffix": "."
+    },
+    "contribute": {
+      "page_title": "Contribute Knowledge",
+      "breadcrumb": "Contribute Knowledge",
+      "heading": "Contribute Knowledge Worldwide",
+      "subtitle": "Open participation for educators, recyclers, researchers, and communities across all nations.",
+      "features_heading": "Upcoming Community Features (Phases 3–7)",
+      "features": [
+        "Global accounts open to every country without regional restrictions.",
+        "Privacy-first location tags storing Country (required), State/Province (optional), and City (optional).",
+        "Practical local waste-management solutions, verified media uploads, and citations.",
+        "Human-reviewed translation suggestions across Hindi, Spanish, French, German, Japanese, Arabic, Portuguese, and Chinese."
+      ],
+      "standard_heading": "Evidence & Attribution Standard",
+      "standard_body": "Every external statistic requires a named official source and publication year, and every photograph or video requires verified source attribution and an explicit open or permitted license before publication."
+    },
+    "guidelines": {
+      "page_title": "Community Guidelines",
+      "breadcrumb": "Community Guidelines",
+      "heading": "SMSI Community Guidelines",
+      "subtitle": "Shared standards for safe, accurate, respectful environmental knowledge worldwide.",
+      "rules": [
+        {
+          "title": "Safety First:",
+          "body": "Never encourage open burning of plastics, unsafe acid dismantling of e-waste, or dumping hazardous chemicals into drains."
+        },
+        {
+          "title": "Respect Local Variation:",
+          "body": "Always specify country or city context when describing bin colors or municipal rules—never claim one city's rule applies worldwide."
+        },
+        {
+          "title": "Privacy Protection:",
+          "body": "Never post exact residential street addresses, phone numbers, or private personal data."
+        },
+        {
+          "title": "Cite Verified Sources:",
+          "body": "Support statistics and regulatory claims with official government, UN, or peer-reviewed citations."
+        },
+        {
+          "title": "Respect Copyright & Licenses:",
+          "body": "Upload or link only verified openly licensed or properly authorized photographs and videos."
+        }
+      ]
+    },
+    "legal": {
+      "page_title": "Legal, Privacy & Accessibility",
+      "breadcrumb": "Legal & Governance",
+      "heading": "Legal, Privacy & Content Policies",
+      "subtitle": "Transparent policies governing privacy, educational disclaimers, accessibility, and media attribution.",
+      "privacy_title": "Privacy Policy",
+      "privacy_body": "SMSI follows a privacy-first design. We do not collect exact residential street addresses, do not sell user data, and store backend timestamps in UTC. In the current educational phase, no visitor accounts or payment processing are active.",
+      "terms_title": "Terms of Use",
+      "terms_body": "SMSI educational materials are provided freely for global learning and community awareness. Visitors using SMSI agree to follow community safety and lawful attribution rules.",
+      "disclaimer_title": "Content Disclaimer",
+      "disclaimer_body": "SMSI provides educational environmental guidance and verified links to official agencies. Always verify legal disposal rules, collection schedules, and hazardous handling permits directly with your local municipality or national environmental authority.",
+      "accessibility_title": "Accessibility",
+      "accessibility_body": "SMSI targets accessible semantic HTML, keyboard navigation with visible focus states, skip-to-content links, screen-reader alt text on educational diagrams, ARIA live feedback on quizzes and filters, and RTL/LTR layout support.",
+      "copyright_title": "Copyright and Attribution",
+      "copyright_body_prefix": "Original SVG educational infographics created by SMSI in",
+      "copyright_body_mid": "are published under",
+      "copyright_body_suffix": "with SMSI attribution. External official publications and government portals remain the property of their respective agencies and are linked directly with source attribution and verification dates."
+    },
+    "errors": {
+      "browse_modules_btn": "Browse Visual Learning Modules",
+      "return_home_btn": "Return to Home",
+      "not_found_title": "Page Not Found",
+      "not_found_message": "The requested topic or URL does not exist or is not published yet.",
+      "db_unavailable_title": "Database Connection Unavailable",
+      "db_unavailable_message": "We could not connect to MongoDB Atlas to load this learning module."
+    }
+  },
+  "errors": {
+    "home_modules_db": "Visual modules could not be loaded from MongoDB right now. Visit /api/health for database diagnostics.",
+    "education_hub_db": "Could not fetch educational modules from MongoDB Atlas.",
+    "resources_db": "Could not load Global Resource Directory from MongoDB Atlas."
+  },
+  "js": {
+    "invalid_utc": "Invalid UTC timestamp",
+    "quiz_choose_option": "Please choose an answer option before checking.",
+    "quiz_correct_prefix": "Correct!",
+    "quiz_incorrect_prefix": "Not quite.",
+    "quiz_score_unanswered": "Score: {correct} / {total} correct ({unanswered} unanswered).",
+    "quiz_score_complete": "Quiz Result: You scored {correct} out of {total}!",
+    "resources_empty_title": "No matching resources found",
+    "resources_empty_body": "Try clearing one of the filters or searching a broader keyword.",
+    "resources_org_prefix": "Organization: ",
+    "resources_country_label": "Country/Region:",
+    "resources_language_label": "Language:",
+    "resources_verified_label": "Last Verified:",
+    "resources_visit_link": "Visit Official Source →",
+    "resources_count_template": "Showing {count} verified resources"
   }
 }

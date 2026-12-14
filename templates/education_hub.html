@@ -1,78 +1,77 @@
 {% extends "base.html" %}
 
-{% block title %}Visual &amp; Expanded Learning Hub | {{ app_name }}{% endblock %}
+{% block title %}{{ t.education.hub_page_title }} | {{ app_name }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
         <span aria-hidden="true">/</span>
-        <span>Visual &amp; Expanded Modules</span>
+        <span>{{ t.education.hub_breadcrumb }}</span>
       </nav>
-      <p class="eyebrow">Level 1 &bull; Global Environmental Knowledge</p>
-      <h1>SMSI Visual Educational Learning System</h1>
-      <p class="hero-subtitle">
-        Ten comprehensive modules covering universal environmental science, original SVG
-        infographics, cited statistics, real-world case studies, safety guidance, 5R
-        hierarchies, FAQs, glossaries, and interactive quizzes.
-      </p>
+      <p class="eyebrow">{{ t.education.hub_eyebrow }}</p>
+      <h1>{{ t.education.hub_heading }}</h1>
+      <p class="hero-subtitle">{{ t.education.hub_subtitle }}</p>
     </div>
   </section>
 
   <section class="section">
     <div class="container">
       <div class="separation-banner" role="note">
-        <strong>Global vs. Country-Specific Separation:</strong>
-        These Level 1 modules teach environmental principles valid everywhere on Earth.
-        Always pair them with <a href="{{ url_for('global_resources') }}">Official Government Agencies in the Global Resource Directory</a>
-        before deciding local collection bin colors or legal disposal channels.
+        <strong>{{ t.education.hub_separation_title }}</strong>
+        {{ t.education.hub_separation_body_prefix }}
+        <a href="{{ url_for('global_resources') }}">{{ t.education.hub_separation_link }}</a>
+        {{ t.education.hub_separation_body_suffix }}
       </div>
 
       {% if db_error %}
         <div class="card error-card">
-          <h2>Database Connection Issue</h2>
+          <h2>{{ t.common.db_error_heading }}</h2>
           <p>{{ db_error }}</p>
         </div>
       {% else %}
         <header class="section-header">
-          <h2>Core Visual Learning Modules (4 Topics)</h2>
-          <p>Fetched live from MongoDB collection <code>global_knowledge_modules</code>.</p>
+          <h2>{{ t.education.core_heading }}</h2>
+          <p>{{ t.education.core_intro }}</p>
         </header>
 
         <div class="visual-modules-grid">
           {% for mod in visual_modules %}
+            {% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
             <article class="card visual-module-card accent-{{ mod.accent }}">
               <div class="module-card-top">
-                <span class="pill-tag">{{ mod.short_name }}</span>
-                <span class="module-category-label">{{ mod.category }}</span>
+                <span class="pill-tag">{{ mod_i18n.get('short_name', mod.short_name) }}</span>
+                <span class="module-category-label">{{ t.catalog.categories.get(mod.category, mod.category) }}</span>
               </div>
 
               {% if mod.diagrams %}
                 <div class="module-thumb-wrap">
                   <img
-                    src="{{ mod.diagrams[0].image_url }}"
+                    src="{{ static_asset_url(mod.diagrams[0].image_url) }}"
                     alt="{{ mod.diagrams[0].alt_text }}"
+                    width="960"
+                    height="440"
                     class="module-thumb-img"
                     loading="lazy"
                   />
                 </div>
               {% endif %}
 
-              <h3>{{ mod.title }}</h3>
-              <p>{{ mod.summary }}</p>
+              <h3>{{ mod_i18n.get('title', mod.title) }}</h3>
+              <p>{{ mod_i18n.get('summary', mod.summary) }}</p>
 
               <div class="module-card-footer">
                 <span class="module-meta-pill">
-                  {{ mod.tutorial_steps | length }} Steps &bull;
-                  {{ mod.diagrams | length }} SVG Diagram &bull;
-                  {{ mod.quiz | length }} Quiz Questions
+                  {{ mod.tutorial_steps | length }} {{ t.education.steps_unit }} &bull;
+                  {{ mod.diagrams | length }} {{ t.education.svg_unit }} &bull;
+                  {{ mod.quiz | length }} {{ t.education.quiz_unit }}
                 </span>
                 <a
-                  href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+                  href="{{ url_for('education_module_detail', slug=mod.slug) }}"
                   class="btn btn-dark"
                 >
-                  Open Module &rarr;
+                  {{ t.education.open_module_btn }}
                 </a>
               </div>
             </article>
@@ -81,46 +80,46 @@
 
         {% if additional_modules %}
           <header class="section-header sub-header">
-            <h2>Specialized Waste-Stream Modules (6 Topics)</h2>
-            <p>
-              Deep-dive modules for municipal, healthcare, construction, agricultural,
-              battery, and industrial waste streams—each with an original SVG infographic and quiz.
-            </p>
+            <h2>{{ t.education.specialized_heading }}</h2>
+            <p>{{ t.education.specialized_intro }}</p>
           </header>
 
           <div class="visual-modules-grid">
             {% for mod in additional_modules %}
+              {% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
               <article class="card visual-module-card accent-{{ mod.accent }}">
                 <div class="module-card-top">
-                  <span class="pill-tag">{{ mod.short_name }}</span>
-                  <span class="module-category-label">{{ mod.category }}</span>
+                  <span class="pill-tag">{{ mod_i18n.get('short_name', mod.short_name) }}</span>
+                  <span class="module-category-label">{{ t.catalog.categories.get(mod.category, mod.category) }}</span>
                 </div>
 
                 {% if mod.diagrams %}
                   <div class="module-thumb-wrap">
                     <img
-                      src="{{ mod.diagrams[0].image_url }}"
+                      src="{{ static_asset_url(mod.diagrams[0].image_url) }}"
                       alt="{{ mod.diagrams[0].alt_text }}"
+                      width="960"
+                      height="440"
                       class="module-thumb-img"
                       loading="lazy"
                     />
                   </div>
                 {% endif %}
 
-                <h3>{{ mod.title }}</h3>
-                <p>{{ mod.summary }}</p>
+                <h3>{{ mod_i18n.get('title', mod.title) }}</h3>
+                <p>{{ mod_i18n.get('summary', mod.summary) }}</p>
 
                 <div class="module-card-footer">
                   <span class="module-meta-pill">
-                    {{ mod.tutorial_steps | length }} Steps &bull;
-                    {{ mod.diagrams | length }} SVG Diagram &bull;
-                    {{ mod.quiz | length }} Quiz Questions
+                    {{ mod.tutorial_steps | length }} {{ t.education.steps_unit }} &bull;
+                    {{ mod.diagrams | length }} {{ t.education.svg_unit }} &bull;
+                    {{ mod.quiz | length }} {{ t.education.quiz_unit }}
                   </span>
                   <a
-                    href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+                    href="{{ url_for('education_module_detail', slug=mod.slug) }}"
                     class="btn btn-dark"
                   >
-                    Open Module &rarr;
+                    {{ t.education.open_module_btn }}
                   </a>
                 </div>
               </article>
@@ -130,19 +129,20 @@
 
         {% if other_modules %}
           <header class="section-header sub-header">
-            <h3>Additional Published Global Modules</h3>
-            <p>Foundational text modules also stored in <code>global_knowledge_modules</code>.</p>
+            <h3>{{ t.education.other_heading }}</h3>
+            <p>{{ t.education.other_intro }}</p>
           </header>
 
           <div class="levels-grid">
             {% for mod in other_modules %}
+              {% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
               <article class="card">
-                <span class="pill-tag">{{ mod.category }}</span>
-                <h4>{{ mod.title }}</h4>
-                <p>{{ mod.summary }}</p>
+                <span class="pill-tag">{{ t.catalog.categories.get(mod.category, mod.category) }}</span>
+                <h4>{{ mod_i18n.get('title', mod.title) }}</h4>
+                <p>{{ mod_i18n.get('summary', mod.summary) }}</p>
                 <p class="mt-sm">
                   <a href="{{ url_for('education_module_detail', slug=mod.slug) }}" class="module-link">
-                    Read Module &rarr;
+                    {{ t.education.read_module_cta }}
                   </a>
                 </p>
               </article>

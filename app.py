@@ -9,9 +9,12 @@ Serves:
 - Health, i18n, catalog, and education JSON APIs
 """
 
+import hashlib
 import os
 from datetime import datetime, timezone
-from flask import Flask, abort, jsonify, render_template, request
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, session, url_for
 from pymongo.errors import PyMongoError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -33,9 +36,81 @@ from services.education_service import (
 from services.resource_service import search_global_resources
 
 
+STATIC_INFO_ENDPOINTS = frozenset(
+    {
+        "solutions_page",
+        "about_page",
+        "contact_page",
+        "contribute_page",
+        "guidelines_page",
+        "legal_page",
+        "api_catalog",
+    }
+)
+
+
 def get_utc_iso_now() -> str:
     """Return current UTC time formatted as ISO-8601 string ending in 'Z'."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _safe_internal_redirect_target(next_url: str, fallback: str) -> str:
+    """
+    Validate an internal redirect path and strip any stale 'lang' query parameter.
+
+    Rejects external schemes/hosts and protocol-relative '//' URLs to stop open redirects.
+    """
+    raw = (next_url or "").strip()
+    if not raw.startswith("/") or raw.startswith("//"):
+        return fallback
+
+    parsed = urlsplit(raw)
+    if parsed.scheme or parsed.netloc:
+        return fallback
+
+    clean_query = urlencode(
+        [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != "lang"]
+    )
+    return urlunsplit(("", "", parsed.path or "/", clean_query, ""))
+
+
+def _normalize_static_relpath(path_or_filename: str) -> str:
+    """Convert a '/static/...' path or relative filename into a normalized POSIX path."""
+    cleaned = (path_or_filename or "").strip().replace("\\", "/")
+    if cleaned.startswith("/static/"):
+        return cleaned[len("/static/") :]
+    if cleaned.startswith("static/"):
+        return cleaned[len("static/") :]
+    return cleaned.lstrip("/")
+
+
+def _get_static_asset_version(
+    static_folder: str | None,
+    rel_path: str,
+    version_cache: dict[str, tuple[int, int, str]],
+) -> str:
+    """
+    Compute and memoize a short SHA-256 content hash for a static file.
+
+    Stores one entry per relative path keyed against (st_mtime_ns, st_size) so
+    production avoids repeated disk reads while local file edits invalidate cleanly.
+    """
+    if not static_folder or not rel_path:
+        return ""
+
+    static_root = Path(static_folder).resolve()
+    target_path = (static_root / rel_path).resolve()
+    if not target_path.is_relative_to(static_root) or not target_path.is_file():
+        return ""
+
+    stat_info = target_path.stat()
+    cached = version_cache.get(rel_path)
+    if cached is not None and cached[0] == stat_info.st_mtime_ns and cached[1] == stat_info.st_size:
+        return cached[2]
+
+    digest = hashlib.sha256(target_path.read_bytes()).hexdigest()[:10]
+    version_cache[rel_path] = (stat_info.st_mtime_ns, stat_info.st_size, digest)
+    return digest
 
 
 def create_app(config_class=Config) -> Flask:
@@ -57,17 +132,122 @@ def create_app(config_class=Config) -> Flask:
     # client IP headers (X-Forwarded-Proto, X-Forwarded-For) resolve accurately.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
+    asset_version_cache: dict[str, tuple[int, int, str]] = {}
+
+    def static_asset_url(path_or_filename: str) -> str:
+        """
+        Return a cache-busted /static/... URL with '?v=<content-hash>'.
+
+        External http(s) URLs are returned unchanged so verified remote media works later.
+        """
+        raw = (path_or_filename or "").strip()
+        if raw.startswith(("http://", "https://")):
+            return raw
+
+        rel_path = _normalize_static_relpath(raw)
+        if not rel_path:
+            return ""
+
+        version = _get_static_asset_version(
+            app.static_folder, rel_path, asset_version_cache
+        )
+        if version:
+            return url_for("static", filename=rel_path, v=version)
+        return url_for("static", filename=rel_path)
+
+    app.jinja_env.globals["static_asset_url"] = static_asset_url
+
+    @app.after_request
+    def apply_cache_headers(response):
+        """
+        Apply safe HTTP Cache-Control headers per route type:
+        - Never cache error responses (>= 400) or live /api/health diagnostics.
+        - Mark matching '?v=<hash>' static assets as long-lived immutable.
+        - Cache static informational pages & /api/catalog briefly (5 minutes).
+        - Prevent browser/CDN caching on dynamic database-backed routes.
+        """
+        if response.status_code >= 400 or request.endpoint == "api_health":
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        if request.endpoint == "static":
+            rel_path = _normalize_static_relpath(
+                (request.view_args or {}).get("filename", "")
+            )
+            expected_v = _get_static_asset_version(
+                app.static_folder, rel_path, asset_version_cache
+            )
+            requested_v = request.args.get("v", "").strip()
+
+            if expected_v and requested_v == expected_v:
+                immutable_age = app.config["STATIC_IMMUTABLE_MAX_AGE"]
+                response.headers["Cache-Control"] = (
+                    f"public, max-age={immutable_age}, immutable"
+                )
+            elif requested_v:
+                response.headers["Cache-Control"] = "public, max-age=60"
+            else:
+                default_age = app.config["SEND_FILE_MAX_AGE_DEFAULT"]
+                response.headers["Cache-Control"] = f"public, max-age={default_age}"
+            return response
+
+        if (
+            request.endpoint in STATIC_INFO_ENDPOINTS
+            and response.status_code == 200
+            and "Set-Cookie" not in response.headers
+        ):
+            info_age = app.config["INFO_PAGE_CACHE_MAX_AGE"]
+            # If a user has a persisted session language (without explicit ?lang= in URL),
+            # mark cache 'private' so shared CDNs never serve one user's language to another.
+            if "lang" in session and "lang" not in request.args:
+                response.headers["Cache-Control"] = f"private, max-age={info_age}"
+            else:
+                response.headers["Cache-Control"] = f"public, max-age={info_age}"
+            return response
+
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def _get_request_i18n() -> dict:
+        """
+        Resolve and memoize the active translation bundle once per HTTP request.
+
+        Priority:
+        1. Explicit valid ?lang=<code> query parameter (shareable URLs/previews)
+        2. Persisted valid session["lang"] selected by the visitor
+        3. Default language ('en')
+        """
+        cached_bundle = getattr(g, "_smsi_i18n", None)
+        if cached_bundle is not None:
+            return cached_bundle
+
+        supported = app.config["SUPPORTED_LANGUAGES"]
+        default_lang = app.config["DEFAULT_LANGUAGE"]
+
+        query_lang = request.args.get("lang", "").strip().lower()
+        session_lang = str(session.get("lang", "")).strip().lower()
+
+        if query_lang in supported:
+            chosen_lang = query_lang
+        elif session_lang in supported:
+            chosen_lang = session_lang
+        else:
+            chosen_lang = default_lang
+
+        bundle = get_translations(
+            requested_lang=chosen_lang,
+            supported_languages=supported,
+            default_lang=default_lang,
+        )
+        g._smsi_i18n = bundle
+        return bundle
+
     # --------------------------------------------------------------------------
     # TEMPLATE CONTEXT PROCESSOR
     # --------------------------------------------------------------------------
     @app.context_processor
     def inject_global_context():
-        requested_lang = request.args.get("lang", app.config["DEFAULT_LANGUAGE"])
-        i18n_bundle = get_translations(
-            requested_lang=requested_lang,
-            supported_languages=app.config["SUPPORTED_LANGUAGES"],
-            default_lang=app.config["DEFAULT_LANGUAGE"],
-        )
+        i18n_bundle = _get_request_i18n()
 
         return {
             "app_name": app.config["APP_NAME"],
@@ -77,8 +257,26 @@ def create_app(config_class=Config) -> Flask:
             "current_lang": i18n_bundle["meta"],
             "is_translation_fallback": i18n_bundle["is_fallback"],
             "t": i18n_bundle["strings"],
+            "js_i18n": i18n_bundle["strings"].get("js", {}),
             "server_utc_now": get_utc_iso_now(),
         }
+
+    # --------------------------------------------------------------------------
+    # LANGUAGE PERSISTENCE ROUTE
+    # --------------------------------------------------------------------------
+    @app.route("/set-language", methods=["POST"])
+    def set_language():
+        """Persist validated user language preference in Flask's signed session cookie."""
+        supported = app.config["SUPPORTED_LANGUAGES"]
+        default_lang = app.config["DEFAULT_LANGUAGE"]
+        requested = request.form.get("lang", "").strip().lower()
+        session["lang"] = requested if requested in supported else default_lang
+
+        target = _safe_internal_redirect_target(
+            request.form.get("next", ""),
+            fallback=url_for("home"),
+        )
+        return redirect(target, code=302)
 
     # --------------------------------------------------------------------------
     # PAGE ROUTES
@@ -86,17 +284,17 @@ def create_app(config_class=Config) -> Flask:
     @app.route("/")
     def home():
         """Render global SMSI home page with featured Visual Learning Modules."""
+        t_strings = _get_request_i18n()["strings"]
         visual_modules = []
         additional_modules = []
         modules_db_error = None
+        db_connected = False
         try:
             visual_modules = list_visual_modules(language="en")
             additional_modules = list_additional_modules(language="en")
+            db_connected = True
         except (PyMongoError, ValueError):
-            modules_db_error = (
-                "Visual modules could not be loaded from MongoDB right now. "
-                "Visit /api/health for database diagnostics."
-            )
+            modules_db_error = t_strings["errors"]["home_modules_db"]
 
         return render_template(
             "index.html",
@@ -107,6 +305,8 @@ def create_app(config_class=Config) -> Flask:
             visual_modules=visual_modules,
             additional_modules=additional_modules,
             modules_db_error=modules_db_error,
+            db_connected=db_connected,
+            app_phase=app.config["APP_PHASE"],
         )
 
     @app.route("/education")
@@ -117,6 +317,7 @@ def create_app(config_class=Config) -> Flask:
         - 6 Specialized Waste Stream Modules
         - Any additional foundational global modules (e.g., waste-reduction-fundamentals)
         """
+        t_strings = _get_request_i18n()["strings"]
         visual_modules = []
         additional_modules = []
         other_modules = []
@@ -131,7 +332,7 @@ def create_app(config_class=Config) -> Flask:
                 item for item in all_modules if item["slug"] not in known_slugs
             ]
         except (PyMongoError, ValueError):
-            db_error = "Could not fetch educational modules from MongoDB Atlas."
+            db_error = t_strings["errors"]["education_hub_db"]
 
         return render_template(
             "education_hub.html",
@@ -144,16 +345,18 @@ def create_app(config_class=Config) -> Flask:
     @app.route("/education/<string:slug>")
     def education_module_detail(slug: str):
         """Render the expanded 21-section detail page for an educational module."""
+        t_strings = _get_request_i18n()["strings"]
         try:
             module = get_visual_module_by_slug(slug=slug, language="en")
             all_mods = list_all_published_global_modules(language="en")
             related_modules = [item for item in all_mods if item["slug"] != slug][:4]
         except (PyMongoError, ValueError):
+            err_i18n = t_strings["pages"]["errors"]
             return (
                 render_template(
                     "404.html",
-                    error_title="Database Connection Unavailable",
-                    error_message="We could not connect to MongoDB Atlas to load this learning module.",
+                    error_title=err_i18n["db_unavailable_title"],
+                    error_message=err_i18n["db_unavailable_message"],
                 ),
                 503,
             )
@@ -174,6 +377,7 @@ def create_app(config_class=Config) -> Flask:
         'global_resources', supporting search and filters for organization type,
         waste category, country, and official vs educational guidance.
         """
+        t_strings = _get_request_i18n()["strings"]
         keyword = request.args.get("q", "").strip()
         resource_type = request.args.get("type", "").strip()
         category = request.args.get("category", "").strip()
@@ -196,9 +400,10 @@ def create_app(config_class=Config) -> Flask:
                 category=category,
                 country=country,
                 guidance_kind=guidance_kind,
+                i18n_strings=t_strings,
             )
         except (PyMongoError, ValueError):
-            db_error = "Could not load Global Resource Directory from MongoDB Atlas."
+            db_error = t_strings["errors"]["resources_db"]
 
         return render_template(
             "resources.html",
@@ -246,12 +451,13 @@ def create_app(config_class=Config) -> Flask:
 
     @app.errorhandler(404)
     def page_not_found(_error):
-        """Render a friendly 404 page."""
+        """Render a friendly localized 404 page."""
+        err_i18n = _get_request_i18n()["strings"]["pages"]["errors"]
         return (
             render_template(
                 "404.html",
-                error_title="Page Not Found",
-                error_message="The requested topic or URL does not exist or is not published yet.",
+                error_title=err_i18n["not_found_title"],
+                error_message=err_i18n["not_found_message"],
             ),
             404,
         )
@@ -271,7 +477,7 @@ def create_app(config_class=Config) -> Flask:
             {
                 "status": "ok",
                 "service": app.config["APP_NAME"],
-                "phase": "2.3.5",
+                "phase": app.config["APP_PHASE"],
                 "timezone_standard": app.config["TIMEZONE_STANDARD"],
                 "utc_timestamp": get_utc_iso_now(),
                 "languages": {
@@ -360,6 +566,7 @@ def create_app(config_class=Config) -> Flask:
     @app.route("/api/resources", methods=["GET"])
     def api_list_resources():
         """Return filtered official resources from MongoDB 'global_resources'."""
+        t_strings = _get_request_i18n()["strings"]
         keyword = request.args.get("q", "").strip()
         resource_type = request.args.get("type", "").strip()
         category = request.args.get("category", "").strip()
@@ -373,6 +580,7 @@ def create_app(config_class=Config) -> Flask:
                 category=category,
                 country=country,
                 guidance_kind=guidance_kind,
+                i18n_strings=t_strings,
             )
         except (PyMongoError, ValueError):
             return jsonify({"error": "Failed to query global resources from database."}), 503

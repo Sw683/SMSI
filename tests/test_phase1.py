@@ -56,11 +56,11 @@ class Phase1FoundationTestCase(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["timezone_standard"], "UTC")
         self.assertTrue(payload["utc_timestamp"].endswith("Z"))
-        self.assertEqual(payload["languages"]["live"], ["en"])
-        self.assertEqual(len(payload["languages"]["planned"]), 8)
+        self.assertEqual(payload["languages"]["live"], ["en", "hi"])
+        self.assertEqual(len(payload["languages"]["planned"]), 7)
 
     def test_api_i18n_live_and_planned_languages(self):
-        """GET /api/i18n/<lang> should handle live English, planned Unicode fallback, and 404."""
+        """GET /api/i18n/<lang> should handle live English/Hindi, planned fallback, and 404."""
         en_resp = self.client.get("/api/i18n/en")
         en_data = en_resp.get_json()
         self.assertEqual(en_resp.status_code, 200)
@@ -71,10 +71,18 @@ class Phase1FoundationTestCase(unittest.TestCase):
         hi_text = hi_resp.get_data(as_text=True)
         hi_data = hi_resp.get_json()
         self.assertEqual(hi_resp.status_code, 200)
-        self.assertTrue(hi_data["is_fallback"])
+        self.assertFalse(hi_data["is_fallback"])
+        self.assertEqual(hi_data["meta"]["status"], "live")
         self.assertFalse(hi_data["meta"]["reviewed"])
-        # Verify real UTF-8 Hindi text appears unescaped
         self.assertIn("हिन्दी", hi_text)
+
+        ar_resp = self.client.get("/api/i18n/ar")
+        ar_text = ar_resp.get_data(as_text=True)
+        ar_data = ar_resp.get_json()
+        self.assertEqual(ar_resp.status_code, 200)
+        self.assertTrue(ar_data["is_fallback"])
+        self.assertFalse(ar_data["meta"]["reviewed"])
+        self.assertIn("العربية", ar_text)
 
         bad_resp = self.client.get("/api/i18n/xx")
         self.assertEqual(bad_resp.status_code, 404)

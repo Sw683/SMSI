@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 
-{% block title %}Community Guidelines | {{ app_name }}{% endblock %}
+{% block title %}{{ t.pages.guidelines.page_title }} | {{ app_name }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">
     <div class="container">
       <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
         <span aria-hidden="true">/</span>
-        <span>Community Guidelines</span>
+        <span>{{ t.pages.guidelines.breadcrumb }}</span>
       </nav>
-      <h1>SMSI Community Guidelines</h1>
-      <p class="hero-subtitle">Shared standards for safe, accurate, respectful environmental knowledge worldwide.</p>
+      <h1>{{ t.pages.guidelines.heading }}</h1>
+      <p class="hero-subtitle">{{ t.pages.guidelines.subtitle }}</p>
     </div>
   </section>
 
@@ -19,11 +19,9 @@
     <div class="container">
       <div class="card">
         <ul class="feature-list">
-          <li><strong>Safety First:</strong> Never encourage open burning of plastics, unsafe acid dismantling of e-waste, or dumping hazardous chemicals into drains.</li>
-          <li><strong>Respect Local Variation:</strong> Always specify country or city context when describing bin colors or municipal rules—never claim one city's rule applies worldwide.</li>
-          <li><strong>Privacy Protection:</strong> Never post exact residential street addresses, phone numbers, or private personal data.</li>
-          <li><strong>Cite Verified Sources:</strong> Support statistics and regulatory claims with official government, UN, or peer-reviewed citations.</li>
-          <li><strong>Respect Copyright &amp; Licenses:</strong> Upload or link only verified openly licensed or properly authorized photographs and videos.</li>
+          {% for item in t.pages.guidelines.rules %}
+            <li><strong>{{ item.title }}</strong> {{ item.body }}</li>
+          {% endfor %}
         </ul>
       </div>
     </div>

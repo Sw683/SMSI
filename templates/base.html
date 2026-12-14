@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
-  templates/base.html - Master layout template for SMSI (Phase 2 - Step 3.5).
-  Includes the accessible global header, dynamic lang/dir support, and the
-  7-section responsive global footer shared consistently across all pages.
+  templates/base.html - Master layout template for SMSI (Stage 3 Masthead & Footer).
+  Provides the White + Forest Green scientific journal header, persistent language
+  switcher, client JS translation payload, and centered 7-section publication footer.
 -->
 <html lang="{{ current_lang.code }}" dir="{{ current_lang.dir }}">
 <head>
@@ -10,51 +10,72 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta
     name="description"
-    content="SMSI - Connecting People Worldwide to Share Knowledge and Build a Cleaner Planet."
+    content="{{ t.brand.name }} — {{ t.brand.foundation_name }}. {{ t.brand.vision }}"
   />
 
   <title>{% block title %}{{ app_name }} | {{ t.brand.tagline }}{% endblock %}</title>
 
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <link rel="stylesheet" href="{{ static_asset_url('css/styles.css') }}" />
+  <!-- Defer executes main.js after HTML parsing without blocking initial render -->
+  <script src="{{ static_asset_url('js/main.js') }}" defer></script>
 </head>
-<body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+<body data-i18n="{{ js_i18n | tojson | forceescape }}">
+  <a class="skip-link" href="#main-content">{{ t.common.skip_to_content }}</a>
 
   <!-- ========================================================================
-       GLOBAL SITE HEADER & NAVIGATION BAR
+       GLOBAL SCIENTIFIC JOURNAL HEADER & NAVIGATION
        ======================================================================== -->
   <header class="site-header">
     <div class="container header-inner">
-      <a href="{{ url_for('home') }}" class="brand-mark" aria-label="SMSI Home">
-        <span class="brand-badge" aria-hidden="true">SMSI</span>
-        <span class="brand-text">
-          <strong>{{ app_name }}</strong>
-          <small>{{ t.brand.mission }}</small>
-        </span>
-      </a>
+      <div class="header-masthead">
+        <a href="{{ url_for('home') }}" class="brand-mark" aria-label="{{ t.common.home_aria }}">
+          <span class="brand-badge" aria-hidden="true">{{ app_name }}</span>
+          <span class="brand-text">
+            <strong class="brand-title">{{ app_name }} &mdash; {{ t.brand.foundation_name }}</strong>
+            <small>{{ t.brand.mission }}</small>
+          </span>
+        </a>
 
-      <button
-        type="button"
-        id="nav-toggle"
-        class="nav-toggle"
-        aria-expanded="false"
-        aria-controls="primary-nav"
-        aria-label="Toggle navigation menu"
-      >
-        <span class="nav-toggle-bar"></span>
-        <span class="nav-toggle-bar"></span>
-        <span class="nav-toggle-bar"></span>
-      </button>
+        <div class="header-controls">
+          <form class="lang-switcher" method="post" action="{{ url_for('set_language') }}">
+            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}" />
+            <label for="lang-select" class="sr-only">{{ t.nav.language_label }}</label>
+            <select id="lang-select" name="lang" aria-label="{{ t.nav.language_label }}">
+              {% for code, info in supported_languages.items() %}
+                <option
+                  value="{{ code }}"
+                  {% if code == current_lang.code %}selected{% endif %}
+                >
+                  {{ info.native_name }} ({{ t.common.status_labels.get(info.status, info.status | capitalize) }})
+                </option>
+              {% endfor %}
+            </select>
+          </form>
 
-      <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+          <button
+            type="button"
+            id="nav-toggle"
+            class="nav-toggle"
+            aria-expanded="false"
+            aria-controls="primary-nav"
+            aria-label="{{ t.common.toggle_nav_aria }}"
+          >
+            <span class="nav-toggle-bar"></span>
+            <span class="nav-toggle-bar"></span>
+            <span class="nav-toggle-bar"></span>
+          </button>
+        </div>
+      </div>
+
+      <nav id="primary-nav" class="primary-nav" aria-label="{{ t.common.primary_nav_aria }}">
         <ul class="nav-list">
           <li>
-            <a href="{{ url_for('education_hub', lang=current_lang.code if current_lang.code != 'en' else None) }}">
+            <a href="{{ url_for('education_hub') }}">
               {{ t.nav.visual_modules }}
             </a>
           </li>
           <li>
-            <a href="{{ url_for('global_resources', lang=current_lang.code if current_lang.code != 'en' else None) }}">
+            <a href="{{ url_for('global_resources') }}">
               {{ t.nav.resources }}
             </a>
           </li>
@@ -63,20 +84,6 @@
           <li><a href="{{ url_for('home') }}#ideas">{{ t.nav.ideas }}</a></li>
           <li><a href="{{ url_for('home') }}#support">{{ t.nav.support }}</a></li>
         </ul>
-
-        <form class="lang-switcher" method="get" action="{{ request.path }}">
-          <label for="lang-select" class="sr-only">{{ t.nav.language_label }}</label>
-          <select id="lang-select" name="lang" aria-label="{{ t.nav.language_label }}">
-            {% for code, info in supported_languages.items() %}
-              <option
-                value="{{ code }}"
-                {% if code == current_lang.code %}selected{% endif %}
-              >
-                {{ info.native_name }} ({{ info.status | capitalize }})
-              </option>
-            {% endfor %}
-          </select>
-        </form>
       </nav>
     </div>
   </header>
@@ -84,10 +91,9 @@
   {% if is_translation_fallback %}
     <div class="fallback-banner" role="status">
       <div class="container">
-        <strong>Language Preview ({{ current_lang.name }} / {{ current_lang.native_name }}):</strong>
-        Layout direction is set to <code>{{ current_lang.dir | upper }}</code>.
-        Human-reviewed {{ current_lang.name }} translations are scheduled for a later phase,
-        so verified English text is shown below.
+        <strong>{{ t.common.fallback_banner.prefix }} ({{ current_lang.name }} / {{ current_lang.native_name }}):</strong>
+        {{ t.common.fallback_banner.dir_label }} <code>{{ current_lang.dir | upper }}</code>.
+        {{ t.common.fallback_banner.notice }}
       </div>
     </div>
   {% endif %}
@@ -97,120 +103,128 @@
   </main>
 
   <!-- ========================================================================
-       PROFESSIONAL 7-SECTION GLOBAL FOOTER
-       Consistent across all pages; external official URLs verified and marked
-       with rel="noopener noreferrer" for security.
+       WHITE & FOREST GREEN SCIENTIFIC PUBLICATION FOOTER
+       Preserves all routes, mission attribution, education, resources,
+       country guides, contact links, and 7-column publication organization.
        ======================================================================== -->
-  <footer class="site-footer" aria-label="Global Footer">
+  <footer class="site-footer" aria-label="{{ t.footer.aria_label }}">
     <div class="container">
       <div class="footer-brand-bar">
-        <p class="footer-brand">{{ app_name }} &mdash; {{ app_vision }}</p>
-        <p class="footer-mission">{{ app_mission }}</p>
+        <p class="footer-kicker">{{ t.footer.mission_kicker }}</p>
+        <p class="footer-brand">{{ app_name }} &mdash; {{ t.brand.vision }}</p>
+        <p class="footer-mission">{{ t.brand.mission }}</p>
+
+        <nav class="footer-quick-nav" aria-label="{{ t.footer.quick_nav_aria }}">
+          <a href="{{ url_for('education_hub') }}">{{ t.footer.quick_links.education }}</a>
+          <a href="{{ url_for('global_resources') }}">{{ t.footer.quick_links.resources }}</a>
+          <a href="{{ url_for('home') }}#countries">{{ t.footer.quick_links.countries }}</a>
+          <a href="{{ url_for('contact_page') }}">{{ t.footer.quick_links.contact }}</a>
+        </nav>
       </div>
 
       <div class="footer-columns">
         <!-- 1. Learn -->
         <section class="footer-col" aria-labelledby="footer-learn">
-          <h2 id="footer-learn">Learn</h2>
+          <h2 id="footer-learn">{{ t.footer.columns.learn.heading }}</h2>
           <ul>
-            <li><a href="{{ url_for('education_module_detail', slug='plastic-waste-management') }}">Plastic Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='electronic-waste-safety') }}">E-Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='composting-organic-waste') }}">Organic Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='hazardous-waste-management') }}">Hazardous Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='solid-municipal-waste') }}">Solid Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='biomedical-waste') }}">Biomedical Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='construction-demolition-waste') }}">Construction &amp; Demolition Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='agricultural-waste') }}">Agricultural Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='battery-waste') }}">Battery Waste</a></li>
-            <li><a href="{{ url_for('education_module_detail', slug='industrial-waste') }}">Industrial Waste</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='plastic-waste-management') }}">{{ t.footer.columns.learn.plastic_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='electronic-waste-safety') }}">{{ t.footer.columns.learn.ewaste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='composting-organic-waste') }}">{{ t.footer.columns.learn.organic_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='hazardous-waste-management') }}">{{ t.footer.columns.learn.hazardous_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='solid-municipal-waste') }}">{{ t.footer.columns.learn.solid_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='biomedical-waste') }}">{{ t.footer.columns.learn.biomedical_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='construction-demolition-waste') }}">{{ t.footer.columns.learn.cd_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='agricultural-waste') }}">{{ t.footer.columns.learn.agricultural_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='battery-waste') }}">{{ t.footer.columns.learn.battery_waste }}</a></li>
+            <li><a href="{{ url_for('education_module_detail', slug='industrial-waste') }}">{{ t.footer.columns.learn.industrial_waste }}</a></li>
           </ul>
         </section>
 
         <!-- 2. Waste Solutions -->
         <section class="footer-col" aria-labelledby="footer-solutions">
-          <h2 id="footer-solutions">Waste Solutions</h2>
+          <h2 id="footer-solutions">{{ t.footer.columns.solutions.heading }}</h2>
           <ul>
-            <li><a href="{{ url_for('solutions_page') }}#segregation">Waste Segregation</a></li>
-            <li><a href="{{ url_for('solutions_page') }}#reduce-reuse">Reduce and Reuse</a></li>
-            <li><a href="{{ url_for('solutions_page') }}#repair">Repair</a></li>
-            <li><a href="{{ url_for('solutions_page') }}#recycling">Recycling</a></li>
-            <li><a href="{{ url_for('solutions_page') }}#composting">Composting</a></li>
-            <li><a href="{{ url_for('solutions_page') }}#circular-economy">Circular Economy</a></li>
-            <li><a href="{{ url_for('solutions_page') }}#disposal">Responsible Disposal</a></li>
+            <li><a href="{{ url_for('solutions_page') }}#segregation">{{ t.footer.columns.solutions.segregation }}</a></li>
+            <li><a href="{{ url_for('solutions_page') }}#reduce-reuse">{{ t.footer.columns.solutions.reduce_reuse }}</a></li>
+            <li><a href="{{ url_for('solutions_page') }}#repair">{{ t.footer.columns.solutions.repair }}</a></li>
+            <li><a href="{{ url_for('solutions_page') }}#recycling">{{ t.footer.columns.solutions.recycling }}</a></li>
+            <li><a href="{{ url_for('solutions_page') }}#composting">{{ t.footer.columns.solutions.composting }}</a></li>
+            <li><a href="{{ url_for('solutions_page') }}#circular-economy">{{ t.footer.columns.solutions.circular_economy }}</a></li>
+            <li><a href="{{ url_for('solutions_page') }}#disposal">{{ t.footer.columns.solutions.disposal }}</a></li>
           </ul>
         </section>
 
         <!-- 3. Global Organizations and Resources -->
         <section class="footer-col" aria-labelledby="footer-orgs">
-          <h2 id="footer-orgs">Global Organizations</h2>
+          <h2 id="footer-orgs">{{ t.footer.columns.orgs.heading }}</h2>
           <ul>
-            <li><a href="https://www.unep.org/en/solid-waste-management" target="_blank" rel="noopener noreferrer">UNEP Solid Waste</a></li>
-            <li><a href="https://www.who.int/news-room/fact-sheets/detail/health-care-waste" target="_blank" rel="noopener noreferrer">WHO Health-Care Waste</a></li>
-            <li><a href="https://www.basel.int/" target="_blank" rel="noopener noreferrer">Basel Convention</a></li>
-            <li><a href="https://www.epa.gov/international-cooperation/directory-waste-resources-web" target="_blank" rel="noopener noreferrer">US EPA Directory</a></li>
-            <li><a href="https://www.eea.europa.eu/en/topics/in-depth/waste-and-recycling" target="_blank" rel="noopener noreferrer">European Environment Agency</a></li>
-            <li><a href="{{ url_for('global_resources') }}">Browse Full Directory</a></li>
+            <li><a href="https://www.unep.org/en/solid-waste-management" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.orgs.unep }}</a></li>
+            <li><a href="https://www.who.int/news-room/fact-sheets/detail/health-care-waste" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.orgs.who }}</a></li>
+            <li><a href="https://www.basel.int/" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.orgs.basel }}</a></li>
+            <li><a href="https://www.epa.gov/international-cooperation/directory-waste-resources-web" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.orgs.us_epa }}</a></li>
+            <li><a href="https://www.eea.europa.eu/en/topics/in-depth/waste-and-recycling" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.orgs.eea }}</a></li>
+            <li><a href="{{ url_for('global_resources') }}">{{ t.footer.columns.orgs.browse_directory }}</a></li>
           </ul>
         </section>
 
         <!-- 4. Government Resources -->
         <section class="footer-col" aria-labelledby="footer-gov">
-          <h2 id="footer-gov">Government Resources</h2>
+          <h2 id="footer-gov">{{ t.footer.columns.gov.heading }}</h2>
           <ul>
-            <li><a href="https://cpcb.gov.in/" target="_blank" rel="noopener noreferrer">CPCB India</a></li>
-            <li><a href="https://moef.gov.in/" target="_blank" rel="noopener noreferrer">MoEFCC India</a></li>
-            <li><a href="https://www.epa.gov/smm" target="_blank" rel="noopener noreferrer">US EPA (SMM)</a></li>
-            <li><a href="https://www.gov.uk/environment/waste-and-recycling" target="_blank" rel="noopener noreferrer">UK GOV.UK Waste</a></li>
-            <li><a href="https://www.umweltbundesamt.de/en/topics/waste-resources" target="_blank" rel="noopener noreferrer">Germany UBA</a></li>
-            <li><a href="https://www.env.go.jp/en/recycle/" target="_blank" rel="noopener noreferrer">Japan Ministry of Environment</a></li>
-            <li><a href="https://www.nea.gov.sg/service-and-information/waste-management" target="_blank" rel="noopener noreferrer">Singapore NEA</a></li>
+            <li><a href="https://cpcb.gov.in/" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.gov.cpcb_india }}</a></li>
+            <li><a href="https://moef.gov.in/" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.gov.moefcc_india }}</a></li>
+            <li><a href="https://www.epa.gov/smm" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.gov.us_epa_smm }}</a></li>
+            <li><a href="https://www.gov.uk/environment/waste-and-recycling" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.gov.uk_gov }}</a></li>
+            <li><a href="https://www.umweltbundesamt.de/en/topics/waste-resources" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.gov.germany_uba }}</a></li>
+            <li><a href="https://www.env.go.jp/en/recycle/" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.gov.japan_moe }}</a></li>
+            <li><a href="https://www.nea.gov.sg/service-and-information/waste-management" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.gov.singapore_nea }}</a></li>
           </ul>
         </section>
 
         <!-- 5. Research and Reports -->
         <section class="footer-col" aria-labelledby="footer-research">
-          <h2 id="footer-research">Research &amp; Reports</h2>
+          <h2 id="footer-research">{{ t.footer.columns.research.heading }}</h2>
           <ul>
-            <li><a href="https://wedocs.unep.org/handle/20.500.11822/44939" target="_blank" rel="noopener noreferrer">Global Waste Outlook 2024</a></li>
-            <li><a href="https://ewastemonitor.info/" target="_blank" rel="noopener noreferrer">Global E-waste Monitor</a></li>
-            <li><a href="https://www.worldbank.org/en/publication/what-a-waste" target="_blank" rel="noopener noreferrer">World Bank What a Waste</a></li>
-            <li><a href="https://www.unep.org/resources/publication/food-waste-index-report-2024" target="_blank" rel="noopener noreferrer">Food Waste Index 2024</a></li>
-            <li><a href="{{ url_for('global_resources', type='dataset') }}">Verified Datasets</a></li>
+            <li><a href="https://wedocs.unep.org/handle/20.500.11822/44939" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.research.global_waste_outlook }}</a></li>
+            <li><a href="https://ewastemonitor.info/" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.research.ewaste_monitor }}</a></li>
+            <li><a href="https://www.worldbank.org/en/publication/what-a-waste" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.research.world_bank }}</a></li>
+            <li><a href="https://www.unep.org/resources/publication/food-waste-index-report-2024" target="_blank" rel="noopener noreferrer">{{ t.footer.columns.research.food_waste_index }}</a></li>
+            <li><a href="{{ url_for('global_resources', type='dataset') }}">{{ t.footer.columns.research.verified_datasets }}</a></li>
           </ul>
         </section>
 
         <!-- 6. About SMSI -->
         <section class="footer-col" aria-labelledby="footer-about">
-          <h2 id="footer-about">About SMSI</h2>
+          <h2 id="footer-about">{{ t.footer.columns.about.heading }}</h2>
           <ul>
-            <li><a href="{{ url_for('about_page') }}#mission">Mission and Vision</a></li>
-            <li><a href="{{ url_for('about_page') }}">About Us</a></li>
-            <li><a href="{{ url_for('contact_page') }}">Contact</a></li>
-            <li><a href="{{ url_for('contribute_page') }}">Contribute Knowledge</a></li>
-            <li><a href="{{ url_for('guidelines_page') }}">Community Guidelines</a></li>
+            <li><a href="{{ url_for('about_page') }}#mission">{{ t.footer.columns.about.mission_vision }}</a></li>
+            <li><a href="{{ url_for('about_page') }}">{{ t.footer.columns.about.about_us }}</a></li>
+            <li><a href="{{ url_for('contact_page') }}">{{ t.footer.columns.about.contact }}</a></li>
+            <li><a href="{{ url_for('contribute_page') }}">{{ t.footer.columns.about.contribute }}</a></li>
+            <li><a href="{{ url_for('guidelines_page') }}">{{ t.footer.columns.about.guidelines }}</a></li>
           </ul>
         </section>
 
         <!-- 7. Legal -->
         <section class="footer-col" aria-labelledby="footer-legal">
-          <h2 id="footer-legal">Legal</h2>
+          <h2 id="footer-legal">{{ t.footer.columns.legal.heading }}</h2>
           <ul>
-            <li><a href="{{ url_for('legal_page') }}#privacy">Privacy Policy</a></li>
-            <li><a href="{{ url_for('legal_page') }}#terms">Terms of Use</a></li>
-            <li><a href="{{ url_for('legal_page') }}#disclaimer">Content Disclaimer</a></li>
-            <li><a href="{{ url_for('legal_page') }}#accessibility">Accessibility</a></li>
-            <li><a href="{{ url_for('legal_page') }}#copyright">Copyright &amp; Attribution</a></li>
+            <li><a href="{{ url_for('legal_page') }}#privacy">{{ t.footer.columns.legal.privacy }}</a></li>
+            <li><a href="{{ url_for('legal_page') }}#terms">{{ t.footer.columns.legal.terms }}</a></li>
+            <li><a href="{{ url_for('legal_page') }}#disclaimer">{{ t.footer.columns.legal.disclaimer }}</a></li>
+            <li><a href="{{ url_for('legal_page') }}#accessibility">{{ t.footer.columns.legal.accessibility }}</a></li>
+            <li><a href="{{ url_for('legal_page') }}#copyright">{{ t.footer.columns.legal.copyright }}</a></li>
           </ul>
         </section>
       </div>
+    </div>
 
-      <div class="footer-bottom">
+    <div class="footer-colophon">
+      <div class="container footer-bottom">
         <p>{{ t.footer.copyright }}</p>
         <p>{{ t.footer.privacy_note }}</p>
       </div>
     </div>
   </footer>
-
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>

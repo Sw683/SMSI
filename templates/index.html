@@ -2,38 +2,106 @@
 
 {% block content %}
   <!-- ========================================================================
-       1. HERO SECTION
+       1. CENTERED SCIENTIFIC JOURNAL HERO & CIRCULAR-ECONOMY ILLUSTRATION
        ======================================================================== -->
   <section class="hero-section">
-    <div class="container hero-layout">
-      <div class="hero-copy">
-        <p class="eyebrow">{{ t.hero.eyebrow }}</p>
-        <h1>{{ t.hero.title }}</h1>
-        <p class="hero-subtitle">{{ t.hero.subtitle }}</p>
+    <div class="container article-container hero-journal">
+      <p class="hero-eyebrow">{{ t.hero.eyebrow }}</p>
+      <h1 class="hero-title">{{ t.hero.title }}</h1>
+      <p class="hero-tagline">{{ t.brand.mission }}</p>
+      <p class="hero-vision">{{ t.brand.vision }}</p>
+      <p class="hero-subtitle">{{ t.hero.subtitle }}</p>
 
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="{{ url_for('education_hub') }}">Explore Visual Modules</a>
-          <a class="btn btn-secondary" href="{{ url_for('global_resources') }}">Global Resource Directory</a>
-          <a class="btn btn-secondary" href="#countries">{{ t.hero.cta_secondary }}</a>
-        </div>
+      <div class="actions-centered">
+        <a class="btn btn-dark" href="{{ url_for('global_resources') }}">{{ t.hero.cta_primary }}</a>
+        <a class="btn btn-outline" href="#education">{{ t.hero.cta_secondary }}</a>
       </div>
 
-      <aside class="hero-panel" aria-label="Platform status and global time check">
-        <p class="panel-label">Brand Mission</p>
-        <p class="panel-mission">{{ app_mission }}</p>
+      <figure class="hero-diagram-card">
+        <svg
+          class="hero-cycle-svg"
+          viewBox="0 0 720 250"
+          width="720"
+          height="250"
+          role="img"
+          aria-labelledby="hero-cycle-title hero-cycle-desc"
+        >
+          <title id="hero-cycle-title">{{ t.hero.diagram_title }}</title>
+          <desc id="hero-cycle-desc">{{ t.hero.diagram_desc }}</desc>
 
-        <dl class="status-list">
-          <div class="status-row">
-            <dt>{{ t.status_bar.utc_label }}</dt>
+          <!-- Static background loop & directional arrowheads threading through all 4 stages -->
+          <ellipse
+            cx="360"
+            cy="125"
+            rx="235"
+            ry="76"
+            fill="none"
+            stroke="#D7E5DC"
+            stroke-width="3"
+          />
+          <ellipse
+            class="hero-cycle-orbit"
+            cx="360"
+            cy="125"
+            rx="235"
+            ry="76"
+            fill="none"
+            stroke="#26734F"
+            stroke-width="2.5"
+          />
+          <polygon points="354,43 368,49 354,55" fill="#145C40" />
+          <polygon points="366,195 352,201 366,207" fill="#145C40" />
+
+          <!-- Central SMSI circular research hub -->
+          <circle class="hero-center-halo" cx="360" cy="125" r="46" fill="#EAF4ED" stroke="#26734F" stroke-width="1.5" />
+          <circle cx="360" cy="125" r="34" fill="#145C40" />
+          <text x="360" y="130" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Noto Sans Devanagari, system-ui, sans-serif" font-size="15" font-weight="800" letter-spacing="1">{{ app_name }}</text>
+
+          <!-- Stage 1: Reduce & Reuse -->
+          <rect x="24" y="28" width="216" height="58" rx="8" fill="#FFFFFF" stroke="#145C40" stroke-width="1.8" />
+          <circle cx="48" cy="57" r="13" fill="#145C40" />
+          <text x="48" y="62" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">1</text>
+          <text x="70" y="62" fill="#103F2D" font-family="Inter, Noto Sans Devanagari, system-ui, sans-serif" font-size="13.5" font-weight="700">{{ t.hero.diagram_node_1 }}</text>
+
+          <!-- Stage 2: Source Segregation -->
+          <rect x="480" y="28" width="216" height="58" rx="8" fill="#FFFFFF" stroke="#145C40" stroke-width="1.8" />
+          <circle cx="504" cy="57" r="13" fill="#145C40" />
+          <text x="504" y="62" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">2</text>
+          <text x="526" y="62" fill="#103F2D" font-family="Inter, Noto Sans Devanagari, system-ui, sans-serif" font-size="13.5" font-weight="700">{{ t.hero.diagram_node_2 }}</text>
+
+          <!-- Stage 3: Clean Recovery -->
+          <rect x="480" y="164" width="216" height="58" rx="8" fill="#FFFFFF" stroke="#26734F" stroke-width="1.8" />
+          <circle cx="504" cy="193" r="13" fill="#26734F" />
+          <text x="504" y="198" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">3</text>
+          <text x="526" y="198" fill="#103F2D" font-family="Inter, Noto Sans Devanagari, system-ui, sans-serif" font-size="13.5" font-weight="700">{{ t.hero.diagram_node_3 }}</text>
+
+          <!-- Stage 4: Compost & Recycle -->
+          <rect x="24" y="164" width="216" height="58" rx="8" fill="#FFFFFF" stroke="#26734F" stroke-width="1.8" />
+          <circle cx="48" cy="193" r="13" fill="#26734F" />
+          <text x="48" y="198" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">4</text>
+          <text x="70" y="198" fill="#103F2D" font-family="Inter, Noto Sans Devanagari, system-ui, sans-serif" font-size="13.5" font-weight="700">{{ t.hero.diagram_node_4 }}</text>
+        </svg>
+        <figcaption class="hero-diagram-caption">{{ t.hero.diagram_caption }}</figcaption>
+      </figure>
+
+      <aside aria-label="{{ t.home.status_panel_aria }}">
+        <dl class="hero-status-bar">
+          <div class="status-item">
+            <dt>{{ t.status_bar.utc_label }}:</dt>
             <dd id="server-utc-time" data-utc="{{ server_utc_now }}">{{ server_utc_now }}</dd>
           </div>
-          <div class="status-row">
-            <dt>{{ t.status_bar.local_label }}</dt>
-            <dd id="visitor-local-time">Detecting browser timezone...</dd>
+          <div class="status-item">
+            <dt>{{ t.status_bar.local_label }}:</dt>
+            <dd id="visitor-local-time">{{ t.home.detecting_timezone }}</dd>
           </div>
-          <div class="status-row">
-            <dt>{{ t.status_bar.api_label }}</dt>
-            <dd id="api-health-status" class="status-badge">Checking /api/health...</dd>
+          <div class="status-item">
+            <dt>{{ t.status_bar.api_label }}:</dt>
+            <dd
+              id="api-health-status"
+              class="status-badge{% if db_connected %} is-healthy{% endif %}"
+            >
+              {{ t.home.status_online }} ({{ t.home.status_phase }} {{ app_phase }} &bull; {{ t.home.db_connected if db_connected else t.home.db_offline }})
+            </dd>
           </div>
         </dl>
       </aside>
@@ -52,21 +120,21 @@
 
       <div class="levels-grid">
         {% for item in education_levels %}
+          {% set level_i18n = t.catalog.education_levels.get(item.id, {}) %}
           <article class="card level-card">
-            <span class="pill-tag">Level {{ item.level }}</span>
-            <h3>{{ item.title }}</h3>
-            <p>{{ item.summary }}</p>
+            <span class="pill-tag">{{ level_i18n.get('label', 'Level ' ~ item.level) }}</span>
+            <h3>{{ level_i18n.get('title', item.title) }}</h3>
+            <p>{{ level_i18n.get('summary', item.summary) }}</p>
           </article>
         {% endfor %}
       </div>
 
       <!-- Featured Core Visual Learning Modules -->
       <header class="section-header sub-header">
-        <h3>Visual Learning Modules (Infographics, Tutorials, Citations &amp; Quizzes)</h3>
+        <h3>{{ t.home.visual_modules_heading }}</h3>
         <p>
-          Explore our four core visual learning modules loaded from MongoDB
-          <code>global_knowledge_modules</code>, expanded with lifecycle science,
-          cited statistics, case studies, FAQs, glossaries, and quizzes.
+          {{ t.home.visual_modules_intro_prefix }}
+          <code>global_knowledge_modules</code>{{ t.home.visual_modules_intro_suffix }}
         </p>
       </header>
 
@@ -75,33 +143,39 @@
       {% elif visual_modules %}
         <div class="visual-modules-grid">
           {% for mod in visual_modules %}
+            {% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
             <article class="card visual-module-card accent-{{ mod.accent }}">
               <div class="module-card-top">
-                <span class="pill-tag">{{ mod.short_name }}</span>
-                <span class="module-category-label">{{ mod.category }}</span>
+                <span class="pill-tag">{{ mod_i18n.get('short_name', mod.short_name) }}</span>
+                <span class="module-category-label">{{ t.catalog.categories.get(mod.category, mod.category) }}</span>
               </div>
 
               {% if mod.diagrams %}
                 <div class="module-thumb-wrap">
                   <img
-                    src="{{ mod.diagrams[0].image_url }}"
+                    src="{{ static_asset_url(mod.diagrams[0].image_url) }}"
                     alt="{{ mod.diagrams[0].alt_text }}"
+                    width="960"
+                    height="440"
                     class="module-thumb-img"
                     loading="lazy"
                   />
                 </div>
               {% endif %}
 
-              <h4>{{ mod.title }}</h4>
-              <p>{{ mod.summary }}</p>
+              <h4>{{ mod_i18n.get('title', mod.title) }}</h4>
+              <p>{{ mod_i18n.get('summary', mod.summary) }}</p>
 
               <div class="module-card-footer">
-                <span class="module-meta-pill">{{ mod.tutorial_steps | length }} Tutorial Steps &bull; {{ mod.quiz | length }} Quiz Qs</span>
+                <span class="module-meta-pill">
+                  {{ mod.tutorial_steps | length }} {{ t.home.tutorial_steps_label }} &bull;
+                  {{ mod.quiz | length }} {{ t.home.quiz_qs_label }}
+                </span>
                 <a
-                  href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+                  href="{{ url_for('education_module_detail', slug=mod.slug) }}"
                   class="module-link"
                 >
-                  Open Learning Module &rarr;
+                  {{ t.home.open_module_cta }}
                 </a>
               </div>
             </article>
@@ -111,25 +185,23 @@
 
       {% if additional_modules %}
         <header class="section-header sub-header">
-          <h3>Specialized Waste-Management Modules</h3>
-          <p>
-            Comprehensive global knowledge modules covering municipal, biomedical,
-            construction, agricultural, battery, and industrial waste streams.
-          </p>
+          <h3>{{ t.home.specialized_modules_heading }}</h3>
+          <p>{{ t.home.specialized_modules_intro }}</p>
         </header>
 
         <div class="specialized-links-grid">
           {% for mod in additional_modules %}
+            {% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
             <a
-              href="{{ url_for('education_module_detail', slug=mod.slug, lang=current_lang.code if current_lang.code != 'en' else None) }}"
+              href="{{ url_for('education_module_detail', slug=mod.slug) }}"
               class="card related-card"
             >
               <div class="module-card-top">
-                <span class="pill-tag">{{ mod.short_name }}</span>
-                <span class="module-category-label">{{ mod.category }}</span>
+                <span class="pill-tag">{{ mod_i18n.get('short_name', mod.short_name) }}</span>
+                <span class="module-category-label">{{ t.catalog.categories.get(mod.category, mod.category) }}</span>
               </div>
-              <h4>{{ mod.title }}</h4>
-              <p>{{ mod.summary }}</p>
+              <h4>{{ mod_i18n.get('title', mod.title) }}</h4>
+              <p>{{ mod_i18n.get('summary', mod.summary) }}</p>
             </a>
           {% endfor %}
         </div>
@@ -142,10 +214,11 @@
 
       <div class="pillars-grid">
         {% for pillar in waste_pillars %}
+          {% set pillar_i18n = t.catalog.waste_pillars.get(pillar.slug, {}) %}
           <article class="card pillar-card">
             <span class="pillar-number" aria-hidden="true">{{ pillar.icon }}</span>
-            <h4>{{ pillar.title }}</h4>
-            <p>{{ pillar.description }}</p>
+            <h4>{{ pillar_i18n.get('title', pillar.title) }}</h4>
+            <p>{{ pillar_i18n.get('description', pillar.description) }}</p>
           </article>
         {% endfor %}
       </div>
@@ -164,20 +237,21 @@
 
       <div class="countries-grid">
         {% for country in global_countries %}
+          {% set country_i18n = t.catalog.countries.get(country.code, {}) %}
           <article class="card country-card">
             <div class="country-top">
               <span class="country-code">{{ country.code }}</span>
-              <span class="country-region">{{ country.region }}</span>
+              <span class="country-region">{{ country_i18n.get('region', country.region) }}</span>
             </div>
-            <h3>{{ country.name }}</h3>
-            <p>{{ country.note }}</p>
+            <h3>{{ country_i18n.get('name', country.name) }}</h3>
+            <p>{{ country_i18n.get('note', country.note) }}</p>
           </article>
         {% endfor %}
       </div>
 
       <p class="callout-note">
         {{ t.countries_section.disclaimer }}
-        <a href="{{ url_for('global_resources') }}"><strong>Open the Global Resource Directory &rarr;</strong></a>
+        <a href="{{ url_for('global_resources') }}"><strong>{{ t.home.open_directory_cta }}</strong></a>
       </p>
     </div>
   </section>
@@ -194,17 +268,16 @@
         </header>
 
         <ul class="feature-list">
-          <li>Open user registration and contributions for every country worldwide.</li>
-          <li>Post locations store <strong>Country (required)</strong>, <strong>State/Province (optional)</strong>, and <strong>City (optional)</strong>.</li>
-          <li>Never collects or displays exact residential addresses.</li>
-          <li>Supports educational articles, images/videos, appreciation, comments, and misleading-content reporting (built in upcoming phases).</li>
+          {% for bullet in t.home.community_features %}
+            <li>{{ bullet }}</li>
+          {% endfor %}
         </ul>
       </div>
 
       <div class="card">
         <h3>{{ t.community_section.filters_heading }}</h3>
-        <div class="chip-group" role="list" aria-label="Planned discovery filters">
-          {% for filter_name in discovery_filters %}
+        <div class="chip-group" role="list" aria-label="{{ t.home.planned_filters_aria }}">
+          {% for filter_name in t.catalog.discovery_filters %}
             <span class="chip" role="listitem">{{ filter_name }}</span>
           {% endfor %}
         </div>
@@ -224,24 +297,30 @@
 
       <div class="languages-grid">
         {% for code, lang in supported_languages.items() %}
-          <a href="{{ url_for('home', lang=code) }}" class="card lang-card">
-            <div class="lang-card-top">
-              <strong>{{ lang.native_name }}</strong>
-              <span class="badge {% if lang.status == 'live' %}badge-live{% else %}badge-planned{% endif %}">
-                {{ lang.status | capitalize }}
-              </span>
-            </div>
-            <p class="lang-meta">
-              {{ lang.name }} &bull; Code: <code>{{ lang.code }}</code> &bull; Dir: <code>{{ lang.dir | upper }}</code>
-            </p>
-            <p class="lang-review">
-              {% if lang.reviewed %}
-                Human-reviewed launch dictionary
-              {% else %}
-                Architecture ready; awaits translation review
-              {% endif %}
-            </p>
-          </a>
+          <form method="post" action="{{ url_for('set_language') }}">
+            <input type="hidden" name="lang" value="{{ code }}" />
+            <input type="hidden" name="next" value="/" />
+            <button type="submit" class="card lang-card lang-card-btn">
+              <div class="lang-card-top">
+                <strong>{{ lang.native_name }}</strong>
+                <span class="badge {% if lang.status == 'live' %}badge-live{% else %}badge-planned{% endif %}">
+                  {{ t.common.status_labels.get(lang.status, lang.status | capitalize) }}
+                </span>
+              </div>
+              <p class="lang-meta">
+                {{ lang.name }} &bull; {{ t.home.code_label }}: <code>{{ lang.code }}</code> &bull; {{ t.home.dir_label }}: <code>{{ lang.dir | upper }}</code>
+              </p>
+              <p class="lang-review">
+                {% if lang.reviewed %}
+                  {{ t.home.reviewed_note }}
+                {% elif lang.status == 'live' %}
+                  {{ t.home.live_open_review_note }}
+                {% else %}
+                  {{ t.home.planned_note }}
+                {% endif %}
+              </p>
+            </button>
+          </form>
         {% endfor %}
       </div>
 

@@ -20,9 +20,18 @@ class Config:
 
     # Core platform branding (used across templates and API responses)
     APP_NAME = "SMSI"
+    APP_PHASE = "2.3.5"
     APP_FULL_NAME = "Global Environmental Education & Waste-Management Community"
     VISION = "Connecting People Worldwide to Share Knowledge and Build a Cleaner Planet."
     MISSION = "One Planet. Shared Responsibility. Cleaner Future."
+
+    # HTTP caching durations (in seconds)
+    # - Unversioned static files: 1 hour (avoids Flask's default 'no-cache' trips)
+    # - Versioned '?v=<hash>' static assets: 1 year immutable (safe cache-busting)
+    # - Static informational pages / catalog API: 5 minutes
+    SEND_FILE_MAX_AGE_DEFAULT = 3600
+    STATIC_IMMUTABLE_MAX_AGE = 31536000
+    INFO_PAGE_CACHE_MAX_AGE = 300
 
     # Flask secret key for signing session data.
     # For local learning, a fallback is available; on Render (RENDER=true),
@@ -68,7 +77,7 @@ class Config:
             "name": "Hindi",
             "native_name": "हिन्दी",
             "dir": "ltr",
-            "status": "planned",
+            "status": "live",
             "reviewed": False,
         },
         "es": {
