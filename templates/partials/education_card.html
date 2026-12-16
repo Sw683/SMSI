@@ -1,0 +1,62 @@
+<!--
+  templates/partials/education_card.html - Reusable Compact Scientific Journal Education Card.
+
+  Displays strictly five scannable elements:
+  1. Small optimized preview diagram (with width/height & lazy loading)
+  2. Module title
+  3. Concise short description (15-20 words max)
+  4. Lesson count & quiz count
+  5. "Explore Module" link to /education/<slug>
+-->
+{% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
+{% set card_heading = card_heading_tag | default("h3") %}
+{% set card_desc = mod_i18n.get("card_summary", mod_i18n.get("summary", mod.summary)) %}
+{% set lesson_cnt = mod.lesson_count if mod.lesson_count is defined else (mod.tutorial_steps | length if mod.tutorial_steps else 3) %}
+{% set quiz_cnt = mod.quiz_count if mod.quiz_count is defined else (mod.quiz | length if mod.quiz else 0) %}
+
+<article class="card edu-card accent-{{ mod.accent | default('general') }}">
+  {% if mod.diagrams %}
+    <div class="edu-card-preview">
+      <img
+        src="{{ static_asset_url(mod.diagrams[0].image_url) }}"
+        alt="{{ mod.diagrams[0].alt_text }}"
+        width="960"
+        height="440"
+        class="edu-card-img"
+        loading="lazy"
+      />
+    </div>
+  {% else %}
+    <div class="edu-card-preview edu-card-preview-icon" aria-hidden="true">
+      <svg width="72" height="52" viewBox="0 0 72 52" fill="none">
+        <circle cx="36" cy="26" r="20" fill="#EAF4ED" stroke="#145C40" stroke-width="1.8" />
+        <path
+          d="M26 26.5L33 33.5L47 19.5"
+          stroke="#145C40"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+  {% endif %}
+
+  <{{ card_heading }} class="edu-card-title">
+    {{ mod_i18n.get("title", mod.title) }}
+  </{{ card_heading }}>
+
+  <p class="edu-card-desc">{{ card_desc }}</p>
+
+  <div class="edu-card-footer">
+    <span class="edu-card-meta">
+      {{ lesson_cnt }} {{ t.education.lessons_unit }} &bull;
+      {{ quiz_cnt }} {{ t.education.quizzes_unit }}
+    </span>
+    <a
+      href="{{ url_for('education_module_detail', slug=mod.slug) }}"
+      class="edu-card-link"
+    >
+      {{ t.education.explore_module_cta }}
+    </a>
+  </div>
+</article>

@@ -56,6 +56,13 @@ class Config:
     # in the browser so users across all continents see accurate times.
     TIMEZONE_STANDARD = "UTC"
 
+    # Server-side Google Sheets storage configuration for anonymous survey responses.
+    # Credentials stay strictly on the server (never exposed in templates or JS).
+    GOOGLE_SHEETS_SPREADSHEET_ID = os.environ.get("GOOGLE_SHEETS_SPREADSHEET_ID", "").strip()
+    GOOGLE_SHEETS_SHEET_NAME = os.environ.get("GOOGLE_SHEETS_SHEET_NAME", "SurveyResponses").strip()
+    GOOGLE_SERVICE_ACCOUNT_JSON = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
+    GOOGLE_SERVICE_ACCOUNT_FILE = os.environ.get("GOOGLE_SERVICE_ACCOUNT_FILE", "").strip()
+
     # Default language at launch
     DEFAULT_LANGUAGE = "en"
 

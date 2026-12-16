@@ -298,56 +298,67 @@
       "plastic-waste-management": {
         "short_name": "Plastic Waste",
         "title": "Plastic Waste: Reduction, Clean Sorting, and Lifecycle Management",
+        "card_summary": "Learn polymer codes, ocean pollution risks, source reduction, and clean plastic sorting practices.",
         "summary": "Understand plastic resin codes, health and ocean pollution risks, reduction hierarchies, and clean recycling practices without assuming identical bin rules worldwide."
       },
       "electronic-waste-safety": {
         "short_name": "E-Waste",
         "title": "Electronic Waste (E-Waste): Repair, Data Wipe, and Certified Recovery",
+        "card_summary": "Protect health and resources through device repair, secure data wiping, and certified e-waste recycling.",
         "summary": "Prevent toxic heavy-metal leaks and lithium fires by choosing repair first, wiping personal data, and routing spent electronics through certified collection systems."
       },
       "composting-organic-waste": {
         "short_name": "Organic Waste",
         "title": "Organic Waste & Composting: From Food Scraps to Living Soil",
+        "card_summary": "Prevent food waste and transform kitchen scraps into compost using balanced carbon-nitrogen science.",
         "summary": "Prevent food waste first, then turn kitchen and garden organics into nutrient-rich compost using balanced carbon-to-nitrogen science and landfill methane prevention."
       },
       "hazardous-waste-management": {
         "short_name": "Hazardous Waste",
         "title": "Hazardous Waste Awareness: Household Toxins, Batteries & Safe Containment",
+        "card_summary": "Identify household toxins and keep reactive or ignitable wastes out of regular trash drains.",
         "summary": "Identify household hazardous materials, protect sanitation workers and groundwater, and keep reactive, toxic, or ignitable wastes completely out of household bins and drains."
       },
       "solid-municipal-waste": {
         "short_name": "Solid Municipal Waste",
         "title": "Solid Municipal Waste: Source Segregation & Clean Material Streams",
+        "card_summary": "Prevent wet-dry contamination at home so organic matter and dry recyclables stay recoverable.",
         "summary": "Prevent wet-dry contamination in everyday household and commercial waste so organic matter, recyclables, and residual fractions stay recoverable and safe."
       },
       "biomedical-waste": {
         "short_name": "Biomedical Waste",
         "title": "Biomedical & Healthcare Waste: Sharps Safety and Infection Control",
+        "card_summary": "Safely isolate needles, infectious dressings, and expired medicines to protect households and sanitation crews.",
         "summary": "Protect patients, caregivers, sanitation staff, and communities from needles, bandages, expired pharmaceuticals, and infectious waste using safe containment."
       },
       "construction-demolition-waste": {
         "short_name": "C&D Waste",
         "title": "Construction & Demolition Waste: Deconstruction, Aggregates & Asbestos Safety",
+        "card_summary": "Recover concrete, bricks, and metals while screening legacy asbestos and lead paint hazards.",
         "summary": "Recover concrete, bricks, timber, and metals cleanly during building projects while screening and isolating hazardous legacy materials like asbestos and lead paint."
       },
       "agricultural-waste": {
         "short_name": "Agricultural Waste",
         "title": "Agricultural Waste: Biomass Valorization, Biogas & Agro-Chemical Containers",
+        "card_summary": "Replace crop-residue burning with composting and biogas while safely returning triple-rinsed chemical containers.",
         "summary": "Replace crop-residue open burning with soil mulching, composting, and anaerobic biogas while ensuring safe triple-rinsed return of pesticide containers."
       },
       "battery-waste": {
         "short_name": "Battery Waste",
         "title": "Battery Waste: Terminal Taping, Thermal Runaway Prevention & Critical Metals",
+        "card_summary": "Prevent lithium-ion collection fires by taping terminals and routing spent cells to certified recyclers.",
         "summary": "Stop lithium-ion waste fires in trucks and sorting plants by taping battery terminals, storing damaged cells safely, and returning spent batteries to certified recyclers."
       },
       "industrial-waste": {
         "short_name": "Industrial Waste",
         "title": "Industrial Waste: Cleaner Production, Resource Symbiosis & Zero-Discharge Compliance",
+        "card_summary": "Cut factory waste at source via cleaner production, industrial symbiosis, and closed-loop recovery.",
         "summary": "Minimize factory waste at the source through input substitution, byproduct exchange, closed-loop water recovery, and hazardous manifest tracking."
       },
       "waste-reduction-fundamentals": {
         "short_name": "Waste Reduction",
         "title": "Waste Reduction Fundamentals: Preventing Waste Before Disposal",
+        "card_summary": "Master source reduction and durable reuse principles before recycling or disposal is needed.",
         "summary": "Master universal source-reduction habits, durable product choices, and reuse principles that apply before recycling or disposal is ever required."
       }
     }
@@ -402,7 +413,11 @@
     "steps_unit": "Steps",
     "svg_unit": "SVG Diagram",
     "quiz_unit": "Quiz Questions",
+    "lessons_unit": "Lessons",
+    "quizzes_unit": "Quizzes",
     "open_module_btn": "Open Module →",
+    "explore_module_cta": "Explore Module →",
+    "browse_hub_cta": "Browse Full Education Hub →",
     "read_module_cta": "Read Module →",
     "article_language_notice": "Interface labels, section titles, and quiz controls are shown in your selected language. Deep scientific text, cited statistics, and quiz questions are shown in their verified English source version until human-reviewed translations are published.",
     "level_universal_pill_prefix": "Level",
@@ -412,20 +427,49 @@
     "last_updated_utc": "Last updated (UTC)",
     "jump_nav_aria": "Module sections",
     "jump_links": {
-      "introduction": "1. Introduction",
+      "introduction": "1. Overview",
       "classification": "2. Classification",
-      "impacts": "3. Impacts & Health",
-      "lifecycle": "4. Lifecycle & Prevention",
-      "diagrams": "5. Process Diagram",
-      "images": "6. Photography",
-      "tutorials": "7. Tutorial",
-      "videos": "8. Videos",
-      "safety": "9. Safety",
-      "hierarchy": "10. 5R Guidance",
-      "facts": "11. Stats & Case Studies",
-      "reference": "12. FAQs & Glossary",
-      "quiz": "13. Quiz"
+      "science": "3. Scientific Context",
+      "sources": "4. Sources",
+      "impacts": "5. Impacts & Health",
+      "prevention": "6. Prevention",
+      "segregation": "7. Segregation",
+      "safety": "8. Safe Handling",
+      "lifecycle": "9. Recycling & 5R",
+      "country_guidance": "10. Country Rules",
+      "case_studies": "11. Case Studies",
+      "diagrams": "12. Diagrams & Media",
+      "images": "Photography",
+      "tutorials": "14. Tutorial & Quiz",
+      "videos": "Videos",
+      "hierarchy": "5R Guidance",
+      "facts": "Stats",
+      "reference": "13. References",
+      "quiz": "Quiz"
     },
+    "sec_01_kicker": "Section 1 • Overview & Definition",
+    "sec_02_kicker": "Section 2 • Waste Classification & Types",
+    "sec_03_kicker": "Section 3 • Scientific Background & Properties",
+    "sec_04_kicker": "Section 4 • Sources & Causes",
+    "sec_05_kicker": "Section 5 • Environmental & Health Impacts",
+    "sec_06_kicker": "Section 6 • Prevention & Reduction",
+    "sec_07_kicker": "Section 7 • Segregation & Collection",
+    "sec_08_kicker": "Section 8 • Storage & Safe Handling",
+    "sec_09_kicker": "Section 9 • Treatment & Recycling Methods",
+    "sec_10_kicker": "Section 10 • Country-Specific Disposal Guidance",
+    "sec_11_kicker": "Section 11 • Practical Examples & Case Studies",
+    "sec_12_kicker": "Section 12 • Diagrams, Images & Videos",
+    "sec_13_kicker": "Section 13 • Research References & Further Reading",
+    "sec_14_kicker": "Section 14 • Tutorials & Knowledge Quizzes",
+    "segregation_heading": "Source Segregation & Collection Practices",
+    "country_guidance_heading": "Country-Specific Disposal Guidance (India, Germany, Japan, Kenya)",
+    "country_guidance_subtitle": "Separated Level 2 national frameworks fetched from country_waste_guides. Local municipal laws always override general tips.",
+    "country_streams_label": "Local Sorting Streams",
+    "country_special_rules_label": "Special Disposal Rules",
+    "country_pending_title": "No starter country guide entry covers this specific category yet",
+    "country_pending_body": "SMSI never invents missing national or municipal regulations. Check verified government portals for local rules.",
+    "country_directory_cta": "Open Global Resource Directory →",
+    "country_source_notice": "Country-specific guide details are shown in their verified English source text until human-reviewed translations are added.",
     "detail_separation_title": "Universal Guidance Only (Separate from Country Rules):",
     "detail_separation_body_1": "This module explains environmental science and safe handling valid in every country. Consult",
     "detail_separation_or": "or",
@@ -714,7 +758,8 @@
   "errors": {
     "home_modules_db": "Visual modules could not be loaded from MongoDB right now. Visit /api/health for database diagnostics.",
     "education_hub_db": "Could not fetch educational modules from MongoDB Atlas.",
-    "resources_db": "Could not load Global Resource Directory from MongoDB Atlas."
+    "resources_db": "Could not load Global Resource Directory from MongoDB Atlas.",
+    "survey_sheets_unavailable": "Google Sheets survey storage is not configured on the server yet, so responses cannot be saved right now."
   },
   "js": {
     "invalid_utc": "Invalid UTC timestamp",
@@ -730,6 +775,112 @@
     "resources_language_label": "Language:",
     "resources_verified_label": "Last Verified:",
     "resources_visit_link": "Visit Official Source →",
-    "resources_count_template": "Showing {count} verified resources"
+    "resources_count_template": "Showing {count} verified resources",
+    "survey_select_option": "Please select an option to continue, or choose Skip Survey.",
+    "survey_step_of": "Step {current} of {total}",
+    "survey_submitting": "Submitting...",
+    "survey_storage_unavailable": "Google Sheets survey storage is not configured yet, so your response could not be recorded.",
+    "survey_network_error": "Could not reach the server to save your survey response. Please try again later or skip for now."
+  },
+  "survey": {
+    "footer_trigger": "Take Anonymous Survey",
+    "title": "SMSI Waste Awareness Survey",
+    "subtitle": "Help us understand global public awareness and everyday household waste practices.",
+    "close_aria": "Close waste awareness survey",
+    "progress_aria": "Survey progress across 5 questions",
+    "brand_subtitle": "Science • Education • Circular Economy",
+    "illustration_title": "SMSI circular economy model and four universal material categories",
+    "illustration_desc": "Illustration showing a global circular loop above four universal material streams: Organic, Recyclables, Plastic, and Special Waste.",
+    "categories": [
+      {
+        "key": "organic",
+        "label": "Organic"
+      },
+      {
+        "key": "recyclables",
+        "label": "Recyclables"
+      },
+      {
+        "key": "plastic",
+        "label": "Plastic"
+      },
+      {
+        "key": "special",
+        "label": "Special / E-Waste"
+      }
+    ],
+    "privacy_title": "Anonymous & voluntary",
+    "privacy_body": "No name, email, phone number, or address is collected.",
+    "skip_btn": "Skip Survey",
+    "prev_btn": "Previous",
+    "next_btn": "Next",
+    "submit_btn": "Submit Survey",
+    "confirmation": {
+      "title": "Thank You for Sharing Your Perspective",
+      "body": "Your anonymous 5-step response has been recorded. Because participation is voluntary and saved without personal data, you will not be prompted again automatically.",
+      "note": "Explore SMSI's visual learning modules or official country-specific resources next.",
+      "close_btn": "Close"
+    },
+    "questions": [
+      {
+        "id": "q1_awareness",
+        "step": 1,
+        "legend": "1. How would you rate your overall knowledge about responsible waste management?",
+        "options": [
+          { "value": "very_good", "label": "Very good — I am well informed" },
+          { "value": "good", "label": "Good — I know the core principles" },
+          { "value": "moderate", "label": "Moderate — I know some basics" },
+          { "value": "limited", "label": "Limited — I know only a little" },
+          { "value": "very_little", "label": "Very little — I would like to learn more" }
+        ]
+      },
+      {
+        "id": "q2_segregation",
+        "step": 2,
+        "legend": "2. Where possible, how often does your household separate wet (organic) waste from dry materials?",
+        "options": [
+          { "value": "always", "label": "Always — separated consistently at home" },
+          { "value": "often", "label": "Often — separated most of the time" },
+          { "value": "sometimes", "label": "Sometimes — for selected items" },
+          { "value": "rarely_never", "label": "Rarely or never — mostly placed together" },
+          { "value": "service_unavailable", "label": "Separate collection is not available locally" }
+        ]
+      },
+      {
+        "id": "q3_disposal",
+        "step": 3,
+        "legend": "3. Which disposal or collection method is most commonly used in your household?",
+        "options": [
+          { "value": "segregated_collection", "label": "Sorted streams collected by municipal or local services" },
+          { "value": "mixed_collection", "label": "Single mixed collection bin or pickup" },
+          { "value": "dropoff_or_recycling", "label": "Community drop-off, scrap dealer, or recycling center" },
+          { "value": "composting_plus_dropoff", "label": "Home composting paired with local drop-off or collection" },
+          { "value": "unsure_or_varies", "label": "Varies by material or unsure of local pathway" }
+        ]
+      },
+      {
+        "id": "q4_special_waste",
+        "step": 4,
+        "legend": "4. How clear are you on keeping spent batteries, electronics (e-waste), and problematic plastics out of general trash?",
+        "options": [
+          { "value": "very_confident", "label": "Very clear — I use designated drop-offs or safe channels" },
+          { "value": "somewhat_confident", "label": "Somewhat clear — I know most rules locally" },
+          { "value": "unsure_local_options", "label": "Uncertain where authorized local drop-off points are" },
+          { "value": "usually_mixed_or_stored", "label": "Often stored at home or mixed due to limited guidance" }
+        ]
+      },
+      {
+        "id": "q5_circular_habits",
+        "step": 5,
+        "legend": "5. Which reuse, recycling, or composting practice do you follow most regularly?",
+        "options": [
+          { "value": "reuse_and_repair", "label": "Reusing containers/bags or repairing items" },
+          { "value": "clean_recycling", "label": "Keeping paper, glass, metals, or clean plastics for recovery" },
+          { "value": "composting_organics", "label": "Composting kitchen scraps or yard organics" },
+          { "value": "donate_or_return", "label": "Donating or returning working electronics and goods" },
+          { "value": "none_yet_learning", "label": "None regularly yet — exploring where to begin" }
+        ]
+      }
+    ]
   }
 }

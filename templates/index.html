@@ -129,7 +129,7 @@
         {% endfor %}
       </div>
 
-      <!-- Featured Core Visual Learning Modules -->
+      <!-- Featured Core Visual Learning Modules (compact scannable cards) -->
       <header class="section-header sub-header">
         <h3>{{ t.home.visual_modules_heading }}</h3>
         <p>
@@ -141,44 +141,10 @@
       {% if modules_db_error %}
         <p class="callout-note">{{ modules_db_error }}</p>
       {% elif visual_modules %}
-        <div class="visual-modules-grid">
+        <div class="edu-cards-grid">
+          {% set card_heading_tag = "h4" %}
           {% for mod in visual_modules %}
-            {% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
-            <article class="card visual-module-card accent-{{ mod.accent }}">
-              <div class="module-card-top">
-                <span class="pill-tag">{{ mod_i18n.get('short_name', mod.short_name) }}</span>
-                <span class="module-category-label">{{ t.catalog.categories.get(mod.category, mod.category) }}</span>
-              </div>
-
-              {% if mod.diagrams %}
-                <div class="module-thumb-wrap">
-                  <img
-                    src="{{ static_asset_url(mod.diagrams[0].image_url) }}"
-                    alt="{{ mod.diagrams[0].alt_text }}"
-                    width="960"
-                    height="440"
-                    class="module-thumb-img"
-                    loading="lazy"
-                  />
-                </div>
-              {% endif %}
-
-              <h4>{{ mod_i18n.get('title', mod.title) }}</h4>
-              <p>{{ mod_i18n.get('summary', mod.summary) }}</p>
-
-              <div class="module-card-footer">
-                <span class="module-meta-pill">
-                  {{ mod.tutorial_steps | length }} {{ t.home.tutorial_steps_label }} &bull;
-                  {{ mod.quiz | length }} {{ t.home.quiz_qs_label }}
-                </span>
-                <a
-                  href="{{ url_for('education_module_detail', slug=mod.slug) }}"
-                  class="module-link"
-                >
-                  {{ t.home.open_module_cta }}
-                </a>
-              </div>
-            </article>
+            {% include "partials/education_card.html" %}
           {% endfor %}
         </div>
       {% endif %}
@@ -189,23 +155,19 @@
           <p>{{ t.home.specialized_modules_intro }}</p>
         </header>
 
-        <div class="specialized-links-grid">
+        <div class="edu-cards-grid">
+          {% set card_heading_tag = "h4" %}
           {% for mod in additional_modules %}
-            {% set mod_i18n = t.catalog.modules.get(mod.slug, {}) %}
-            <a
-              href="{{ url_for('education_module_detail', slug=mod.slug) }}"
-              class="card related-card"
-            >
-              <div class="module-card-top">
-                <span class="pill-tag">{{ mod_i18n.get('short_name', mod.short_name) }}</span>
-                <span class="module-category-label">{{ t.catalog.categories.get(mod.category, mod.category) }}</span>
-              </div>
-              <h4>{{ mod_i18n.get('title', mod.title) }}</h4>
-              <p>{{ mod_i18n.get('summary', mod.summary) }}</p>
-            </a>
+            {% include "partials/education_card.html" %}
           {% endfor %}
         </div>
       {% endif %}
+
+      <div class="actions-centered mt-md">
+        <a href="{{ url_for('education_hub') }}" class="btn btn-outline">
+          {{ t.education.browse_hub_cta }}
+        </a>
+      </div>
 
       <header class="section-header sub-header">
         <h3>{{ t.pillars_section.heading }}</h3>

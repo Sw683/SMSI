@@ -28,12 +28,18 @@ from data.global_catalog import (
 from db.connection import test_database_connection
 from i18n.loader import get_translations
 from services.education_service import (
+    get_country_guides_for_category,
     get_visual_module_by_slug,
     list_additional_modules,
     list_all_published_global_modules,
     list_visual_modules,
 )
 from services.resource_service import search_global_resources
+from services.survey_service import (
+    GoogleSheetsUnavailableError,
+    SurveyValidationError,
+    submit_anonymous_survey,
+)
 
 
 STATIC_INFO_ENDPOINTS = frozenset(
@@ -290,8 +296,9 @@ def create_app(config_class=Config) -> Flask:
         modules_db_error = None
         db_connected = False
         try:
-            visual_modules = list_visual_modules(language="en")
-            additional_modules = list_additional_modules(language="en")
+            # summary_only=True fetches lightweight projected card summaries via shared cache
+            visual_modules = list_visual_modules(language="en", summary_only=True)
+            additional_modules = list_additional_modules(language="en", summary_only=True)
             db_connected = True
         except (PyMongoError, ValueError):
             modules_db_error = t_strings["errors"]["home_modules_db"]
@@ -324,10 +331,11 @@ def create_app(config_class=Config) -> Flask:
         db_error = None
 
         try:
-            visual_modules = list_visual_modules(language="en")
-            additional_modules = list_additional_modules(language="en")
+            # Draw from the single cached/projected card query instead of 3 unprojected scans
+            visual_modules = list_visual_modules(language="en", summary_only=True)
+            additional_modules = list_additional_modules(language="en", summary_only=True)
             known_slugs = {item["slug"] for item in visual_modules + additional_modules}
-            all_modules = list_all_published_global_modules(language="en")
+            all_modules = list_all_published_global_modules(language="en", summary_only=True)
             other_modules = [
                 item for item in all_modules if item["slug"] not in known_slugs
             ]
@@ -348,7 +356,7 @@ def create_app(config_class=Config) -> Flask:
         t_strings = _get_request_i18n()["strings"]
         try:
             module = get_visual_module_by_slug(slug=slug, language="en")
-            all_mods = list_all_published_global_modules(language="en")
+            all_mods = list_all_published_global_modules(language="en", summary_only=True)
             related_modules = [item for item in all_mods if item["slug"] != slug][:4]
         except (PyMongoError, ValueError):
             err_i18n = t_strings["pages"]["errors"]
@@ -364,10 +372,22 @@ def create_app(config_class=Config) -> Flask:
         if module is None:
             abort(404)
 
+        # Fetch separated Level 2 country guides independently so a Level 2 lookup
+        # error never blocks Level 1 scientific module content.
+        country_guides = []
+        try:
+            country_guides = get_country_guides_for_category(
+                category=module.get("category"),
+                language="en",
+            )
+        except (PyMongoError, ValueError):
+            country_guides = []
+
         return render_template(
             "education_module.html",
             module=module,
             related_modules=related_modules,
+            country_guides=country_guides,
         )
 
     @app.route("/resources")
@@ -589,6 +609,48 @@ def create_app(config_class=Config) -> Flask:
             jsonify({"count": len(resources), "resources": resources, "facets": facets}),
             200,
         )
+
+    @app.route("/api/survey/responses", methods=["POST"])
+    def api_submit_survey_response():
+        """
+        Validate and forward one anonymous 5-step waste awareness survey
+        response to server-side Google Sheets storage.
+
+        Returns HTTP 503 if Google Sheets credentials are not yet configured,
+        never falling back to fake success or MongoDB storage.
+        """
+        t_strings = _get_request_i18n()["strings"]
+        payload = request.get_json(silent=True)
+
+        try:
+            result = submit_anonymous_survey(
+                payload=payload,
+                supported_languages=app.config["SUPPORTED_LANGUAGES"],
+                app_config=app.config,
+            )
+            return jsonify(result), 201
+        except SurveyValidationError as exc:
+            return (
+                jsonify(
+                    {
+                        "status": "invalid",
+                        "storage": "google_sheets",
+                        "error": str(exc),
+                    }
+                ),
+                400,
+            )
+        except GoogleSheetsUnavailableError:
+            return (
+                jsonify(
+                    {
+                        "status": "unavailable",
+                        "storage": "google_sheets",
+                        "error": t_strings["errors"]["survey_sheets_unavailable"],
+                    }
+                ),
+                503,
+            )
 
     return app
 

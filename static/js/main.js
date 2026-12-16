@@ -8,6 +8,7 @@
  * 4. Converting backend UTC timestamps into the visitor's local browser time.
  * 5. Grading interactive Knowledge Quizzes on educational module pages.
  * 6. Live search & filtering on the Global Resource Directory (/resources) with AbortController.
+ * 7. Voluntary first-visit & footer-triggered loader for the Waste Awareness Survey modal.
  */
 
 let _cachedClientI18n = null;
@@ -75,11 +76,19 @@ function formatUtcToLocalTime(utcIsoString) {
   }
 
   const activeLocale = document.documentElement.lang || undefined;
-  return new Intl.DateTimeFormat(activeLocale, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-    timeZoneName: "short",
-  }).format(parsedDate);
+  try {
+    return new Intl.DateTimeFormat(activeLocale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZoneName: "short",
+    }).format(parsedDate);
+  } catch (_error) {
+    return parsedDate.toLocaleString();
+  }
 }
 
 function renderVisitorLocalTime() {
@@ -354,10 +363,88 @@ function initResourceDirectoryFilter() {
   }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  initMobileNavigation();
-  initLanguageSwitcher();
-  renderVisitorLocalTime();
-  initModuleQuiz();
-  initResourceDirectoryFilter();
-});
+function initSurveyLauncher() {
+  const modalEl = document.getElementById("waste-survey-modal");
+  const openBtn = document.getElementById("open-waste-survey-btn");
+
+  if (!modalEl) {
+    return;
+  }
+
+  const SURVEY_STORAGE_KEY = "smsi_waste_survey_v1";
+  let controllerPromise = null;
+
+  function loadSurveyController() {
+    if (controllerPromise) {
+      return controllerPromise;
+    }
+    const moduleUrl = modalEl.dataset.surveyUrl;
+    if (!moduleUrl) {
+      return Promise.resolve(null);
+    }
+    controllerPromise = import(moduleUrl)
+      .then((mod) => mod.initWasteSurveyModal(modalEl, { tJs }))
+      .catch(() => {
+        controllerPromise = null;
+        return null;
+      });
+    return controllerPromise;
+  }
+
+  function hasExistingSurveyDecision() {
+    try {
+      const raw = window.localStorage.getItem(SURVEY_STORAGE_KEY);
+      if (!raw) {
+        return false;
+      }
+      const parsed = JSON.parse(raw);
+      return Boolean(parsed && typeof parsed.status === "string");
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  if (openBtn) {
+    openBtn.addEventListener("click", () => {
+      loadSurveyController().then((controller) => {
+        if (controller) {
+          controller.openSurvey({ openerEl: openBtn });
+        }
+      });
+    });
+  }
+
+  // Show once automatically on the visitor's first visit when no skip/dismiss/submit exists.
+  if (!hasExistingSurveyDecision()) {
+    loadSurveyController().then((controller) => {
+      if (controller) {
+        controller.openSurvey();
+      }
+    });
+  }
+}
+
+function bootSmsiClient() {
+  [
+    initMobileNavigation,
+    initLanguageSwitcher,
+    renderVisitorLocalTime,
+    initModuleQuiz,
+    initResourceDirectoryFilter,
+    initSurveyLauncher,
+  ].forEach((initializer) => {
+    try {
+      initializer();
+    } catch (err) {
+      if (typeof console !== "undefined" && typeof console.error === "function") {
+        console.error("SMSI client initializer error:", err);
+      }
+    }
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootSmsiClient);
+} else {
+  bootSmsiClient();
+}

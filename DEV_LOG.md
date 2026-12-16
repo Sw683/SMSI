@@ -56,6 +56,24 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
   - Created `DEPLOYMENT.md` covering Git/GitHub initialization, Render Blueprint/manual setup, MongoDB Atlas Network Access options, and post-deploy verification.
   - Added `tests/test_production_config.py` verifying fail-safe debug defaults, `RENDER=true` secret validation, `ProxyFix` HTTPS handling, and zero leaked secrets.
 
+### Anonymous 5-Step Waste Awareness Survey Popup (Google Sheets Storage Architecture)
+- **Status**: Completed locally (pending Google Sheets server credentials configuration; never saves survey responses to MongoDB)
+- **Features Implemented**:
+  - Created `templates/partials/waste_survey_modal.html`, `static/js/survey.js` (dynamically imported from `static/js/main.js` to keep `<head>` at a single deferred `<script>`), and White + Forest Green responsive CSS in `static/css/styles.css`.
+  - Built 5 globally neutral multiple-choice questions, 4 neutral material category cards, anonymous & voluntary privacy notice, Skip / Close / Previous / Next / Submit flow, `localStorage` state persistence (`smsi_waste_survey_v1`), focus trapping, `Escape` dismissal, and footer reopen control (`#open-waste-survey-btn`).
+  - Added complete English (`i18n/en.json`) and Hindi (`i18n/hi.json`) translations maintaining 100% key parity.
+  - Created `services/survey_service.py` and `POST /api/survey/responses` targeting server-side Google Sheets storage only (`HTTP 503` honest unavailable error until server Google Sheets credentials and client adapter are enabled; strict rejection of PII fields with `HTTP 400`).
+  - Added `tests/test_waste_awareness_survey.py`.
+
+### Education Hub Compact Card & Information Architecture Optimization
+- **Status**: Completed locally
+- **Features Implemented**:
+  - Created `templates/partials/education_card.html` displaying strictly preview SVG/image, title, concise `<= 20`-word summary (`catalog.modules.*.card_summary` in `i18n/en.json` & `i18n/hi.json`), lesson & quiz counts, and `"Explore Module"` link across both `/` and `/education`.
+  - Optimized `services/education_service.py` and `app.py` with `CARD_PROJECTION`, `COUNTRY_GUIDE_SUMMARY_PROJECTION`, shared in-memory TTL caches (`_CARD_DOCS_CACHE`, `_COUNTRY_GUIDES_CACHE`), and separated Section 10 Level 2 `country_waste_guides` lookups (`IN`, `DE`, `JP`, `KE`).
+  - Reorganized `templates/education_module.html` into 14 structured sections preserving 100% of existing content across all 11 modules without inventing missing regulations.
+  - Added compact `.edu-card`, `.module-section-kicker`, and `.country-guide-detail-card` styles in `static/css/styles.css`.
+  - Added `tests/test_education_hub_optimization.py`.
+
 ### Phase 1 Notes (Archived Features Implemented)
   - Modular Flask application factory (`create_app()`) with environment-based configuration (`config.py`, `.env.example`).
   - Global Two-Level Educational Framework & 8 Universal Environmental Education Pillars (`data/global_catalog.py`).
@@ -117,22 +135,30 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
 - `static/js/main.js` — Mobile nav toggle, language selector, UTC-to-local time formatter, and `/api/health` fetch check.
 - `tests/__init__.py` — Package marker for `tests/`.
 - `tests/test_phase1.py` — Automated `unittest` test suite for Phase 1.
+- `services/survey_service.py` — Strict anonymous survey validator and Google-Sheets-only backend storage boundary.
+- `templates/partials/waste_survey_modal.html` — Centered, accessible two-panel survey modal dialog.
+- `static/js/survey.js` — Modular interactive 5-step survey modal controller with `localStorage` persistence and focus trap.
+- `tests/test_waste_awareness_survey.py` — Unit and integration tests for the anonymous survey popup and Google Sheets error/success behavior.
+- `templates/partials/education_card.html` — Reusable compact Scientific Journal card partial for `/` and `/education`.
+- `tests/test_education_hub_optimization.py` — Automated tests for compact cards, MongoDB projections, query caching, Section 10 country guides, and 100% content preservation.
 - `DEV_LOG.md` — This development log.
 
 ## Files Modified
 - `requirements.txt` — Added `pymongo==4.20.3`, `dnspython==2.9.2`, and `gunicorn==27.0.1`.
 - `.env.example` — Added `SESSION_COOKIE_SECURE=False` local dev setting.
-- `config.py` — Changed `DEBUG` default to `False` and added cookie hardening flags.
-- `app.py` — Added `ProxyFix` middleware, `/resources`, `/api/resources`, footer routes, `?scope=` support, and `RENDER=true` `SECRET_KEY` guard.
-- `i18n/en.json` — Added `nav.visual_modules` and `nav.resources` labels.
-- `templates/base.html` — Added `Global Resources` nav link and responsive 7-section Professional Global Footer.
-- `templates/index.html` — Added Specialized Waste-Management Modules grid and Resource Directory links.
-- `static/css/styles.css` — Added styling for 7-column global footer, `/resources` filters, and 21-section module blocks.
-- `static/js/main.js` — Added `initModuleQuiz()`, `.utc-timestamp` conversion, and `initResourceDirectoryFilter()`.
-- `db/schemas.py` — Extended validator for 14 categories, 21-section modules, and added `GLOBAL_RESOURCES_VALIDATOR`.
-- `db/init_db.py` — Added `ensure_additional_educational_modules()` and `ensure_global_resources()`.
-- `services/education_service.py` — Extended hydration across all 10+ educational modules.
-- `DEV_LOG.md` — Recorded Phase 2 and Render Production Hosting Preparation progress.
+- `config.py` — Changed `DEBUG` default to `False`, added cookie hardening flags, and added non-secret Google Sheets survey config lookups.
+- `app.py` — Added `ProxyFix` middleware, `/resources`, `/api/resources`, footer routes, `?scope=` support, `RENDER=true` `SECRET_KEY` guard, `POST /api/survey/responses` routed strictly to `services/survey_service.py`, `summary_only=True` card queries on `/` and `/education`, and Section 10 `country_waste_guides` lookups on `/education/<slug>`.
+- `i18n/en.json` & `i18n/hi.json` — Added `nav.visual_modules`, `nav.resources`, multilingual labels, complete bilingual Waste Awareness Survey strings (`survey` + `js` keys), 13–17 word `card_summary` copy for all 11 modules, compact card labels, and bilingual 14-section module headings (`sec_01_kicker`–`sec_14_kicker`, `country_guidance_*`).
+- `templates/base.html` — Added `Global Resources` nav link, responsive 7-section Professional Global Footer, `#open-waste-survey-btn` trigger, and `partials/waste_survey_modal.html`.
+- `templates/index.html` — Unified Featured Visual Learning & Specialized Waste-Management sections into `.edu-cards-grid` using `partials/education_card.html` with a CTA linking `/education`.
+- `templates/education_hub.html` — Replaced detailed module summaries with `.edu-cards-grid` compact cards via `partials/education_card.html`.
+- `templates/education_module.html` — Reorganized all preserved 21-section content into 14 numbered Scientific Journal sections plus separated Level 2 `country_waste_guides` cards in Section 10 (with honest empty-state resource links when no guide matches).
+- `static/css/styles.css` — Added styling for 7-column global footer, `/resources` filters, 21-section module blocks, White + Forest Green Scientific Journal theme, Waste Awareness Survey modal + mobile responsive layout, and compact `.edu-card` / `.country-guide-detail-card` components.
+- `static/js/main.js` — Added `initModuleQuiz()`, `.utc-timestamp` conversion, `initResourceDirectoryFilter()`, and lazy first-visit/footer survey loader.
+- `db/schemas.py` — Extended validator for 14 categories, 21-section modules, and added `GLOBAL_RESOURCES_VALIDATOR` (unchanged for survey; zero MongoDB survey collection).
+- `db/init_db.py` — Added `ensure_additional_educational_modules()` and `ensure_global_resources()` (unchanged for survey).
+- `services/education_service.py` — Extended hydration across all 10+ educational modules, added MongoDB field projections (`CARD_PROJECTION`, `COUNTRY_GUIDE_SUMMARY_PROJECTION`), 300s TTL in-memory caching with `clear_education_caches()`, `summary_only` compact card mode, and `get_country_guides_for_category()` for `IN`, `DE`, `JP`, `KE`.
+- `DEV_LOG.md` — Recorded Phase 2, Render Production Hosting Preparation, Waste Awareness Survey Popup, and Education Hub Optimization progress.
 
 ---
 

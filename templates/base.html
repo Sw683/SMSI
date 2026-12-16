@@ -119,6 +119,9 @@
           <a href="{{ url_for('global_resources') }}">{{ t.footer.quick_links.resources }}</a>
           <a href="{{ url_for('home') }}#countries">{{ t.footer.quick_links.countries }}</a>
           <a href="{{ url_for('contact_page') }}">{{ t.footer.quick_links.contact }}</a>
+          <button type="button" id="open-waste-survey-btn" class="footer-survey-btn">
+            {{ t.survey.footer_trigger }}
+          </button>
         </nav>
       </div>
 
@@ -226,5 +229,7 @@
       </div>
     </div>
   </footer>
+
+  {% include "partials/waste_survey_modal.html" %}
 </body>
 </html>

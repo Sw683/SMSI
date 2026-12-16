@@ -1,0 +1,223 @@
+"""
+tests/test_waste_awareness_survey.py - Tests for SMSI Anonymous Waste Awareness Survey.
+
+Covers:
+1. Strict anonymous 5-step validation and rejection of PII or extra fields.
+2. Google Sheets as the sole survey storage target (zero MongoDB survey collection/writes).
+3. Honest HTTP 503 response when Google Sheets credentials are unconfigured.
+4. Successful HTTP 201 submission flow when Google Sheets writer acknowledges append.
+5. Accessible modal markup, footer reopen trigger, EN/HI translations, cache-busted JS,
+   no exposed Google credentials in frontend code, and responsive/CSS compliance.
+"""
+
+import re
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import create_app
+from db import schemas as db_schemas
+from db.additional_modules_data import ADDITIONAL_MODULES, ADDITIONAL_MODULE_ORDER
+from db.schemas import build_global_knowledge_document
+from db.visual_modules_data import VISUAL_MODULES, VISUAL_MODULE_ORDER
+from i18n.loader import find_missing_translation_keys, load_language_file
+from services.education_service import _hydrate_module
+from services.survey_service import (
+    GoogleSheetsUnavailableError,
+    SurveyValidationError,
+    build_google_sheets_row,
+    has_google_sheets_credentials,
+    submit_anonymous_survey,
+    validate_survey_payload,
+)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+VALID_SAMPLE_SURVEY = {
+    "language": "en",
+    "q1_awareness": "good",
+    "q2_segregation": "often",
+    "q3_disposal": "composting_plus_dropoff",
+    "q4_special_waste": "somewhat_confident",
+    "q5_circular_habits": "composting_organics",
+}
+
+
+def _mock_visuals():
+    return [
+        _hydrate_module(build_global_knowledge_document(VISUAL_MODULES[s]), from_mongodb=True)
+        for s in VISUAL_MODULE_ORDER
+    ]
+
+
+def _mock_additional():
+    return [
+        _hydrate_module(build_global_knowledge_document(ADDITIONAL_MODULES[s]), from_mongodb=False)
+        for s in ADDITIONAL_MODULE_ORDER
+    ]
+
+
+class WasteAwarenessSurveyServiceTests(unittest.TestCase):
+    """Validates survey schema rules and Google-Sheets-only backend storage."""
+
+    def test_valid_payload_builds_anonymous_google_sheets_row(self):
+        cleaned = validate_survey_payload(VALID_SAMPLE_SURVEY)
+        self.assertEqual(cleaned["language"], "en")
+        self.assertEqual(cleaned["q1_awareness"], "good")
+
+        row = build_google_sheets_row(cleaned, "2026-12-16T05:30:00Z")
+        self.assertEqual(
+            row,
+            [
+                "2026-12-16T05:30:00Z",
+                "1.0",
+                "en",
+                "good",
+                "often",
+                "composting_plus_dropoff",
+                "somewhat_confident",
+                "composting_organics",
+            ],
+        )
+
+    def test_validation_rejects_pii_and_invalid_choices(self):
+        for pii_field in ("name", "email", "phone", "address"):
+            with self.assertRaises(SurveyValidationError):
+                validate_survey_payload({**VALID_SAMPLE_SURVEY, pii_field: "blocked"})
+
+        with self.assertRaises(SurveyValidationError):
+            validate_survey_payload({"q1_awareness": "good"})
+
+        with self.assertRaises(SurveyValidationError):
+            validate_survey_payload({**VALID_SAMPLE_SURVEY, "q2_segregation": "invalid_choice"})
+
+    def test_no_mongodb_survey_collection_or_schema_exists(self):
+        schema_text = Path(db_schemas.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("waste_awareness_surveys", schema_text)
+        self.assertNotIn("SURVEY_RESPONSES_COLLECTION", schema_text)
+
+    def test_unconfigured_google_sheets_raises_unavailable_instead_of_fake_success(self):
+        self.assertFalse(has_google_sheets_credentials({}))
+        with self.assertRaises(GoogleSheetsUnavailableError):
+            submit_anonymous_survey(VALID_SAMPLE_SURVEY, app_config={})
+
+    def test_configured_writer_receives_anonymous_row(self):
+        written_rows = []
+
+        def fake_writer(row):
+            written_rows.append(row)
+            return {"updatedRows": 1}
+
+        res = submit_anonymous_survey(VALID_SAMPLE_SURVEY, sheets_writer=fake_writer)
+        self.assertEqual(res["status"], "submitted")
+        self.assertEqual(res["storage"], "google_sheets")
+        self.assertTrue(res["anonymous"])
+        self.assertEqual(len(written_rows), 1)
+        self.assertEqual(written_rows[0][3:], [
+            "good",
+            "often",
+            "composting_plus_dropoff",
+            "somewhat_confident",
+            "composting_organics",
+        ])
+
+
+class WasteAwarenessSurveyWebTests(unittest.TestCase):
+    """Validates Flask endpoint, modal HTML, EN/HI parity, footer trigger, and security."""
+
+    def setUp(self):
+        self.app = create_app()
+        self.app.config["TESTING"] = True
+        self.client = self.app.test_client()
+
+    def test_api_returns_503_when_google_sheets_unconfigured_and_400_on_pii(self):
+        pii_resp = self.client.post(
+            "/api/survey/responses",
+            json={**VALID_SAMPLE_SURVEY, "email": "user@example.com"},
+        )
+        self.assertEqual(pii_resp.status_code, 400)
+        self.assertEqual(pii_resp.get_json()["status"], "invalid")
+        self.assertEqual(pii_resp.headers.get("Cache-Control"), "no-store")
+
+        unconfigured_resp = self.client.post("/api/survey/responses", json=VALID_SAMPLE_SURVEY)
+        self.assertEqual(unconfigured_resp.status_code, 503)
+        payload = unconfigured_resp.get_json()
+        self.assertEqual(payload["status"], "unavailable")
+        self.assertEqual(payload["storage"], "google_sheets")
+        self.assertEqual(unconfigured_resp.headers.get("Cache-Control"), "no-store")
+
+    def test_api_returns_201_when_google_sheets_writer_succeeds(self):
+        with patch(
+            "services.survey_service._default_sheets_append_writer",
+            return_value={"updatedRows": 1},
+        ) as mock_writer:
+            resp = self.client.post("/api/survey/responses", json=VALID_SAMPLE_SURVEY)
+
+        self.assertEqual(resp.status_code, 201)
+        data = resp.get_json()
+        self.assertEqual(data["status"], "submitted")
+        self.assertEqual(data["storage"], "google_sheets")
+        self.assertTrue(data["anonymous"])
+        mock_writer.assert_called_once()
+
+    def test_homepage_renders_survey_modal_and_footer_reopen_trigger_in_en_and_hi(self):
+        with (
+            patch("app.list_visual_modules", return_value=_mock_visuals()),
+            patch("app.list_additional_modules", return_value=_mock_additional()),
+        ):
+            en_resp = self.client.get("/")
+            en_html = en_resp.get_data(as_text=True)
+            self.assertEqual(en_resp.status_code, 200)
+
+            self.assertIn('id="waste-survey-modal"', en_html)
+            self.assertIn('role="dialog"', en_html)
+            self.assertIn('aria-modal="true"', en_html)
+            self.assertIn('id="open-waste-survey-btn"', en_html)
+            self.assertIn("Take Anonymous Survey", en_html)
+            self.assertIn("SMSI Waste Awareness Survey", en_html)
+            self.assertIn("Anonymous &amp; voluntary", en_html)
+            self.assertIn("Skip Survey", en_html)
+            self.assertIn("Previous", en_html)
+            self.assertIn("Next", en_html)
+            self.assertIn("Submit Survey", en_html)
+            self.assertEqual(en_html.count('class="survey-step-fieldset"'), 5)
+            self.assertEqual(en_html.count("<script"), 1)
+
+            # Verify versioned survey.js module URL serves cleanly
+            js_match = re.search(r'data-survey-url="(/static/js/survey\.js\?v=[0-9a-f]{10})"', en_html)
+            self.assertIsNotNone(js_match)
+            with self.client.get(js_match.group(1)) as js_resp:
+                self.assertEqual(js_resp.status_code, 200)
+                self.assertEqual(
+                    js_resp.headers.get("Cache-Control"),
+                    "public, max-age=31536000, immutable",
+                )
+
+            # Switch to Hindi and confirm complete localized modal + footer link
+            self.client.post("/set-language", data={"lang": "hi", "next": "/"})
+            hi_html = self.client.get("/").get_data(as_text=True)
+            self.assertIn("गुमनाम सर्वेक्षण में भाग लें", hi_html)
+            self.assertIn("SMSI कचरा जागरूकता सर्वेक्षण", hi_html)
+            self.assertIn("गुमनाम और स्वैच्छिक", hi_html)
+            self.assertIn("सर्वेक्षण छोड़ें", hi_html)
+
+    def test_en_and_hi_survey_keys_have_full_parity_and_no_frontend_secrets(self):
+        en_bundle = load_language_file("en")
+        hi_bundle = load_language_file("hi")
+        self.assertEqual(find_missing_translation_keys(en_bundle, hi_bundle), [])
+        self.assertEqual(find_missing_translation_keys(hi_bundle, en_bundle), [])
+
+        survey_js = (PROJECT_ROOT / "static" / "js" / "survey.js").read_text(encoding="utf-8")
+        main_js = (PROJECT_ROOT / "static" / "js" / "main.js").read_text(encoding="utf-8")
+        combined_js = survey_js + "\n" + main_js
+        self.assertIn("smsi_waste_survey_v1", combined_js)
+        self.assertIn("bootSmsiClient", main_js)
+        # ECMA-402 forbids combining dateStyle/timeStyle with timeZoneName; guard regression.
+        self.assertNotIn('dateStyle: "medium"', main_js)
+        self.assertNotIn("PRIVATE KEY", combined_js)
+        self.assertNotIn("GOOGLE_SERVICE_ACCOUNT", combined_js)
+        self.assertNotIn("AIza", combined_js)
+
+
+if __name__ == "__main__":
+    unittest.main()
