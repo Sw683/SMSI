@@ -29,3 +29,10 @@ services:
       # Prompt you securely in the Render dashboard; never store in Git
       - key: MONGO_URI
         sync: false
+      # Google Sheets anonymous survey storage (server-side only; never commit secrets)
+      - key: GOOGLE_SHEETS_SPREADSHEET_ID
+        sync: false
+      - key: GOOGLE_SHEETS_SHEET_NAME
+        value: SurveyResponses
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false

@@ -83,6 +83,23 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
   let currentStep = 1;
   let isSubmitting = false;
   let lastFocusedEl = null;
+  let attemptSubmissionId = "";
+
+  function generateAnonymousSubmissionId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID().toLowerCase();
+    }
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    let fallback = "";
+    for (let i = 0; i < 32; i += 1) {
+      fallback += Math.floor(Math.random() * 16).toString(16);
+    }
+    return fallback;
+  }
 
   function clearMessages() {
     if (validationMsgEl) {
@@ -170,8 +187,12 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
   }
 
   function collectAnonymousAnswers() {
+    if (!attemptSubmissionId) {
+      attemptSubmissionId = generateAnonymousSubmissionId();
+    }
     const payload = {
       language: document.documentElement.lang || "en",
+      submission_id: attemptSubmissionId,
     };
     fieldsets.forEach((fs) => {
       const key = fs.dataset.questionKey;
@@ -220,6 +241,7 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
   }
 
   function resetToFormView() {
+    attemptSubmissionId = generateAnonymousSubmissionId();
     clearMessages();
     if (confirmationEl) {
       confirmationEl.hidden = true;
@@ -233,6 +255,10 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
     }
     if (footerBarEl) {
       footerBarEl.hidden = false;
+    }
+    if (submitBtn && submitBtn.dataset.originalLabel) {
+      submitBtn.textContent = submitBtn.dataset.originalLabel;
+      submitBtn.disabled = false;
     }
     syncOptionCardStyles();
     renderStep(1);
@@ -257,14 +283,18 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
     }
   }
 
-  function setSubmittingState(submitting) {
+  function setSubmittingState(submitting, allowRetryLabel = false) {
     isSubmitting = submitting;
     if (submitBtn) {
       submitBtn.disabled = submitting;
       submitBtn.setAttribute("aria-busy", String(submitting));
       if (submitting) {
-        submitBtn.dataset.originalLabel = submitBtn.textContent;
+        if (!submitBtn.dataset.originalLabel) {
+          submitBtn.dataset.originalLabel = submitBtn.textContent;
+        }
         submitBtn.textContent = tJs("survey_submitting", "Submitting...");
+      } else if (allowRetryLabel) {
+        submitBtn.textContent = tJs("survey_retry_btn", "Retry Submission");
       } else if (submitBtn.dataset.originalLabel) {
         submitBtn.textContent = submitBtn.dataset.originalLabel;
       }
@@ -278,10 +308,17 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
 
   function openSurvey(openOptions = {}) {
     lastFocusedEl = openOptions.openerEl || document.activeElement;
-    resetToFormView();
+    const existing = safeReadSurveyState();
     modalEl.hidden = false;
     document.body.classList.add("has-survey-open");
 
+    // Prevent accidental duplicate submissions if visitor already submitted cleanly.
+    if (existing && existing.status === "submitted") {
+      showConfirmationView();
+      return;
+    }
+
+    resetToFormView();
     if (titleEl && typeof titleEl.focus === "function") {
       titleEl.focus();
     }
@@ -313,6 +350,7 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
       setSubmittingState(true);
 
       const apiUrl = modalEl.dataset.apiUrl || "/api/survey/responses";
+      let retryAfterError = false;
       try {
         const response = await fetch(apiUrl, {
           method: "POST",
@@ -332,11 +370,28 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
 
         if (response.ok && data && data.status === "submitted") {
           safeWriteSurveyState("submitted");
-          setSubmittingState(false);
+          setSubmittingState(false, false);
           showConfirmationView();
           return;
         }
 
+        if (response.status === 409 || (data && (data.status === "duplicate" || data.duplicate))) {
+          safeWriteSurveyState("submitted");
+          setSubmittingState(false, false);
+          if (submitBtn) {
+            submitBtn.disabled = true;
+          }
+          showWarning(
+            (data && typeof data.error === "string" && data.error) ||
+              tJs(
+                "survey_duplicate_notice",
+                "This response has already been recorded. Thank you!"
+              )
+          );
+          return;
+        }
+
+        retryAfterError = !(data && data.retryable === false);
         const serverMessage =
           data && typeof data.error === "string" && data.error
             ? data.error
@@ -346,15 +401,16 @@ export function initWasteSurveyModal(modalEl, deps = {}) {
               );
         showSubmitError(serverMessage);
       } catch (_networkErr) {
+        retryAfterError = true;
         showSubmitError(
           tJs(
             "survey_network_error",
-            "Could not reach the server to save your survey response. Please try again later or skip for now."
+            "Could not reach the server to save your survey response. Your selections are kept—please retry in a moment."
           )
         );
       } finally {
         if (isSubmitting) {
-          setSubmittingState(false);
+          setSubmittingState(false, retryAfterError);
         }
       }
     });

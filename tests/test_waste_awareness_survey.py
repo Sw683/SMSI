@@ -10,10 +10,14 @@ Covers:
    no exposed Google credentials in frontend code, and responsive/CSS compliance.
 """
 
+import base64
+import json
 import re
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+
+import requests
 
 from app import create_app
 from db import schemas as db_schemas
@@ -24,8 +28,11 @@ from i18n.loader import find_missing_translation_keys, load_language_file
 from services.education_service import _hydrate_module
 from services.survey_service import (
     GoogleSheetsUnavailableError,
+    SURVEY_SHEET_HEADERS,
+    SurveyDuplicateError,
     SurveyValidationError,
     build_google_sheets_row,
+    clear_survey_runtime_caches,
     has_google_sheets_credentials,
     submit_anonymous_survey,
     validate_survey_payload,
@@ -58,7 +65,13 @@ def _mock_additional():
 
 
 class WasteAwarenessSurveyServiceTests(unittest.TestCase):
-    """Validates survey schema rules and Google-Sheets-only backend storage."""
+    """Validates survey schema rules, duplicate prevention, retries, and Google-Sheets-only backend storage."""
+
+    def setUp(self):
+        clear_survey_runtime_caches()
+
+    def tearDown(self):
+        clear_survey_runtime_caches()
 
     def test_valid_payload_builds_anonymous_google_sheets_row(self):
         cleaned = validate_survey_payload(VALID_SAMPLE_SURVEY)
@@ -121,14 +134,176 @@ class WasteAwarenessSurveyServiceTests(unittest.TestCase):
             "composting_organics",
         ])
 
+    def test_duplicate_submission_id_blocked_and_failed_attempt_allows_retry(self):
+        sub_id = "550e8400-e29b-41d4-a716-446655440000"
+        calls = 0
+
+        def flaky_then_ok_writer(row):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise GoogleSheetsUnavailableError("Transient timeout", retryable=True)
+            return {"updatedRows": 1}
+
+        # 1st attempt fails transiently -> released so user can retry safely
+        with self.assertRaises(GoogleSheetsUnavailableError) as err_ctx:
+            submit_anonymous_survey(
+                {**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+                sheets_writer=flaky_then_ok_writer,
+            )
+        self.assertTrue(err_ctx.exception.retryable)
+
+        # Retry with same submission_id succeeds and appends 9th column
+        ok_res = submit_anonymous_survey(
+            {**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+            sheets_writer=flaky_then_ok_writer,
+        )
+        self.assertEqual(ok_res["status"], "submitted")
+        self.assertEqual(calls, 2)
+
+        # Accidental replay / double submission with same submission_id is blocked
+        with self.assertRaises(SurveyDuplicateError):
+            submit_anonymous_survey(
+                {**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+                sheets_writer=flaky_then_ok_writer,
+            )
+        self.assertEqual(calls, 2)
+
+    def test_rejects_unconfirmed_zero_updated_rows_and_pii_like_submission_id(self):
+        with self.assertRaises(SurveyValidationError):
+            validate_survey_payload({**VALID_SAMPLE_SURVEY, "submission_id": "user@example.com"})
+
+        with self.assertRaises(GoogleSheetsUnavailableError):
+            submit_anonymous_survey(
+                VALID_SAMPLE_SURVEY,
+                sheets_writer=lambda _row: {"updatedRows": 0},
+            )
+
+    def test_google_sheets_api_v4_end_to_end_retries_headers_and_remote_dedupe(self):
+        fake_sa = {
+            "type": "service_account",
+            "client_email": "smsi-test@example-project.iam.gserviceaccount.com",
+            "private_key": "-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBg==\\n-----END PRIVATE KEY-----\\n",
+        }
+        app_cfg = {
+            "GOOGLE_SHEETS_SPREADSHEET_ID": "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456/edit",
+            "GOOGLE_SHEETS_SHEET_NAME": "SurveyResponses",
+            "GOOGLE_SERVICE_ACCOUNT_JSON": base64.b64encode(
+                json.dumps(fake_sa).encode("utf-8")
+            ).decode("ascii"),
+            "GOOGLE_SHEETS_TIMEOUT_SECONDS": 5.0,
+            "GOOGLE_SHEETS_MAX_RETRIES": 2,
+        }
+        self.assertTrue(has_google_sheets_credentials(app_cfg))
+
+        mock_session = MagicMock()
+
+        def make_resp(status_code, payload):
+            resp = MagicMock()
+            resp.status_code = status_code
+            resp.json.return_value = payload
+            return resp
+
+        # Sequence:
+        # 1. GET headers A1:I1 -> empty sheet
+        # 2. POST headers A1:I1:append -> ok
+        # 3. GET remote column I -> no duplicate
+        # 4. POST row A:I:append -> transient 503 first, then 200 confirmed on retry
+        mock_session.request.side_effect = [
+            make_resp(200, {}),
+            make_resp(200, {"updates": {"updatedRows": 1}}),
+            make_resp(200, {"values": []}),
+            make_resp(503, {"error": "temporarily unavailable"}),
+            make_resp(200, {"updates": {"updatedRows": 1}}),
+        ]
+
+        sub_id = "abcdef0123456789abcdef0123456789"
+        with (
+            patch(
+                "services.survey_service._build_authorized_session",
+                return_value=mock_session,
+            ),
+            patch("services.survey_service.time.sleep") as mock_sleep,
+        ):
+            res = submit_anonymous_survey(
+                {**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+                app_config=app_cfg,
+            )
+
+        self.assertEqual(res["status"], "submitted")
+        self.assertEqual(res["storage"], "google_sheets")
+        mock_sleep.assert_called_once()
+        self.assertEqual(mock_session.request.call_count, 5)
+        # Verify header write and final row append payloads
+        header_call_json = mock_session.request.call_args_list[1].kwargs["json"]
+        self.assertEqual(header_call_json["values"][0], list(SURVEY_SHEET_HEADERS))
+        row_call_json = mock_session.request.call_args_list[4].kwargs["json"]
+        self.assertEqual(row_call_json["values"][0][-1], sub_id)
+
+        # Simulate another Gunicorn worker with fresh memory cache catching remote duplicate in Column I
+        clear_survey_runtime_caches()
+        mock_session.request.side_effect = [
+            make_resp(200, {"values": [list(SURVEY_SHEET_HEADERS)]}),
+            make_resp(200, {"values": [[sub_id]]}),
+        ]
+        with patch(
+            "services.survey_service._build_authorized_session",
+            return_value=mock_session,
+        ):
+            with self.assertRaises(SurveyDuplicateError):
+                submit_anonymous_survey(
+                    {**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+                    app_config=app_cfg,
+                )
+
+    def test_google_sheets_permanent_403_and_exhausted_timeout_never_leak_secrets(self):
+        secret_email = "secret-sa@private-proj.iam.gserviceaccount.com"
+        fake_sa = {
+            "type": "service_account",
+            "client_email": secret_email,
+            "private_key": "-----BEGIN PRIVATE KEY-----\nSECRETKEYCONTENT\n-----END PRIVATE KEY-----\n",
+        }
+        app_cfg = {
+            "GOOGLE_SHEETS_SPREADSHEET_ID": "1AbCdEfGhIjKlMnOpQrStUvWxYz123456",
+            "GOOGLE_SHEETS_SHEET_NAME": "SurveyResponses",
+            "GOOGLE_SERVICE_ACCOUNT_JSON": json.dumps(fake_sa),
+            "GOOGLE_SHEETS_MAX_RETRIES": 1,
+        }
+
+        mock_session = MagicMock()
+        perm_resp = MagicMock()
+        perm_resp.status_code = 403
+        perm_resp.json.return_value = {"error": {"message": f"Denied for {secret_email}"}}
+        mock_session.request.return_value = perm_resp
+
+        with patch("services.survey_service._build_authorized_session", return_value=mock_session):
+            with self.assertRaises(GoogleSheetsUnavailableError) as perm_err:
+                submit_anonymous_survey(VALID_SAMPLE_SURVEY, app_config=app_cfg)
+        self.assertFalse(perm_err.exception.retryable)
+        self.assertNotIn(secret_email, str(perm_err.exception))
+        self.assertNotIn("SECRETKEYCONTENT", str(perm_err.exception))
+
+        mock_session.request.side_effect = requests.Timeout("timed out")
+        with (
+            patch("services.survey_service._build_authorized_session", return_value=mock_session),
+            patch("services.survey_service.time.sleep"),
+        ):
+            with self.assertRaises(GoogleSheetsUnavailableError) as net_err:
+                submit_anonymous_survey(VALID_SAMPLE_SURVEY, app_config=app_cfg)
+        self.assertTrue(net_err.exception.retryable)
+
 
 class WasteAwarenessSurveyWebTests(unittest.TestCase):
     """Validates Flask endpoint, modal HTML, EN/HI parity, footer trigger, and security."""
 
     def setUp(self):
+        clear_survey_runtime_caches()
         self.app = create_app()
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
+
+    def tearDown(self):
+        clear_survey_runtime_caches()
 
     def test_api_returns_503_when_google_sheets_unconfigured_and_400_on_pii(self):
         pii_resp = self.client.post(
@@ -159,6 +334,40 @@ class WasteAwarenessSurveyWebTests(unittest.TestCase):
         self.assertEqual(data["storage"], "google_sheets")
         self.assertTrue(data["anonymous"])
         mock_writer.assert_called_once()
+
+    def test_api_returns_409_on_duplicate_and_retryable_flag_on_transient_503(self):
+        sub_id = "11112222333344445555666677778888"
+        with patch(
+            "services.survey_service._default_sheets_append_writer",
+            side_effect=[
+                GoogleSheetsUnavailableError("Transient outage", retryable=True),
+                {"updatedRows": 1},
+            ],
+        ):
+            transient_resp = self.client.post(
+                "/api/survey/responses",
+                json={**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+            )
+            self.assertEqual(transient_resp.status_code, 503)
+            t_json = transient_resp.get_json()
+            self.assertTrue(t_json["retryable"])
+            self.assertEqual(t_json["status"], "unavailable")
+
+            ok_resp = self.client.post(
+                "/api/survey/responses",
+                json={**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+            )
+            self.assertEqual(ok_resp.status_code, 201)
+
+            dup_resp = self.client.post(
+                "/api/survey/responses",
+                json={**VALID_SAMPLE_SURVEY, "submission_id": sub_id},
+            )
+            self.assertEqual(dup_resp.status_code, 409)
+            d_json = dup_resp.get_json()
+            self.assertEqual(d_json["status"], "duplicate")
+            self.assertTrue(d_json["duplicate"])
+            self.assertFalse(d_json["retryable"])
 
     def test_homepage_renders_survey_modal_and_footer_reopen_trigger_in_en_and_hi(self):
         with (
@@ -211,12 +420,23 @@ class WasteAwarenessSurveyWebTests(unittest.TestCase):
         main_js = (PROJECT_ROOT / "static" / "js" / "main.js").read_text(encoding="utf-8")
         combined_js = survey_js + "\n" + main_js
         self.assertIn("smsi_waste_survey_v1", combined_js)
+        self.assertIn("submission_id", survey_js)
+        self.assertIn("generateAnonymousSubmissionId", survey_js)
+        self.assertIn("survey_retry_btn", survey_js)
+        self.assertIn("survey_duplicate_notice", survey_js)
         self.assertIn("bootSmsiClient", main_js)
         # ECMA-402 forbids combining dateStyle/timeStyle with timeZoneName; guard regression.
         self.assertNotIn('dateStyle: "medium"', main_js)
         self.assertNotIn("PRIVATE KEY", combined_js)
         self.assertNotIn("GOOGLE_SERVICE_ACCOUNT", combined_js)
         self.assertNotIn("AIza", combined_js)
+
+        gitignore_text = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("*service-account*.json", gitignore_text)
+        self.assertIn("credentials/", gitignore_text)
+        req_text = (PROJECT_ROOT / "requirements.txt").read_text(encoding="utf-8")
+        self.assertIn("google-auth==", req_text)
+        self.assertIn("requests==", req_text)
 
 
 if __name__ == "__main__":

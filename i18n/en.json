@@ -759,7 +759,9 @@
     "home_modules_db": "Visual modules could not be loaded from MongoDB right now. Visit /api/health for database diagnostics.",
     "education_hub_db": "Could not fetch educational modules from MongoDB Atlas.",
     "resources_db": "Could not load Global Resource Directory from MongoDB Atlas.",
-    "survey_sheets_unavailable": "Google Sheets survey storage is not configured on the server yet, so responses cannot be saved right now."
+    "survey_sheets_unavailable": "Google Sheets survey storage is not configured on the server yet, so responses cannot be saved right now.",
+    "survey_sheets_temporary": "Could not reach Google Sheets right now. Your answers are kept—please try submitting again.",
+    "survey_duplicate_submission": "This anonymous survey response has already been recorded. Thank you!"
   },
   "js": {
     "invalid_utc": "Invalid UTC timestamp",
@@ -779,8 +781,10 @@
     "survey_select_option": "Please select an option to continue, or choose Skip Survey.",
     "survey_step_of": "Step {current} of {total}",
     "survey_submitting": "Submitting...",
+    "survey_retry_btn": "Retry Submission",
+    "survey_duplicate_notice": "This response has already been recorded. Thank you!",
     "survey_storage_unavailable": "Google Sheets survey storage is not configured yet, so your response could not be recorded.",
-    "survey_network_error": "Could not reach the server to save your survey response. Please try again later or skip for now."
+    "survey_network_error": "Could not reach the server to save your survey response. Your selections are kept—please retry in a moment."
   },
   "survey": {
     "footer_trigger": "Take Anonymous Survey",

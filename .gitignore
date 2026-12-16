@@ -10,6 +10,13 @@ __pycache__/
 .env.*
 !.env.example
 
+# Google Cloud / Google Sheets service-account credential files (never commit keys)
+*service-account*.json
+*service_account*.json
+google-credentials*.json
+credentials/
+secrets/
+
 # Flask instance folder and application log files
 instance/
 *.log

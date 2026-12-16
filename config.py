@@ -59,9 +59,17 @@ class Config:
     # Server-side Google Sheets storage configuration for anonymous survey responses.
     # Credentials stay strictly on the server (never exposed in templates or JS).
     GOOGLE_SHEETS_SPREADSHEET_ID = os.environ.get("GOOGLE_SHEETS_SPREADSHEET_ID", "").strip()
-    GOOGLE_SHEETS_SHEET_NAME = os.environ.get("GOOGLE_SHEETS_SHEET_NAME", "SurveyResponses").strip()
+    GOOGLE_SHEETS_SHEET_NAME = os.environ.get("GOOGLE_SHEETS_SHEET_NAME", "SurveyResponses").strip() or "SurveyResponses"
     GOOGLE_SERVICE_ACCOUNT_JSON = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
     GOOGLE_SERVICE_ACCOUNT_FILE = os.environ.get("GOOGLE_SERVICE_ACCOUNT_FILE", "").strip()
+    GOOGLE_SHEETS_TIMEOUT_SECONDS = max(
+        2.0,
+        min(30.0, float(os.environ.get("GOOGLE_SHEETS_TIMEOUT_SECONDS", "10.0") or "10.0")),
+    )
+    GOOGLE_SHEETS_MAX_RETRIES = max(
+        0,
+        min(4, int(os.environ.get("GOOGLE_SHEETS_MAX_RETRIES", "2") or "2")),
+    )
 
     # Default language at launch
     DEFAULT_LANGUAGE = "en"

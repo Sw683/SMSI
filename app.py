@@ -37,6 +37,7 @@ from services.education_service import (
 from services.resource_service import search_global_resources
 from services.survey_service import (
     GoogleSheetsUnavailableError,
+    SurveyDuplicateError,
     SurveyValidationError,
     submit_anonymous_survey,
 )
@@ -635,18 +636,39 @@ def create_app(config_class=Config) -> Flask:
                     {
                         "status": "invalid",
                         "storage": "google_sheets",
+                        "retryable": False,
                         "error": str(exc),
                     }
                 ),
                 400,
             )
-        except GoogleSheetsUnavailableError:
+        except SurveyDuplicateError:
+            return (
+                jsonify(
+                    {
+                        "status": "duplicate",
+                        "duplicate": True,
+                        "storage": "google_sheets",
+                        "anonymous": True,
+                        "retryable": False,
+                        "error": t_strings["errors"]["survey_duplicate_submission"],
+                    }
+                ),
+                409,
+            )
+        except GoogleSheetsUnavailableError as exc:
+            error_key = (
+                "survey_sheets_temporary"
+                if exc.retryable
+                else "survey_sheets_unavailable"
+            )
             return (
                 jsonify(
                     {
                         "status": "unavailable",
                         "storage": "google_sheets",
-                        "error": t_strings["errors"]["survey_sheets_unavailable"],
+                        "retryable": exc.retryable,
+                        "error": t_strings["errors"][error_key],
                     }
                 ),
                 503,

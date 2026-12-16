@@ -93,6 +93,7 @@ If you prefer creating a Web Service manually instead of Blueprint:
    - `SESSION_COOKIE_SECURE` = `true`
    - `SECRET_KEY` = *(click Generate or paste a 64-character hex string)*
    - `MONGO_URI` = *(your private MongoDB Atlas connection string)*
+   - `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SHEETS_SHEET_NAME`, `GOOGLE_SERVICE_ACCOUNT_JSON` = *(optional until ready; see [GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md) to enable anonymous survey writes to Google Sheets)*
 6. Under **Health Check Path**, enter `/api/health` and click **Deploy Web Service**.
 
 ---
