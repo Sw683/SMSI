@@ -1,0 +1,445 @@
+{
+  "version": "2.0",
+  "languages": [
+    {
+      "code": "en",
+      "native_name": "English",
+      "short_label": "English",
+      "description": "Answer all questions in English"
+    },
+    {
+      "code": "hi",
+      "native_name": "हिन्दी",
+      "short_label": "हिन्दी",
+      "description": "पूरा सर्वेक्षण हिन्दी में भरें"
+    },
+    {
+      "code": "hinglish",
+      "native_name": "Hinglish",
+      "short_label": "Hinglish",
+      "description": "Aasan conversational Hinglish mein bharein"
+    }
+  ],
+  "bundles": {
+    "en": {
+      "title": "SMSI Waste Awareness & Public Opinion Survey",
+      "subtitle": "Share how waste collection works in your community and suggest improvements anonymously.",
+      "close_aria": "Close waste awareness survey",
+      "progress_aria": "Survey progress across language, questions, opinions, and review",
+      "brand_subtitle": "Science • Education • Circular Economy",
+      "switch_lang_label": "Survey Language:",
+      "privacy_title": "Anonymous & voluntary",
+      "privacy_body": "No name, email, phone number, address, or IP is collected.",
+      "skip_btn": "Skip Survey",
+      "prev_btn": "Previous",
+      "next_btn": "Next",
+      "continue_btn": "Continue",
+      "review_btn": "Review Answers",
+      "submit_btn": "Submit Survey",
+      "submitting_btn": "Submitting...",
+      "retry_btn": "Retry Submission",
+      "edit_btn": "Edit",
+      "language_step": {
+        "heading": "Choose Your Survey Language",
+        "subheading": "Select the language you feel most comfortable using. You can also switch languages anytime before final submission without losing your answers.",
+        "select_warning": "Please choose a language before continuing, or select Skip Survey."
+      },
+      "step_labels": {
+        "lang": "Language",
+        "questions": "Question {q_index} of 5",
+        "opinion": "Your Opinion Matters",
+        "review": "Review & Submit"
+      },
+      "step_of": "Step {current} of {total}",
+      "select_option_warning": "Please select one option to continue, or choose Skip Survey.",
+      "validation_error": "Please review your selections and try again.",
+      "duplicate_notice": "This anonymous response has already been recorded. Thank you!",
+      "storage_unavailable": "Google Sheets survey storage is not configured yet, so your response could not be recorded.",
+      "temporary_error": "Could not reach Google Sheets right now. Your answers and comments are kept—please retry in a moment.",
+      "network_error": "Could not reach the server to save your survey response. Your answers and comments are preserved—please retry.",
+      "opinion_too_long": "Each opinion response must be {max} characters or fewer.",
+      "questions": [
+        {
+          "id": "v2_q1_household_segregation",
+          "step": 1,
+          "short_title": "Household Waste Segregation",
+          "legend": "1. Does your household separate wet and dry waste?",
+          "options": [
+            { "value": "always", "label": "Yes, always (separate bins or containers used daily)" },
+            { "value": "most_times", "label": "Most of the time, for regular kitchen and dry items" },
+            { "value": "sometimes", "label": "Occasionally, depending on item type or time" },
+            { "value": "rarely_no", "label": "Rarely or not at all currently" },
+            { "value": "no_separate_collection", "label": "Separate waste pickup or drop-off is not available locally" }
+          ]
+        },
+        {
+          "id": "v2_q2_collection_effectiveness",
+          "step": 2,
+          "short_title": "Local Waste Collection",
+          "legend": "2. How effective is waste collection in your area?",
+          "options": [
+            { "value": "very_effective", "label": "Very effective — regular, timely, and clean pickup" },
+            { "value": "moderately_effective", "label": "Moderately effective — mostly regular, with occasional gaps" },
+            { "value": "inconsistent", "label": "Somewhat inconsistent — missed pickups or overflow happen often" },
+            { "value": "ineffective", "label": "Not effective — irregular collection or visible uncollected waste" },
+            { "value": "no_organized_service", "label": "No organized collection service / unsure" }
+          ]
+        },
+        {
+          "id": "v2_q3_plastic_reduction",
+          "step": 3,
+          "short_title": "Plastic Reduction",
+          "legend": "3. Which action do you think is most effective in reducing plastic waste?",
+          "options": [
+            { "value": "carry_reusables", "label": "Carrying reusable bags, bottles, and containers everyday" },
+            { "value": "refuse_single_use", "label": "Avoiding unnecessary single-use packaging and disposables" },
+            { "value": "clean_segregation_recycling", "label": "Separating clean plastic waste for local recycling" },
+            { "value": "producer_policy_refills", "label": "Stronger product refill systems and producer packaging rules" },
+            { "value": "community_awareness", "label": "Public education paired with convenient drop-off bins" }
+          ]
+        },
+        {
+          "id": "v2_q4_ewaste_awareness",
+          "step": 4,
+          "short_title": "E-Waste Awareness",
+          "legend": "4. Do you know how and where electronic waste should be handed over for responsible recycling?",
+          "options": [
+            { "value": "yes_clear", "label": "Yes — I know authorized collection centers or take-back channels" },
+            { "value": "somewhat_unsure_location", "label": "Partially — I know it stays out of regular trash, but not where to drop it off" },
+            { "value": "no_unclear", "label": "No — I am unsure how or where to hand over spent electronics safely" },
+            { "value": "stored_no_options", "label": "Old electronics stay stored at home because safe handover options feel unclear" }
+          ]
+        },
+        {
+          "id": "v2_q5_reuse_recycle_frequency",
+          "step": 5,
+          "short_title": "Recycling & Reuse",
+          "legend": "5. How often do you reuse or recycle everyday materials?",
+          "options": [
+            { "value": "daily_always", "label": "Regularly / nearly every day" },
+            { "value": "weekly_often", "label": "Often (several times a week)" },
+            { "value": "occasionally", "label": "Occasionally, when practical" },
+            { "value": "rarely", "label": "Rarely, though I would like to do more" },
+            { "value": "not_yet", "label": "Not currently, due to limited space, time, or facilities" }
+          ]
+        }
+      ],
+      "opinion_section": {
+        "heading": "Your Opinion Matters",
+        "subheading": "Help shape better waste education and community solutions. All three questions below are optional—you can leave them blank and continue to review.",
+        "privacy_warning": "Privacy reminder: Do NOT enter names, phone numbers, email addresses, home addresses, or other personal information.",
+        "chars_remaining_template": "{count} / {max} characters",
+        "fields": [
+          {
+            "id": "opinion_biggest_problem",
+            "label": "1. What is the biggest waste-management problem in your area? (Optional)",
+            "placeholder": "Example: irregular pickup schedules, mixed waste bins, plastic litter, lack of e-waste drop-off..."
+          },
+          {
+            "id": "opinion_recommended_improvements",
+            "label": "2. What improvements would you recommend to your local waste-management system? (Optional)",
+            "placeholder": "Example: separate wet/dry bins, clearer collection timings, nearby recycling points..."
+          },
+          {
+            "id": "opinion_smsi_suggestions",
+            "label": "3. Do you have any additional ideas or suggestions for SMSI? (Optional)",
+            "placeholder": "Example: practical home composting guides, local recycling guides, or school awareness topics..."
+          }
+        ]
+      },
+      "review_section": {
+        "heading": "Review Your Answers Before Submitting",
+        "subheading": "Please check your language, answers, and optional comments below. Click Edit next to any item to update it before final submission.",
+        "language_label": "Selected Survey Language",
+        "opinions_heading": "Your Opinion Matters (Optional)",
+        "skipped_opinion": "No comment entered (optional)"
+      },
+      "confirmation": {
+        "title": "Thank You for Sharing Your Perspective",
+        "body": "Your anonymous public opinion response has been recorded successfully. Because SMSI protects your privacy without collecting personal details, you will not be prompted again automatically.",
+        "note": "Explore SMSI's visual learning modules or official country-specific resources next.",
+        "close_btn": "Close"
+      }
+    },
+    "hi": {
+      "title": "SMSI कचरा जागरूकता और जनमत सर्वेक्षण",
+      "subtitle": "अपने क्षेत्र में कचरा संग्रहण की स्थिति साझा करें और सुधार के लिए अपने गुमनाम सुझाव दें।",
+      "close_aria": "कचरा जागरूकता सर्वेक्षण बंद करें",
+      "progress_aria": "भाषा, प्रश्नों, आपकी राय और समीक्षा की प्रगति",
+      "brand_subtitle": "विज्ञान • शिक्षा • चक्रीय अर्थव्यवस्था",
+      "switch_lang_label": "सर्वेक्षण भाषा:",
+      "privacy_title": "गुमनाम और स्वैच्छिक",
+      "privacy_body": "कोई नाम, ईमेल, फ़ोन नंबर, पता या IP एकत्र नहीं किया जाता।",
+      "skip_btn": "सर्वेक्षण छोड़ें",
+      "prev_btn": "पिछला",
+      "next_btn": "अगला",
+      "continue_btn": "आगे बढ़ें",
+      "review_btn": "उत्तर देखें",
+      "submit_btn": "सर्वेक्षण सबमिट करें",
+      "submitting_btn": "सहेजा जा रहा है...",
+      "retry_btn": "पुनः सबमिट करें",
+      "edit_btn": "बदलें",
+      "language_step": {
+        "heading": "अपनी सर्वेक्षण भाषा चुनें",
+        "subheading": "वह भाषा चुनें जिसमें आप सबसे सहज महसूस करते हैं। आप अंतिम सबमिशन से पहले कभी भी अपने उत्तर खोए बिना भाषा बदल सकते हैं।",
+        "select_warning": "आगे बढ़ने के लिए कृपया एक भाषा चुनें, या 'सर्वेक्षण छोड़ें' चुनें।"
+      },
+      "step_labels": {
+        "lang": "भाषा चयन",
+        "questions": "प्रश्न {q_index} / 5",
+        "opinion": "आपकी राय महत्वपूर्ण है",
+        "review": "समीक्षा और सबमिट"
+      },
+      "step_of": "चरण {current} / {total}",
+      "select_option_warning": "आगे बढ़ने के लिए कृपया एक विकल्प चुनें, या 'सर्वेक्षण छोड़ें' चुनें।",
+      "validation_error": "कृपया अपने उत्तर जाँचकर पुनः प्रयास करें।",
+      "duplicate_notice": "यह गुमनाम प्रतिक्रिया पहले ही दर्ज की जा चुकी है। धन्यवाद!",
+      "storage_unavailable": "सर्वर पर Google Sheets सर्वेक्षण संग्रहण अभी कॉन्फ़िगर नहीं है, इसलिए आपकी प्रतिक्रिया दर्ज नहीं हो सकी।",
+      "temporary_error": "अभी Google Sheets से संपर्क नहीं हो सका। आपके उत्तर और सुझाव सुरक्षित हैं—कृपया कुछ क्षण बाद पुनः प्रयास करें।",
+      "network_error": "प्रतिक्रिया सहेजने के लिए सर्वर से संपर्क नहीं हो सका। आपके उत्तर और सुझाव सुरक्षित हैं—कृपया पुनः प्रयास करें।",
+      "opinion_too_long": "प्रत्येक राय उत्तर अधिकतम {max} अक्षरों का ही हो सकता है।",
+      "questions": [
+        {
+          "id": "v2_q1_household_segregation",
+          "step": 1,
+          "short_title": "घरेलू कचरा पृथक्करण",
+          "legend": "1. क्या आपका परिवार गीले और सूखे कचरे को अलग-अलग रखता है?",
+          "options": [
+            { "value": "always", "label": "हाँ, हमेशा (प्रतिदिन अलग-अलग डिब्बे या पात्रों का उपयोग)" },
+            { "value": "most_times", "label": "अधिकतर समय, रसोई और सूखे कचरे के लिए" },
+            { "value": "sometimes", "label": "कभी-कभी, कचरे के प्रकार या समय के अनुसार" },
+            { "value": "rarely_no", "label": "शायद ही कभी या अभी बिल्कुल नहीं" },
+            { "value": "no_separate_collection", "label": "स्थानीय स्तर पर अलग-अलग कचरा संग्रहण उपलब्ध नहीं है" }
+          ]
+        },
+        {
+          "id": "v2_q2_collection_effectiveness",
+          "step": 2,
+          "short_title": "स्थानीय कचरा संग्रहण",
+          "legend": "2. आपके क्षेत्र में कचरा संग्रहण की व्यवस्था कितनी प्रभावी है?",
+          "options": [
+            { "value": "very_effective", "label": "बहुत प्रभावी — नियमित, समय पर और स्वच्छ संग्रहण" },
+            { "value": "moderately_effective", "label": "काफी हद तक ठीक — अधिकतर नियमित, कभी-कभार देरी होती है" },
+            { "value": "inconsistent", "label": "असमान — कई बार गाड़ियाँ नहीं आतीं या कचरा जमा रहता है" },
+            { "value": "ineffective", "label": "प्रभावी नहीं — अनियमित सेवा या खुले में कचरा जमा रहता है" },
+            { "value": "no_organized_service", "label": "कोई संगठित कचरा संग्रहण सेवा उपलब्ध नहीं है / जानकारी नहीं" }
+          ]
+        },
+        {
+          "id": "v2_q3_plastic_reduction",
+          "step": 3,
+          "short_title": "प्लास्टिक न्यूनीकरण",
+          "legend": "3. प्लास्टिक कचरा कम करने के लिए आपके विचार से कौन-सा कदम सबसे प्रभावी है?",
+          "options": [
+            { "value": "carry_reusables", "label": "दैनिक उपयोग में कपड़े के थैले, बोतल और पुनः उपयोग डिब्बे साथ रखना" },
+            { "value": "refuse_single_use", "label": "अनावश्यक सिंगल-यूज़ प्लास्टिक पैकेजिंग और डिस्पोज़ेबल से बचना" },
+            { "value": "clean_segregation_recycling", "label": "रीसाइक्लिंग के लिए स्वच्छ प्लास्टिक को अलग रखना" },
+            { "value": "producer_policy_refills", "label": "मजबूत रिफ़िल व्यवस्था और उत्पादक पैकेजिंग नियम" },
+            { "value": "community_awareness", "label": "जन जागरूकता के साथ सुलभ संग्रहण केंद्र उपलब्ध कराना" }
+          ]
+        },
+        {
+          "id": "v2_q4_ewaste_awareness",
+          "step": 4,
+          "short_title": "ई-कचरा जागरूकता",
+          "legend": "4. क्या आप जानते हैं कि जिम्मेदार पुनर्चक्रण के लिए इलेक्ट्रॉनिक कचरा (ई-कचरा) कहाँ और कैसे दिया जाना चाहिए?",
+          "options": [
+            { "value": "yes_clear", "label": "हाँ — मुझे अधिकृत संग्रहण केंद्र या टेक-बैक माध्यमों की जानकारी है" },
+            { "value": "somewhat_unsure_location", "label": "आंशिक रूप से — जानता/जानती हूँ कि इसे सामान्य कचरे में नहीं डालना है, पर कहाँ दें यह स्पष्ट नहीं" },
+            { "value": "no_unclear", "label": "नहीं — मुझे नहीं पता कि पुराने इलेक्ट्रॉनिक्स सुरक्षित कहाँ दिए जाएँ" },
+            { "value": "stored_no_options", "label": "सुरक्षित विकल्प स्पष्ट न होने से पुराने उपकरण घर पर रखे रहते हैं" }
+          ]
+        },
+        {
+          "id": "v2_q5_reuse_recycle_frequency",
+          "step": 5,
+          "short_title": "पुनः उपयोग और पुनर्चक्रण",
+          "legend": "5. आप दैनिक सामग्री का पुनः उपयोग (Reuse) या पुनर्चक्रण (Recycle) कितनी बार करते हैं?",
+          "options": [
+            { "value": "daily_always", "label": "नियमित रूप से / लगभग प्रतिदिन" },
+            { "value": "weekly_often", "label": "अक्सर (सप्ताह में कई बार)" },
+            { "value": "occasionally", "label": "कभी-कभी, जब व्यावहारिक हो" },
+            { "value": "rarely", "label": "शायद ही कभी, हालाँकि मैं और अधिक करना चाहता/चाहती हूँ" },
+            { "value": "not_yet", "label": "अभी नहीं, सीमित स्थान, समय या सुविधाओं के कारण" }
+          ]
+        }
+      ],
+      "opinion_section": {
+        "heading": "आपकी राय महत्वपूर्ण है",
+        "subheading": "बेहतर पर्यावरण शिक्षा और सामुदायिक समाधान तैयार करने में मदद करें। नीचे दिए तीनों प्रश्न वैकल्पिक हैं—आप इन्हें खाली छोड़कर भी आगे बढ़ सकते हैं।",
+        "privacy_warning": "गोपनीयता अनुस्मारक: कृपया कोई नाम, फ़ोन नंबर, ईमेल पता, घर का पता या व्यक्तिगत जानकारी न लिखें।",
+        "chars_remaining_template": "{count} / {max} अक्षर",
+        "fields": [
+          {
+            "id": "opinion_biggest_problem",
+            "label": "1. आपके क्षेत्र में कचरा प्रबंधन की सबसे बड़ी समस्या क्या है? (वैकल्पिक)",
+            "placeholder": "उदाहरण: अनियमित कचरा संग्रहण, मिश्रित डिब्बे, प्लास्टिक कचरा, ई-कचरा केंद्रों की कमी..."
+          },
+          {
+            "id": "opinion_recommended_improvements",
+            "label": "2. आप अपनी स्थानीय कचरा-प्रबंधन व्यवस्था में क्या सुधार सुझाना चाहेंगे? (वैकल्पिक)",
+            "placeholder": "उदाहरण: गीले/सूखे कचरे के अलग डिब्बे, निश्चित संग्रहण समय, नजदीकी रीसाइक्लिंग केंद्र..."
+          },
+          {
+            "id": "opinion_smsi_suggestions",
+            "label": "3. क्या SMSI के लिए आपके पास कोई अतिरिक्त विचार या सुझाव हैं? (वैकल्पिक)",
+            "placeholder": "उदाहरण: घर पर खाद बनाने की सरल मार्गदर्शिका, स्थानीय नियम या जागरूकता सामग्री..."
+          }
+        ]
+      },
+      "review_section": {
+        "heading": "सबमिट करने से पहले अपने उत्तर देखें",
+        "subheading": "सबमिट करने से पहले अपनी भाषा, उत्तर और वैकल्पिक टिप्पणियाँ जाँच लें। किसी भी उत्तर को बदलने के लिए 'बदलें' दबाएँ।",
+        "language_label": "चयनित सर्वेक्षण भाषा",
+        "opinions_heading": "आपकी राय महत्वपूर्ण है (वैकल्पिक)",
+        "skipped_opinion": "कोई टिप्पणी नहीं लिखी गई (वैकल्पिक)"
+      },
+      "confirmation": {
+        "title": "अपना दृष्टिकोण साझा करने के लिए धन्यवाद",
+        "body": "आपकी गुमनाम जनमत प्रतिक्रिया सफलतापूर्वक दर्ज कर ली गई है। बिना किसी व्यक्तिगत जानकारी के आपकी गोपनीयता सुरक्षित रखी गई है, इसलिए आपसे स्वतः दोबारा नहीं पूछा जाएगा।",
+        "note": "आगे आप हमारे दृश्य शिक्षण मॉड्यूल या देश-विशिष्ट संसाधन निर्देशिका देख सकते हैं।",
+        "close_btn": "बंद करें"
+      }
+    },
+    "hinglish": {
+      "title": "SMSI Waste Awareness & Public Opinion Survey",
+      "subtitle": "Apne area mein waste collection kaisa kaam karta hai yeh share karein aur apne anonymous suggestions dein.",
+      "close_aria": "Survey band karein",
+      "progress_aria": "Language, sawal, aapki raye aur review ka progress",
+      "brand_subtitle": "Science • Education • Circular Economy",
+      "switch_lang_label": "Survey Language:",
+      "privacy_title": "Anonymous & voluntary",
+      "privacy_body": "Koi naam, email, phone number, ghar ka pata ya IP record nahi hota.",
+      "skip_btn": "Survey Chhodein",
+      "prev_btn": "Pichhla",
+      "next_btn": "Agla",
+      "continue_btn": "Aage Badhein",
+      "review_btn": "Answers Review Karein",
+      "submit_btn": "Survey Submit Karein",
+      "submitting_btn": "Save ho raha hai...",
+      "retry_btn": "Dobara Submit Karein",
+      "edit_btn": "Badlein",
+      "language_step": {
+        "heading": "Apni Survey Language Chunein",
+        "subheading": "Jis bhasha mein aap comfortable hain woh select karein. Final submit karne se pehle aap kabhi bhi bina answers khoye language badal sakte hain.",
+        "select_warning": "Aage badhne ke liye kripya ek language chunein, ya Survey Chhodein par click karein."
+      },
+      "step_labels": {
+        "lang": "Language",
+        "questions": "Sawal {q_index} / 5",
+        "opinion": "Aapki Raye Zaroori Hai",
+        "review": "Review & Submit"
+      },
+      "step_of": "Step {current} / {total}",
+      "select_option_warning": "Aage badhne ke liye ek option select karein, ya Survey Chhodein chunein.",
+      "validation_error": "Kripya apne answers check karein aur dobara koshish karein.",
+      "duplicate_notice": "Aapka yeh anonymous response pehle hi record ho chuka hai. Shukriya!",
+      "storage_unavailable": "Google Sheets survey storage abhi server par configure nahi hai, isliye response save nahi ho paaya.",
+      "temporary_error": "Abhi Google Sheets se connect nahi ho paaya. Aapke answers aur comments safe hain—thodi der baad retry karein.",
+      "network_error": "Server tak response nahi pahunch paaya. Aapke answers aur suggestions safe hain—kripya dobara try karein.",
+      "opinion_too_long": "Har opinion jawab maximum {max} characters ke andar hona chahiye.",
+      "questions": [
+        {
+          "id": "v2_q1_household_segregation",
+          "step": 1,
+          "short_title": "Ghar Mein Kachre Ka Alag Rakhna",
+          "legend": "1. Kya aapke ghar mein geela (wet) aur sookha (dry) kachra alag-alag rakha jaata hai?",
+          "options": [
+            { "value": "always", "label": "Haan, hamesha (roz alag dustbins use karte hain)" },
+            { "value": "most_times", "label": "Zyadatar time, kitchen aur dry waste ke liye" },
+            { "value": "sometimes", "label": "Kabhi-kabhi, item ya convenience ke hisaab se" },
+            { "value": "rarely_no", "label": "Bahut kam ya abhi bilkul nahi" },
+            { "value": "no_separate_collection", "label": "Hamare area mein alag waste pickup available nahi hai" }
+          ]
+        },
+        {
+          "id": "v2_q2_collection_effectiveness",
+          "step": 2,
+          "short_title": "Local Waste Collection",
+          "legend": "2. Aapke area mein kachra uthane (waste collection) ki suvidha kitni effective hai?",
+          "options": [
+            { "value": "very_effective", "label": "Bahut effective — regular, time par aur saaf pickup hota hai" },
+            { "value": "moderately_effective", "label": "Theek-thaak — zyadatar regular hai, bas kabhi delay hota hai" },
+            { "value": "inconsistent", "label": "Thoda irregular — aksar pickup miss hota hai ya kachra jama hota hai" },
+            { "value": "ineffective", "label": "Effective nahi — irregular service ya khule mein kachra jama rehta hai" },
+            { "value": "no_organized_service", "label": "Koi organized collection service nahi hai / clear nahi hai" }
+          ]
+        },
+        {
+          "id": "v2_q3_plastic_reduction",
+          "step": 3,
+          "short_title": "Plastic Waste Kam Karna",
+          "legend": "3. Plastic kachra kam karne ke liye aapke hisaab se sabse effective kadam kaunsa hai?",
+          "options": [
+            { "value": "carry_reusables", "label": "Rozana reusable bags, bottles aur containers saath rakhna" },
+            { "value": "refuse_single_use", "label": "Bina zaroorat wali single-use plastic packaging aur disposables avoid karna" },
+            { "value": "clean_segregation_recycling", "label": "Saaf plastic ko recycling ke liye alag rakhna" },
+            { "value": "producer_policy_refills", "label": "Product refill systems aur companies ke liye strict packaging rules" },
+            { "value": "community_awareness", "label": "Public awareness ke saath aasaan local collection bins banana" }
+          ]
+        },
+        {
+          "id": "v2_q4_ewaste_awareness",
+          "step": 4,
+          "short_title": "E-Waste Awareness",
+          "legend": "4. Kya aapko pata hai ki purane electronics / e-waste ko sahi tarike se recycle ke liye kahaan aur kaise dena chahiye?",
+          "options": [
+            { "value": "yes_clear", "label": "Haan — mujhe authorized collection centers ya take-back options pata hain" },
+            { "value": "somewhat_unsure_location", "label": "Thoda pata hai — regular dustbin mein nahi daalna chahiye, par kahaan dein yeh clear nahi" },
+            { "value": "no_unclear", "label": "Nahi — mujhe clear nahi hai ki old electronics safe tarike se kahaan dein" },
+            { "value": "stored_no_options", "label": "Safe options clear na hone se purane gadgets ghar mein hi pade rehte hain" }
+          ]
+        },
+        {
+          "id": "v2_q5_reuse_recycle_frequency",
+          "step": 5,
+          "short_title": "Reuse aur Recycle Aadat",
+          "legend": "5. Rozmarra ki cheezon ko aap kitni baar reuse ya recycle karte hain?",
+          "options": [
+            { "value": "daily_always", "label": "Regularly / lagbhag har roz" },
+            { "value": "weekly_often", "label": "Aksar (hafte mein kai baar)" },
+            { "value": "occasionally", "label": "Kabhi-kabhi, jab aasaan ho" },
+            { "value": "rarely", "label": "Bahut kam, par main aur zyada karna chahta/chahti hoon" },
+            { "value": "not_yet", "label": "Abhi nahi, jagah, samay ya local suvidha ki kami ki wajah se" }
+          ]
+        }
+      ],
+      "opinion_section": {
+        "heading": "Your Opinion Matters (Aapki Raye Zaroori Hai)",
+        "subheading": "Behtar waste education aur community solutions banane mein madad karein. Neeche teeno sawal optional hain—aap bina likhe bhi aage badh sakte hain.",
+        "privacy_warning": "Privacy notice: Kripya apna naam, phone number, email address, ghar ka pata ya koi bhi personal details na likhein.",
+        "chars_remaining_template": "{count} / {max} characters",
+        "fields": [
+          {
+            "id": "opinion_biggest_problem",
+            "label": "1. Aapke area mein waste management ki sabse badi problem kya hai? (Optional)",
+            "placeholder": "Example: irregular pickup, mixed garbage, plastic litter, e-waste drop-off na hona..."
+          },
+          {
+            "id": "opinion_recommended_improvements",
+            "label": "2. Aap apne local waste-management system mein kya improvements suggest karenge? (Optional)",
+            "placeholder": "Example: wet/dry alag dustbins, fixed pickup time, nearby recycling centers..."
+          },
+          {
+            "id": "opinion_smsi_suggestions",
+            "label": "3. Kya SMSI ke liye aapke paas koi aur ideas ya suggestions hain? (Optional)",
+            "placeholder": "Example: ghar par composting ki simple guide, local recycling tips, school awareness topics..."
+          }
+        ]
+      },
+      "review_section": {
+        "heading": "Submit Se Pehle Apne Answers Review Karein",
+        "subheading": "Final submission se pehle apni language, answers aur optional opinions check karein. Kisi bhi jawab ko change karne ke liye Edit dabayein.",
+        "language_label": "Chuni Hui Survey Language",
+        "opinions_heading": "Your Opinion Matters (Optional)",
+        "skipped_opinion": "Koi comment nahi likha gaya (optional)"
+      },
+      "confirmation": {
+        "title": "Apni Raye Share Karne Ke Liye Shukriya",
+        "body": "Aapka anonymous public opinion response safaltapoorvak record ho gaya hai. Koi personal data collect nahi hota aur aapse automatically dobara nahi poocha jayega.",
+        "note": "Aage aap SMSI ke visual learning modules aur official country resources dekh sakte hain.",
+        "close_btn": "Band Karein"
+      }
+    }
+  }
+}

@@ -1,11 +1,12 @@
 <!--
-  templates/partials/waste_survey_modal.html - Anonymous 5-Step Waste Awareness Survey Popup.
+  templates/partials/waste_survey_modal.html - Anonymous Multilingual Survey V2 Modal.
 
-  Design & accessibility:
-  - White + Forest Green Scientific Journal split-panel modal (stacked vertically on mobile).
-  - Keyboard accessible dialog with ARIA roles, focus management anchors, and ESC support.
-  - Collects zero personal data (no name, email, phone, or residential address).
-  - Lazy-loads static/js/survey.js via data-survey-url so head keeps a single script tag.
+  Flow:
+  - Step 0: Language Selection First (English / हिन्दी / Hinglish — never auto-skipped)
+  - Steps 1–5: 5 neutral public waste-awareness questions (one per screen)
+  - Step 6: Optional "Your Opinion Matters" open-ended section with char counters & privacy warning
+  - Step 7: Review answers before submission + live in-modal language switch without losing data
+  - Confirmation: Shown ONLY after confirmed server HTTP 201 Google Sheets write
 -->
 <div
   id="waste-survey-modal"
@@ -15,7 +16,10 @@
   aria-labelledby="survey-modal-title"
   aria-describedby="survey-modal-desc"
   data-survey-url="{{ static_asset_url('js/survey.js') }}"
+  data-survey-i18n-url="{{ static_asset_url('data/survey_v2.json') }}"
   data-api-url="{{ url_for('api_submit_survey_response') }}"
+  data-survey-version="2.0"
+  data-opinion-max="{{ survey_opinion_max_len }}"
   hidden
 >
   <div class="survey-backdrop" data-survey-backdrop="true"></div>
@@ -40,7 +44,7 @@
         </span>
         <div>
           <strong class="survey-brand-title">{{ app_name }} &mdash; {{ t.brand.foundation_name }}</strong>
-          <small class="survey-brand-sub">{{ t.survey.brand_subtitle }}</small>
+          <small id="survey-brand-sub" class="survey-brand-sub">{{ survey_v2.brand_subtitle }}</small>
         </div>
       </div>
 
@@ -96,7 +100,7 @@
         </svg>
       </figure>
 
-      <!-- Neutral 4-category grid highlighting material streams without assuming global bin colors -->
+      <!-- Neutral 4-category grid highlighting material streams -->
       <div class="survey-categories-grid">
         {% for cat in t.survey.categories %}
           <div class="survey-category-chip survey-cat-{{ cat.key }}">
@@ -107,58 +111,171 @@
       </div>
     </aside>
 
-    <!-- Right panel: survey header, 5-step progress stepper, questions, and actions -->
+    <!-- Right panel: survey header, live language bar, stepper, 8-step form, and actions -->
     <div class="survey-content-panel">
       <div class="survey-header-row">
-        <h2 id="survey-modal-title" class="survey-title" tabindex="-1">{{ t.survey.title }}</h2>
+        <h2 id="survey-modal-title" class="survey-title" tabindex="-1">{{ survey_v2.title }}</h2>
         <button
           type="button"
           id="survey-close-btn"
           class="survey-close-btn"
-          aria-label="{{ t.survey.close_aria }}"
+          aria-label="{{ survey_v2.close_aria }}"
         >
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
 
-      <p id="survey-modal-desc" class="survey-subtitle">{{ t.survey.subtitle }}</p>
+      <p id="survey-modal-desc" class="survey-subtitle">{{ survey_v2.subtitle }}</p>
 
-      <!-- 5-Step Progress Indicator -->
-      <div id="survey-stepper-wrap" class="survey-stepper-wrap">
-        <ol class="survey-stepper" aria-label="{{ t.survey.progress_aria }}">
-          {% for q in t.survey.questions %}
-            <li
-              class="survey-step-item{% if q.step == 1 %} is-active{% endif %}"
-              data-step-indicator="{{ q.step }}"
-              {% if q.step == 1 %}aria-current="step"{% endif %}
+      <!-- In-modal language switcher (available on steps 1..7 without losing selections) -->
+      <div id="survey-live-lang-bar" class="survey-live-lang-bar" hidden>
+        <span id="survey-live-lang-label" class="survey-live-lang-label">{{ survey_v2.switch_lang_label }}</span>
+        <div class="survey-live-lang-pills" role="group" aria-labelledby="survey-live-lang-label">
+          {% for lang_opt in survey_v2_languages %}
+            <button
+              type="button"
+              class="survey-lang-pill"
+              data-survey-lang-switch="{{ lang_opt.code }}"
+              aria-pressed="false"
             >
+              {{ lang_opt.native_name }}
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- 8-Step Progress Indicator (Language, Q1..Q5, Your Opinion Matters, Review) -->
+      <div id="survey-stepper-wrap" class="survey-stepper-wrap">
+        <ol class="survey-stepper" aria-label="{{ survey_v2.progress_aria }}">
+          <li class="survey-step-item is-active" data-flow-indicator="0" aria-current="step">
+            <span class="survey-step-circle">L</span>
+          </li>
+          {% for q in survey_v2.questions %}
+            <li class="survey-step-item" data-flow-indicator="{{ q.step }}">
               <span class="survey-step-circle">{{ q.step }}</span>
             </li>
           {% endfor %}
+          <li class="survey-step-item" data-flow-indicator="6">
+            <span class="survey-step-circle">6</span>
+          </li>
+          <li class="survey-step-item" data-flow-indicator="7">
+            <span class="survey-step-circle">✓</span>
+          </li>
         </ol>
         <p id="survey-step-status" class="survey-step-status" aria-live="polite"></p>
       </div>
 
-      <!-- 5-Step Questionnaire Form (strictly anonymous multiple-choice) -->
+      <!-- Survey V2 Form -->
       <form id="waste-survey-form" class="survey-form" novalidate>
-        {% for q in t.survey.questions %}
+        <!-- Step 0: Language Selection First (never skipped by browser defaults) -->
+        <fieldset
+          id="survey-lang-step"
+          class="survey-lang-step"
+          data-flow-step="0"
+          data-step-type="language"
+        >
+          <legend id="survey-lang-heading" class="survey-question-legend">
+            {{ survey_v2.language_step.heading }}
+          </legend>
+          <p id="survey-lang-subheading" class="survey-step-helper">
+            {{ survey_v2.language_step.subheading }}
+          </p>
+          <div class="survey-lang-cards">
+            {% for lang_opt in survey_v2_languages %}
+              <label class="survey-option-card survey-lang-card" data-lang-card="{{ lang_opt.code }}">
+                <input type="radio" name="survey_language" value="{{ lang_opt.code }}" />
+                <span class="survey-lang-card-body">
+                  <strong class="survey-lang-card-title">{{ lang_opt.native_name }}</strong>
+                  <small class="survey-lang-card-desc">{{ lang_opt.description }}</small>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <!-- Steps 1–5: Five Core Public Waste-Awareness Questions -->
+        {% for q in survey_v2.questions %}
           <fieldset
             class="survey-step-fieldset"
+            data-flow-step="{{ q.step }}"
             data-step="{{ q.step }}"
             data-question-key="{{ q.id }}"
-            {% if q.step != 1 %}hidden{% endif %}
+            hidden
           >
-            <legend class="survey-question-legend">{{ q.legend }}</legend>
+            <legend class="survey-question-legend" data-question-legend="{{ q.id }}">{{ q.legend }}</legend>
             <div class="survey-options-list">
               {% for opt in q.options %}
                 <label class="survey-option-card">
                   <input type="radio" name="{{ q.id }}" value="{{ opt.value }}" />
-                  <span class="survey-option-label">{{ opt.label }}</span>
+                  <span class="survey-option-label" data-option-label="{{ q.id }}::{{ opt.value }}">{{ opt.label }}</span>
                 </label>
               {% endfor %}
             </div>
           </fieldset>
         {% endfor %}
+
+        <!-- Step 6: Optional Open-Ended "Your Opinion Matters" Section -->
+        <fieldset
+          id="survey-opinion-step"
+          class="survey-opinion-step"
+          data-flow-step="6"
+          data-step-type="opinion"
+          hidden
+        >
+          <legend id="survey-opinion-heading" class="survey-question-legend">
+            {{ survey_v2.opinion_section.heading }}
+          </legend>
+          <p id="survey-opinion-subheading" class="survey-step-helper">
+            {{ survey_v2.opinion_section.subheading }}
+          </p>
+          <p id="survey-opinion-privacy" class="survey-opinion-privacy-box">
+            {{ survey_v2.opinion_section.privacy_warning }}
+          </p>
+
+          <div class="survey-opinion-fields">
+            {% for op in survey_v2.opinion_section.fields %}
+              <div class="survey-opinion-group">
+                <label
+                  for="survey-{{ op.id }}"
+                  class="survey-opinion-label"
+                  data-opinion-label="{{ op.id }}"
+                >{{ op.label }}</label>
+                <textarea
+                  id="survey-{{ op.id }}"
+                  name="{{ op.id }}"
+                  class="survey-opinion-textarea"
+                  rows="2"
+                  maxlength="{{ survey_opinion_max_len }}"
+                  placeholder="{{ op.placeholder }}"
+                  data-opinion-input="{{ op.id }}"
+                ></textarea>
+                <div class="survey-opinion-meta">
+                  <span class="survey-char-counter" data-counter-for="{{ op.id }}">
+                    0 / {{ survey_opinion_max_len }}
+                  </span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <!-- Step 7: Review Answers Before Final Submission -->
+        <section
+          id="survey-review-step"
+          class="survey-review-step"
+          data-flow-step="7"
+          data-step-type="review"
+          aria-labelledby="survey-review-heading"
+          hidden
+        >
+          <h3 id="survey-review-heading" class="survey-question-legend">
+            {{ survey_v2.review_section.heading }}
+          </h3>
+          <p id="survey-review-subheading" class="survey-step-helper">
+            {{ survey_v2.review_section.subheading }}
+          </p>
+          <div id="survey-review-list" class="survey-review-list"></div>
+        </section>
 
         <p
           id="survey-validation-msg"
@@ -190,13 +307,13 @@
           </svg>
         </div>
         <h3 id="survey-confirm-title" class="survey-confirm-title" tabindex="-1">
-          {{ t.survey.confirmation.title }}
+          {{ survey_v2.confirmation.title }}
         </h3>
-        <p class="survey-confirm-body">{{ t.survey.confirmation.body }}</p>
-        <p class="survey-confirm-note">{{ t.survey.confirmation.note }}</p>
+        <p id="survey-confirm-body" class="survey-confirm-body">{{ survey_v2.confirmation.body }}</p>
+        <p id="survey-confirm-note" class="survey-confirm-note">{{ survey_v2.confirmation.note }}</p>
         <div class="survey-confirm-actions">
           <button type="button" id="survey-confirm-close-btn" class="btn btn-dark">
-            {{ t.survey.confirmation.close_btn }}
+            {{ survey_v2.confirmation.close_btn }}
           </button>
         </div>
       </div>
@@ -212,20 +329,20 @@
             </svg>
           </span>
           <div class="survey-privacy-text">
-            <strong>{{ t.survey.privacy_title }}</strong>
-            <span>{{ t.survey.privacy_body }}</span>
+            <strong id="survey-privacy-title">{{ survey_v2.privacy_title }}</strong>
+            <span id="survey-privacy-body">{{ survey_v2.privacy_body }}</span>
           </div>
         </div>
 
         <div class="survey-actions">
           <button type="button" id="survey-skip-btn" class="survey-skip-btn">
-            {{ t.survey.skip_btn }}
+            {{ survey_v2.skip_btn }}
           </button>
           <button type="button" id="survey-prev-btn" class="btn btn-outline" hidden>
-            {{ t.survey.prev_btn }}
+            {{ survey_v2.prev_btn }}
           </button>
           <button type="button" id="survey-next-btn" class="btn btn-dark">
-            {{ t.survey.next_btn }}
+            {{ survey_v2.continue_btn }}
           </button>
           <button
             type="submit"
@@ -234,7 +351,7 @@
             class="btn btn-dark"
             hidden
           >
-            {{ t.survey.submit_btn }}
+            {{ survey_v2.submit_btn }}
           </button>
         </div>
       </div>

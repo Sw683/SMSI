@@ -37,8 +37,12 @@ from services.education_service import (
 from services.resource_service import search_global_resources
 from services.survey_service import (
     GoogleSheetsUnavailableError,
+    OPINION_MAX_LENGTH,
+    SURVEY_V2_SUPPORTED_LANGUAGES,
     SurveyDuplicateError,
     SurveyValidationError,
+    get_survey_v2_bundle,
+    load_survey_v2_catalog,
     submit_anonymous_survey,
 )
 
@@ -255,6 +259,8 @@ def create_app(config_class=Config) -> Flask:
     @app.context_processor
     def inject_global_context():
         i18n_bundle = _get_request_i18n()
+        survey_catalog = load_survey_v2_catalog()
+        survey_v2_bundle = get_survey_v2_bundle(i18n_bundle["served_language"])
 
         return {
             "app_name": app.config["APP_NAME"],
@@ -265,6 +271,9 @@ def create_app(config_class=Config) -> Flask:
             "is_translation_fallback": i18n_bundle["is_fallback"],
             "t": i18n_bundle["strings"],
             "js_i18n": i18n_bundle["strings"].get("js", {}),
+            "survey_v2": survey_v2_bundle,
+            "survey_v2_languages": survey_catalog.get("languages", []),
+            "survey_opinion_max_len": OPINION_MAX_LENGTH,
             "server_utc_now": get_utc_iso_now(),
         }
 
@@ -622,6 +631,16 @@ def create_app(config_class=Config) -> Flask:
         """
         t_strings = _get_request_i18n()["strings"]
         payload = request.get_json(silent=True)
+        requested_lang = (
+            str(payload.get("language", "")).strip().lower()
+            if isinstance(payload, dict)
+            else ""
+        )
+        survey_bundle = (
+            get_survey_v2_bundle(requested_lang)
+            if requested_lang in SURVEY_V2_SUPPORTED_LANGUAGES
+            else None
+        )
 
         try:
             result = submit_anonymous_survey(
@@ -643,6 +662,11 @@ def create_app(config_class=Config) -> Flask:
                 400,
             )
         except SurveyDuplicateError:
+            dup_msg = (
+                survey_bundle.get("duplicate_notice")
+                if survey_bundle
+                else t_strings["errors"]["survey_duplicate_submission"]
+            )
             return (
                 jsonify(
                     {
@@ -651,24 +675,32 @@ def create_app(config_class=Config) -> Flask:
                         "storage": "google_sheets",
                         "anonymous": True,
                         "retryable": False,
-                        "error": t_strings["errors"]["survey_duplicate_submission"],
+                        "error": dup_msg,
                     }
                 ),
                 409,
             )
         except GoogleSheetsUnavailableError as exc:
-            error_key = (
-                "survey_sheets_temporary"
-                if exc.retryable
-                else "survey_sheets_unavailable"
-            )
+            if survey_bundle:
+                err_msg = (
+                    survey_bundle.get("temporary_error")
+                    if exc.retryable
+                    else survey_bundle.get("storage_unavailable")
+                )
+            else:
+                error_key = (
+                    "survey_sheets_temporary"
+                    if exc.retryable
+                    else "survey_sheets_unavailable"
+                )
+                err_msg = t_strings["errors"][error_key]
             return (
                 jsonify(
                     {
                         "status": "unavailable",
                         "storage": "google_sheets",
                         "retryable": exc.retryable,
-                        "error": t_strings["errors"][error_key],
+                        "error": err_msg,
                     }
                 ),
                 503,

@@ -1,22 +1,26 @@
 """
 services/survey_service.py - Validation & Google Sheets storage service for SMSI survey.
 
-Why this file exists:
-1. Validates the 5 anonymous multiple-choice waste awareness survey responses
-   strictly on the server while rejecting unexpected or personal data fields.
-2. Routes validated responses exclusively to Google Sheets via the official
-   Google Sheets API v4 using server-side OAuth2 service-account credentials
-   (never to MongoDB, and never exposing Google credentials in frontend code).
-3. Enforces accidental duplicate prevention (client attempt ID + thread-safe
-   in-flight/confirmed deduplication + remote Sheet check across workers).
-4. Implements retry-friendly transient API handling and confirms success ONLY
-   after Google Sheets acknowledges appending the row.
+Supports both:
+- Survey V2 (Multilingual Language-First Public Opinion Survey: en, hi, hinglish,
+  5 neutral waste-awareness questions, plus 3 optional anonymous opinion fields)
+- Legacy Survey V1 payloads (backward compatibility during browser cache rollouts)
+
+Storage & privacy design:
+1. Validates all choices, language codes, and opinion lengths strictly on the
+   server while rejecting unexpected fields, personal identifiers, or raw IPs.
+2. Appends new V2 columns cleanly in Columns J:Q after preserved V1 Columns A:I,
+   never modifying or overwriting historical V1 rows.
+3. Confirms success ONLY after Google Sheets acknowledges appending the row
+   (`updates.updatedRows >= 1`), with bounded retries and duplicate protection.
+4. Never saves survey responses to MongoDB or exposes credentials to clients.
 """
 
 from __future__ import annotations
 
 import base64
 from collections.abc import Mapping
+from copy import deepcopy
 from datetime import datetime, timezone
 import json
 import logging
@@ -36,8 +40,11 @@ from config import Config
 
 logger = logging.getLogger(__name__)
 
-# Allowed fields and fixed schema version (enforces anonymous-only collection).
+# Allowed fields and fixed schema versions (enforces anonymous-only collection).
 SURVEY_VERSION = "1.0"
+SURVEY_V2_VERSION = "2.0"
+SURVEY_V2_SUPPORTED_LANGUAGES: tuple[str, ...] = ("en", "hi", "hinglish")
+OPINION_MAX_LENGTH = 500
 
 SURVEY_QUESTION_CHOICES: dict[str, tuple[str, ...]] = {
     "q1_awareness": (
@@ -76,7 +83,50 @@ SURVEY_QUESTION_CHOICES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# Column headers automatically created if the target Google Sheet tab is empty.
+SURVEY_V2_QUESTION_CHOICES: dict[str, tuple[str, ...]] = {
+    "v2_q1_household_segregation": (
+        "always",
+        "most_times",
+        "sometimes",
+        "rarely_no",
+        "no_separate_collection",
+    ),
+    "v2_q2_collection_effectiveness": (
+        "very_effective",
+        "moderately_effective",
+        "inconsistent",
+        "ineffective",
+        "no_organized_service",
+    ),
+    "v2_q3_plastic_reduction": (
+        "carry_reusables",
+        "refuse_single_use",
+        "clean_segregation_recycling",
+        "producer_policy_refills",
+        "community_awareness",
+    ),
+    "v2_q4_ewaste_awareness": (
+        "yes_clear",
+        "somewhat_unsure_location",
+        "no_unclear",
+        "stored_no_options",
+    ),
+    "v2_q5_reuse_recycle_frequency": (
+        "daily_always",
+        "weekly_often",
+        "occasionally",
+        "rarely",
+        "not_yet",
+    ),
+}
+
+SURVEY_V2_OPINION_FIELDS: tuple[str, ...] = (
+    "opinion_biggest_problem",
+    "opinion_recommended_improvements",
+    "opinion_smsi_suggestions",
+)
+
+# Legacy V1 Columns A:I (preserved identically for historical data compatibility).
 SURVEY_SHEET_HEADERS: tuple[str, ...] = (
     "submitted_at_utc",
     "survey_version",
@@ -89,17 +139,45 @@ SURVEY_SHEET_HEADERS: tuple[str, ...] = (
     "submission_id",
 )
 
+# Additive V2 Columns J:Q (appended cleanly after existing V1 Columns A:I).
+SURVEY_SHEET_V2_EXTRA_HEADERS: tuple[str, ...] = (
+    "v2_q1_household_segregation",
+    "v2_q2_collection_effectiveness",
+    "v2_q3_plastic_reduction",
+    "v2_q4_ewaste_awareness",
+    "v2_q5_reuse_recycle_frequency",
+    "opinion_biggest_problem",
+    "opinion_recommended_improvements",
+    "opinion_smsi_suggestions",
+)
+
+SURVEY_SHEET_V2_HEADERS: tuple[str, ...] = (
+    SURVEY_SHEET_HEADERS + SURVEY_SHEET_V2_EXTRA_HEADERS
+)
+
 ALLOWED_PAYLOAD_FIELDS = frozenset(
-    set(SURVEY_QUESTION_CHOICES.keys()) | {"language", "submission_id"}
+    set(SURVEY_QUESTION_CHOICES.keys()) | {"language", "submission_id", "survey_version"}
+)
+
+ALLOWED_V2_PAYLOAD_FIELDS = frozenset(
+    set(SURVEY_V2_QUESTION_CHOICES.keys())
+    | set(SURVEY_V2_OPINION_FIELDS)
+    | {"language", "submission_id", "survey_version"}
 )
 
 SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets"
 
+SURVEY_V2_I18N_PATH = (
+    Path(__file__).resolve().parent.parent / "static" / "data" / "survey_v2.json"
+)
+_SURVEY_V2_I18N_CACHE: tuple[int, int, dict[str, Any]] | None = None
+
 # Strict opaque hex/hyphen token format (never arbitrary user text or PII).
 SUBMISSION_ID_RE = re.compile(r"^[a-f0-9-]{16,64}$")
 SPREADSHEET_URL_RE = re.compile(r"/spreadsheets/d/([A-Za-z0-9-_]+)")
 SPREADSHEET_ID_RE = re.compile(r"^[A-Za-z0-9-_]{10,128}$")
+UNSAFE_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 RETRYABLE_HTTP_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 
@@ -109,7 +187,7 @@ _MAX_CACHED_SUBMISSIONS = 5000
 _SUBMISSION_LOCK = threading.Lock()
 _IN_FLIGHT_SUBMISSION_IDS: set[str] = set()
 _CONFIRMED_SUBMISSION_IDS: dict[str, float] = {}
-_INITIALIZED_HEADERS: set[tuple[str, str]] = set()
+_INITIALIZED_HEADER_WIDTHS: dict[tuple[str, str], int] = {}
 
 
 class SurveyValidationError(ValueError):
@@ -139,7 +217,34 @@ def clear_survey_runtime_caches() -> None:
     with _SUBMISSION_LOCK:
         _IN_FLIGHT_SUBMISSION_IDS.clear()
         _CONFIRMED_SUBMISSION_IDS.clear()
-        _INITIALIZED_HEADERS.clear()
+        _INITIALIZED_HEADER_WIDTHS.clear()
+
+
+def load_survey_v2_catalog() -> dict[str, Any]:
+    """Read and cache the multilingual Survey V2 translation dictionary (`en`, `hi`, `hinglish`)."""
+    global _SURVEY_V2_I18N_CACHE
+    stat_info = SURVEY_V2_I18N_PATH.stat()
+    if (
+        _SURVEY_V2_I18N_CACHE is not None
+        and _SURVEY_V2_I18N_CACHE[0] == stat_info.st_mtime_ns
+        and _SURVEY_V2_I18N_CACHE[1] == stat_info.st_size
+    ):
+        return deepcopy(_SURVEY_V2_I18N_CACHE[2])
+
+    with SURVEY_V2_I18N_PATH.open("r", encoding="utf-8") as fh:
+        parsed = json.load(fh)
+    _SURVEY_V2_I18N_CACHE = (stat_info.st_mtime_ns, stat_info.st_size, parsed)
+    return deepcopy(parsed)
+
+
+def get_survey_v2_bundle(lang_code: str) -> dict[str, Any]:
+    """Return the localized Survey V2 UI/error text bundle with safe English fallback."""
+    clean = (lang_code or "en").strip().lower()
+    if clean not in SURVEY_V2_SUPPORTED_LANGUAGES:
+        clean = "en"
+    catalog = load_survey_v2_catalog()
+    bundles = catalog.get("bundles", {})
+    return dict(bundles.get(clean) or bundles.get("en") or {})
 
 
 def _utc_iso_timestamp() -> str:
@@ -184,63 +289,163 @@ def _normalize_spreadsheet_id(raw_value: str) -> str:
     return cleaned
 
 
+def _validate_optional_submission_id(payload: Mapping[str, Any]) -> str:
+    """Validate optional opaque hex/UUID deduplication token (never arbitrary user text)."""
+    if "submission_id" not in payload or payload["submission_id"] is None:
+        return ""
+    raw_sub_id = payload["submission_id"]
+    if not isinstance(raw_sub_id, str):
+        raise SurveyValidationError("Invalid anonymous submission identifier format.")
+    normalized = raw_sub_id.strip().lower()
+    if not normalized:
+        return ""
+    if not SUBMISSION_ID_RE.fullmatch(normalized):
+        raise SurveyValidationError("Invalid anonymous submission identifier format.")
+    return normalized
+
+
+def _sanitize_optional_opinion_text(raw_val: Any, field_name: str) -> str:
+    """
+    Validate and normalize an optional open-ended opinion response without
+    corrupting valid UTF-8 English, Hindi, or Hinglish text.
+    """
+    if raw_val is None:
+        return ""
+    if not isinstance(raw_val, str):
+        raise SurveyValidationError(
+            f"Opinion field '{field_name}' must be plain text."
+        )
+    normalized = raw_val.replace("\r\n", "\n").replace("\r", "\n")
+    normalized = UNSAFE_CONTROL_CHARS_RE.sub("", normalized).strip()
+    if len(normalized) > OPINION_MAX_LENGTH:
+        raise SurveyValidationError(
+            f"Opinion field '{field_name}' must be {OPINION_MAX_LENGTH} characters or fewer."
+        )
+    return normalized
+
+
+def _is_v2_payload(payload: Mapping[str, Any]) -> bool:
+    """Determine whether an incoming payload targets Survey V2 or legacy V1."""
+    version_val = payload.get("survey_version")
+    if isinstance(version_val, str) and version_val.strip() == SURVEY_V2_VERSION:
+        return True
+    v2_keys = set(SURVEY_V2_QUESTION_CHOICES.keys()) | set(SURVEY_V2_OPINION_FIELDS)
+    return any(key in payload for key in v2_keys)
+
+
 def validate_survey_payload(
     payload: Any,
     supported_languages: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """
-    Validate incoming anonymous survey answers and strip/reject any PII fields.
-
-    Accepts ONLY the 5 predefined option codes, an optional supported UI language,
-    and an optional opaque random hex/UUID `submission_id` for duplicate protection.
-    Raises SurveyValidationError if personal data keys or invalid choices appear.
+    Validate incoming anonymous survey answers (V2 or legacy V1) and reject any
+    unexpected fields, PII keys, invalid choices, or oversized opinion text.
     """
     if not isinstance(payload, dict):
         raise SurveyValidationError("Survey submission must be a JSON object.")
 
+    raw_version = payload.get("survey_version")
+    if raw_version is not None:
+        if not isinstance(raw_version, str) or raw_version.strip() not in (
+            SURVEY_VERSION,
+            SURVEY_V2_VERSION,
+        ):
+            raise SurveyValidationError("Unsupported survey schema version.")
+
+    if _is_v2_payload(payload):
+        extra_fields = sorted(set(payload.keys()) - ALLOWED_V2_PAYLOAD_FIELDS)
+        if extra_fields:
+            raise SurveyValidationError(
+                "Unexpected fields are not accepted; responses must remain strictly anonymous."
+            )
+
+        raw_lang = payload.get("language")
+        if not isinstance(raw_lang, str) or raw_lang.strip().lower() not in SURVEY_V2_SUPPORTED_LANGUAGES:
+            raise SurveyValidationError(
+                "Please select a supported survey language (en, hi, or hinglish)."
+            )
+
+        cleaned_v2: dict[str, str] = {
+            "survey_version": SURVEY_V2_VERSION,
+            "language": raw_lang.strip().lower(),
+        }
+
+        for question_key, allowed_options in SURVEY_V2_QUESTION_CHOICES.items():
+            raw_val = payload.get(question_key)
+            if not isinstance(raw_val, str) or raw_val.strip() not in allowed_options:
+                raise SurveyValidationError(
+                    f"Invalid or missing response option for '{question_key}'."
+                )
+            cleaned_v2[question_key] = raw_val.strip()
+
+        for opinion_key in SURVEY_V2_OPINION_FIELDS:
+            cleaned_v2[opinion_key] = _sanitize_optional_opinion_text(
+                payload.get(opinion_key),
+                opinion_key,
+            )
+
+        sub_id = _validate_optional_submission_id(payload)
+        if sub_id:
+            cleaned_v2["submission_id"] = sub_id
+
+        return cleaned_v2
+
+    # Legacy V1 validation preserved for backward compatibility
     extra_fields = sorted(set(payload.keys()) - ALLOWED_PAYLOAD_FIELDS)
     if extra_fields:
         raise SurveyValidationError(
             "Unexpected fields are not accepted; responses must remain strictly anonymous."
         )
 
-    cleaned: dict[str, str] = {}
+    cleaned_v1: dict[str, str] = {}
     for question_key, allowed_options in SURVEY_QUESTION_CHOICES.items():
         raw_val = payload.get(question_key)
         if not isinstance(raw_val, str) or raw_val.strip() not in allowed_options:
             raise SurveyValidationError(
                 f"Invalid or missing response option for '{question_key}'."
             )
-        cleaned[question_key] = raw_val.strip()
+        cleaned_v1[question_key] = raw_val.strip()
 
     lang_registry = supported_languages or Config.SUPPORTED_LANGUAGES
     raw_lang = str(payload.get("language", Config.DEFAULT_LANGUAGE)).strip().lower()
-    cleaned["language"] = raw_lang if raw_lang in lang_registry else Config.DEFAULT_LANGUAGE
+    cleaned_v1["language"] = raw_lang if raw_lang in lang_registry else Config.DEFAULT_LANGUAGE
 
-    if "submission_id" in payload and payload["submission_id"] is not None:
-        raw_sub_id = payload["submission_id"]
-        if not isinstance(raw_sub_id, str):
-            raise SurveyValidationError("Invalid anonymous submission identifier format.")
-        normalized_sub_id = raw_sub_id.strip().lower()
-        if normalized_sub_id:
-            if not SUBMISSION_ID_RE.fullmatch(normalized_sub_id):
-                raise SurveyValidationError(
-                    "Invalid anonymous submission identifier format."
-                )
-            cleaned["submission_id"] = normalized_sub_id
+    sub_id = _validate_optional_submission_id(payload)
+    if sub_id:
+        cleaned_v1["submission_id"] = sub_id
 
-    return cleaned
+    return cleaned_v1
 
 
 def build_google_sheets_row(validated: dict[str, str], submitted_at_utc: str) -> list[str]:
     """
     Convert a validated anonymous response into a flat ordered spreadsheet row.
 
-    Base columns (A:H):
-    [submitted_at_utc, survey_version, language, q1, q2, q3, q4, q5]
-    Optional column I (`submission_id`) is appended when provided by clients so
-    multi-worker deployments can also detect duplicate retries on the sheet.
+    - V1 rows (A:I): [submitted_at_utc, "1.0", language, q1..q5, (optional submission_id)]
+    - V2 rows (A:Q): Preserves Columns A:I positions cleanly (leaving D:H empty so old V1
+      data is never mixed with V2 meanings) and appends V2 questions + opinions into J:Q.
     """
+    if validated.get("survey_version") == SURVEY_V2_VERSION:
+        return [
+            submitted_at_utc,
+            SURVEY_V2_VERSION,
+            validated["language"],
+            "",
+            "",
+            "",
+            "",
+            "",
+            validated.get("submission_id", ""),
+            validated["v2_q1_household_segregation"],
+            validated["v2_q2_collection_effectiveness"],
+            validated["v2_q3_plastic_reduction"],
+            validated["v2_q4_ewaste_awareness"],
+            validated["v2_q5_reuse_recycle_frequency"],
+            validated.get("opinion_biggest_problem", ""),
+            validated.get("opinion_recommended_improvements", ""),
+            validated.get("opinion_smsi_suggestions", ""),
+        ]
+
     row = [
         submitted_at_utc,
         SURVEY_VERSION,
@@ -292,7 +497,6 @@ def _parse_service_account_json_text(raw_text: str) -> dict[str, Any]:
             parsed = json.loads(candidate)
         except json.JSONDecodeError:
             try:
-                # Tolerates pasted env vars containing literal newlines inside private_key.
                 parsed = json.loads(candidate, strict=False)
             except json.JSONDecodeError:
                 parsed = None
@@ -442,7 +646,6 @@ def _request_with_retry(
                 retryable=True,
             )
 
-        # Permanent client/config errors (400 bad tab/range, 401/403 permissions, 404 missing sheet).
         logger.warning("Google Sheets rejected request with HTTP %s.", response.status_code)
         raise GoogleSheetsUnavailableError(
             "Google Sheets rejected the write request. Check Spreadsheet ID, tab name, and service-account sharing permissions.",
@@ -459,17 +662,27 @@ def _ensure_sheet_headers(
     session: AuthorizedSession,
     spreadsheet_id: str,
     sheet_name: str,
+    target_headers: tuple[str, ...],
     timeout: float,
     max_retries: int,
 ) -> None:
-    """Ensure Row 1 in the target tab has clean column headers if the sheet is blank."""
+    """
+    Ensure Row 1 headers exist safely without overwriting existing historical V1 headers:
+    - Blank sheet -> write all headers into A1:I1 or A1:Q1.
+    - Existing V1 sheet (<= 9 header cells populated, J1:Q1 empty) -> populate ONLY
+      empty cells J1:Q1 via PUT when upgrading cleanly to V2.
+    - Existing headers already extending past column I -> leave Row 1 untouched.
+    """
+    required_width = len(target_headers)
     cache_key = (spreadsheet_id, sheet_name)
     with _SUBMISSION_LOCK:
-        if cache_key in _INITIALIZED_HEADERS:
+        cached_width = _INITIALIZED_HEADER_WIDTHS.get(cache_key, 0)
+        if cached_width >= required_width:
             return
 
     quoted = _quote_sheet_title(sheet_name)
-    header_range = quote(f"{quoted}!A1:I1", safe="")
+    inspect_end_col = "Q" if required_width > len(SURVEY_SHEET_HEADERS) else "I"
+    header_range = quote(f"{quoted}!A1:{inspect_end_col}1", safe="")
     get_url = f"{SHEETS_API_BASE}/{spreadsheet_id}/values/{header_range}"
     get_resp = _request_with_retry(
         session,
@@ -480,7 +693,14 @@ def _ensure_sheet_headers(
     )
     payload = get_resp.json()
     existing_values = payload.get("values") if isinstance(payload, Mapping) else None
-    if not existing_values:
+    existing_row1 = (
+        existing_values[0]
+        if isinstance(existing_values, list) and existing_values and isinstance(existing_values[0], list)
+        else []
+    )
+    non_empty_row1 = [c for c in existing_row1 if str(c).strip()]
+
+    if not non_empty_row1:
         append_url = f"{SHEETS_API_BASE}/{spreadsheet_id}/values/{header_range}:append"
         _request_with_retry(
             session,
@@ -490,13 +710,30 @@ def _ensure_sheet_headers(
                 "valueInputOption": "RAW",
                 "insertDataOption": "INSERT_ROWS",
             },
-            json_body={"values": [list(SURVEY_SHEET_HEADERS)]},
+            json_body={"values": [list(target_headers)]},
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+    elif (
+        required_width > len(SURVEY_SHEET_HEADERS)
+        and len(existing_row1) <= len(SURVEY_SHEET_HEADERS)
+    ):
+        # Historical V1 headers occupy A1:I1; safely write ONLY empty J1:Q1 cells.
+        v2_extra_range = quote(f"{quoted}!J1:Q1", safe="")
+        put_url = f"{SHEETS_API_BASE}/{spreadsheet_id}/values/{v2_extra_range}"
+        _request_with_retry(
+            session,
+            "PUT",
+            put_url,
+            params={"valueInputOption": "RAW"},
+            json_body={"values": [list(SURVEY_SHEET_V2_EXTRA_HEADERS)]},
             timeout=timeout,
             max_retries=max_retries,
         )
 
     with _SUBMISSION_LOCK:
-        _INITIALIZED_HEADERS.add(cache_key)
+        prev = _INITIALIZED_HEADER_WIDTHS.get(cache_key, 0)
+        _INITIALIZED_HEADER_WIDTHS[cache_key] = max(prev, required_width)
 
 
 def _check_remote_duplicate_submission_id(
@@ -543,10 +780,9 @@ def _default_sheets_append_writer(
     """
     Server-side Google Sheets API v4 append implementation.
 
-    Validates server credentials, ensures sheet headers exist if blank,
-    prevents multi-worker duplicate writes for the same `submission_id`,
-    appends the row with explicit retries on transient errors, and confirms
-    `updates.updatedRows >= 1` before returning.
+    Validates server credentials, ensures sheet headers exist safely without
+    overwriting historical data, prevents multi-worker duplicate writes for the
+    same `submission_id`, appends the row cleanly, and confirms `updatedRows >= 1`.
     """
     spreadsheet_id = _normalize_spreadsheet_id(
         _cfg_str(app_config, "GOOGLE_SHEETS_SPREADSHEET_ID")
@@ -558,14 +794,27 @@ def _default_sheets_append_writer(
         )
 
     service_account_info = _load_service_account_info(app_config)
-    sheet_name = _cfg_str(app_config, "GOOGLE_SHEETS_SHEET_NAME", "SurveyResponses") or "SurveyResponses"
+    sheet_name = (
+        _cfg_str(app_config, "GOOGLE_SHEETS_SHEET_NAME", "SurveyResponses")
+        or "SurveyResponses"
+    )
     timeout = float(_cfg_get(app_config, "GOOGLE_SHEETS_TIMEOUT_SECONDS", 10.0) or 10.0)
     max_retries = int(_cfg_get(app_config, "GOOGLE_SHEETS_MAX_RETRIES", 2) or 2)
     submission_id = row[8].strip().lower() if len(row) >= 9 else ""
+    is_v2_row = len(row) > len(SURVEY_SHEET_HEADERS)
+    target_headers = SURVEY_SHEET_V2_HEADERS if is_v2_row else SURVEY_SHEET_HEADERS
+    end_col = "Q" if is_v2_row else "I"
 
     session = _build_authorized_session(service_account_info)
     try:
-        _ensure_sheet_headers(session, spreadsheet_id, sheet_name, timeout, max_retries)
+        _ensure_sheet_headers(
+            session,
+            spreadsheet_id,
+            sheet_name,
+            target_headers,
+            timeout,
+            max_retries,
+        )
         if submission_id:
             _check_remote_duplicate_submission_id(
                 session,
@@ -577,7 +826,7 @@ def _default_sheets_append_writer(
             )
 
         quoted = _quote_sheet_title(sheet_name)
-        append_range = quote(f"{quoted}!A:I", safe="")
+        append_range = quote(f"{quoted}!A:{end_col}", safe="")
         append_url = f"{SHEETS_API_BASE}/{spreadsheet_id}/values/{append_range}:append"
         resp = _request_with_retry(
             session,
@@ -669,7 +918,7 @@ def submit_anonymous_survey(
     app_config: Any = Config,
 ) -> dict[str, Any]:
     """
-    Validate an anonymous 5-step survey response and save it to Google Sheets.
+    Validate an anonymous survey response (V2 or legacy V1) and save it to Google Sheets.
 
     Never writes to MongoDB, prevents accidental duplicate writes for the same
     anonymous `submission_id`, and never returns success unless Google Sheets
@@ -677,6 +926,7 @@ def submit_anonymous_survey(
     """
     validated = validate_survey_payload(payload, supported_languages=supported_languages)
     submission_id = validated.get("submission_id", "")
+    survey_version = validated.get("survey_version", SURVEY_VERSION)
 
     if submission_id:
         with _SUBMISSION_LOCK:
@@ -710,7 +960,8 @@ def submit_anonymous_survey(
             "status": "submitted",
             "storage": "google_sheets",
             "anonymous": True,
-            "survey_version": SURVEY_VERSION,
+            "survey_version": survey_version,
+            "language": validated["language"],
             "submitted_at_utc": submitted_at_utc,
         }
     finally:

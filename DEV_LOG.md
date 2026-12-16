@@ -74,6 +74,16 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
   - Added compact `.edu-card`, `.module-section-kicker`, and `.country-guide-detail-card` styles in `static/css/styles.css`.
   - Added `tests/test_education_hub_optimization.py`.
 
+### Google Sheets Survey Integration & Multilingual Survey V2
+- **Status**: Google Sheets API v4 integration released (`41c0ee7` on `master`); Survey V2 ready for release
+- **Features Implemented**:
+  - Implemented server-side Google Sheets API v4 append client in `services/survey_service.py` (`google-auth==2.63.7`, `requests==2.34.2`) with bounded retries, confirmed row-write verification (`updatedRows >= 1`), and thread-safe + remote Column `I` duplicate protection.
+  - Created `GOOGLE_SHEETS_SETUP.md`, updated `render.yaml`, `.gitignore`, `.env.example`, `requirements.txt`, `config.py`, and `DEPLOYMENT.md`.
+  - Upgraded the survey to **Survey V2** (`static/data/survey_v2.json`, `templates/partials/waste_survey_modal.html`, `static/js/survey.js`, `static/css/styles.css`, `services/survey_service.py`, `app.py`) featuring:
+    - Mandatory **Language Selection First** screen (`English (en)`, `हिन्दी (hi)`, `Hinglish (hinglish)`) with live in-modal language switching that preserves selected answers and entered text.
+    - Five unbiased waste-awareness questions (`v2_q1_household_segregation` through `v2_q5_reuse_recycle_frequency`), optional **"Your Opinion Matters"** open-ended fields (`<= 500` chars with live counters and privacy reminders), interactive **Review** screen with Edit shortcuts, retry recovery preserving all inputs, and additive Google Sheets Columns `J:Q` preserving legacy V1 Columns `A:I`.
+  - Expanded `tests/test_waste_awareness_survey.py` to cover V1 + V2 multilingual parity, validation, character limits, PII rejection, additive `J1:Q1` header extension, duplicates, and retry behavior.
+
 ### Phase 1 Notes (Archived Features Implemented)
   - Modular Flask application factory (`create_app()`) with environment-based configuration (`config.py`, `.env.example`).
   - Global Two-Level Educational Framework & 8 Universal Environmental Education Pillars (`data/global_catalog.py`).
@@ -136,8 +146,10 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
 - `tests/__init__.py` — Package marker for `tests/`.
 - `tests/test_phase1.py` — Automated `unittest` test suite for Phase 1.
 - `services/survey_service.py` — Strict anonymous survey validator and Google-Sheets-only backend storage boundary.
-- `templates/partials/waste_survey_modal.html` — Centered, accessible two-panel survey modal dialog.
-- `static/js/survey.js` — Modular interactive 5-step survey modal controller with `localStorage` persistence and focus trap.
+- `templates/partials/waste_survey_modal.html` — Centered, accessible two-panel Survey V2 modal dialog (Language Selection First -> Q1–Q5 -> Your Opinion Matters -> Review -> Confirmation).
+- `static/data/survey_v2.json` — Canonical Survey V2 translation dictionary for English (`en`), Hindi (`hi`), and conversational Hinglish (`hinglish`).
+- `static/js/survey.js` — Modular interactive 8-step Survey V2 controller with live in-modal language switching, character counters, answer review screen, `localStorage` persistence (`smsi_waste_survey_v2`), retry preservation, and focus trap.
+- `GOOGLE_SHEETS_SETUP.md` — Google Cloud, Google Sheets `A:Q` schema, `.env`, and Render environment setup guide.
 - `tests/test_waste_awareness_survey.py` — Unit and integration tests for the anonymous survey popup and Google Sheets error/success behavior.
 - `templates/partials/education_card.html` — Reusable compact Scientific Journal card partial for `/` and `/education`.
 - `tests/test_education_hub_optimization.py` — Automated tests for compact cards, MongoDB projections, query caching, Section 10 country guides, and 100% content preservation.

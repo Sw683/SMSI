@@ -371,7 +371,7 @@ function initSurveyLauncher() {
     return;
   }
 
-  const SURVEY_STORAGE_KEY = "smsi_waste_survey_v1";
+  const SURVEY_STORAGE_KEY = "smsi_waste_survey_v2";
   let controllerPromise = null;
 
   function loadSurveyController() {

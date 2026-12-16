@@ -28,12 +28,19 @@ from i18n.loader import find_missing_translation_keys, load_language_file
 from services.education_service import _hydrate_module
 from services.survey_service import (
     GoogleSheetsUnavailableError,
+    OPINION_MAX_LENGTH,
     SURVEY_SHEET_HEADERS,
+    SURVEY_SHEET_V2_EXTRA_HEADERS,
+    SURVEY_SHEET_V2_HEADERS,
+    SURVEY_V2_OPINION_FIELDS,
+    SURVEY_V2_QUESTION_CHOICES,
+    SURVEY_V2_SUPPORTED_LANGUAGES,
     SurveyDuplicateError,
     SurveyValidationError,
     build_google_sheets_row,
     clear_survey_runtime_caches,
     has_google_sheets_credentials,
+    load_survey_v2_catalog,
     submit_anonymous_survey,
     validate_survey_payload,
 )
@@ -47,6 +54,19 @@ VALID_SAMPLE_SURVEY = {
     "q3_disposal": "composting_plus_dropoff",
     "q4_special_waste": "somewhat_confident",
     "q5_circular_habits": "composting_organics",
+}
+
+VALID_SAMPLE_SURVEY_V2 = {
+    "survey_version": "2.0",
+    "language": "hinglish",
+    "v2_q1_household_segregation": "always",
+    "v2_q2_collection_effectiveness": "moderately_effective",
+    "v2_q3_plastic_reduction": "carry_reusables",
+    "v2_q4_ewaste_awareness": "somewhat_unsure_location",
+    "v2_q5_reuse_recycle_frequency": "weekly_often",
+    "opinion_biggest_problem": "Mixed kachra aur irregular pickup timings.",
+    "opinion_recommended_improvements": "Alag wet aur dry waste pickup schedule chahiye.",
+    "opinion_smsi_suggestions": "Simple home composting video ya diagram add karein.",
 }
 
 
@@ -292,6 +312,139 @@ class WasteAwarenessSurveyServiceTests(unittest.TestCase):
                 submit_anonymous_survey(VALID_SAMPLE_SURVEY, app_config=app_cfg)
         self.assertTrue(net_err.exception.retryable)
 
+    def test_v2_multilingual_catalog_and_question_schema_parity(self):
+        catalog = load_survey_v2_catalog()
+        langs = [entry["code"] for entry in catalog["languages"]]
+        self.assertEqual(langs, list(SURVEY_V2_SUPPORTED_LANGUAGES))
+        self.assertEqual(langs, ["en", "hi", "hinglish"])
+
+        en_bundle = catalog["bundles"]["en"]
+        expected_q_ids = list(SURVEY_V2_QUESTION_CHOICES.keys())
+        expected_op_ids = list(SURVEY_V2_OPINION_FIELDS)
+
+        for code in ("en", "hi", "hinglish"):
+            bundle = catalog["bundles"][code]
+            self.assertEqual(find_missing_translation_keys(en_bundle, bundle), [])
+            self.assertEqual(find_missing_translation_keys(bundle, en_bundle), [])
+            self.assertEqual([q["id"] for q in bundle["questions"]], expected_q_ids)
+            for q_obj in bundle["questions"]:
+                opt_values = tuple(o["value"] for o in q_obj["options"])
+                self.assertEqual(opt_values, SURVEY_V2_QUESTION_CHOICES[q_obj["id"]])
+            self.assertEqual(
+                [op["id"] for op in bundle["opinion_section"]["fields"]],
+                expected_op_ids,
+            )
+
+    def test_v2_validation_optional_opinions_char_limits_and_pii_blocks(self):
+        # All 3 languages accepted; empty/omitted opinions allowed cleanly
+        for lang_code in ("en", "hi", "hinglish"):
+            no_opinion_payload = {
+                "survey_version": "2.0",
+                "language": lang_code,
+                "v2_q1_household_segregation": "always",
+                "v2_q2_collection_effectiveness": "very_effective",
+                "v2_q3_plastic_reduction": "carry_reusables",
+                "v2_q4_ewaste_awareness": "yes_clear",
+                "v2_q5_reuse_recycle_frequency": "daily_always",
+            }
+            cleaned = validate_survey_payload(no_opinion_payload)
+            self.assertEqual(cleaned["language"], lang_code)
+            self.assertEqual(cleaned["opinion_biggest_problem"], "")
+
+            row = build_google_sheets_row(cleaned, "2026-12-16T12:00:00Z")
+            self.assertEqual(len(row), 17)
+            self.assertEqual(row[1], "2.0")
+            self.assertEqual(row[2], lang_code)
+            self.assertEqual(row[3:8], ["", "", "", "", ""])
+            self.assertEqual(row[9], "always")
+
+        # Reject missing or unsupported V2 language
+        with self.assertRaises(SurveyValidationError):
+            validate_survey_payload({**VALID_SAMPLE_SURVEY_V2, "language": "es"})
+
+        # Character limit enforced cleanly (> 500 chars)
+        with self.assertRaises(SurveyValidationError):
+            validate_survey_payload(
+                {**VALID_SAMPLE_SURVEY_V2, "opinion_biggest_problem": "a" * (OPINION_MAX_LENGTH + 1)}
+            )
+
+        # Reject PII or tracking fields
+        for forbidden_key in ("name", "email", "phone", "address", "ip_address", "fingerprint"):
+            with self.assertRaises(SurveyValidationError):
+                validate_survey_payload({**VALID_SAMPLE_SURVEY_V2, forbidden_key: "blocked"})
+
+    def test_v2_google_sheets_additive_migration_preserves_v1_columns_and_handles_dedupe(self):
+        fake_sa = {
+            "type": "service_account",
+            "client_email": "smsi-v2@example-project.iam.gserviceaccount.com",
+            "private_key": "-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBg==\\n-----END PRIVATE KEY-----\\n",
+        }
+        app_cfg = {
+            "GOOGLE_SHEETS_SPREADSHEET_ID": "1AbCdEfGhIjKlMnOpQrStUvWxYz123456",
+            "GOOGLE_SHEETS_SHEET_NAME": "SurveyResponses",
+            "GOOGLE_SERVICE_ACCOUNT_JSON": json.dumps(fake_sa),
+            "GOOGLE_SHEETS_MAX_RETRIES": 1,
+        }
+
+        mock_session = MagicMock()
+
+        def make_resp(status_code, payload):
+            resp = MagicMock()
+            resp.status_code = status_code
+            resp.json.return_value = payload
+            return resp
+
+        # Sequence when upgrading an existing 9-column V1 sheet safely to V2:
+        # 1. GET A1:Q1 -> returns existing 9 V1 headers (J1:Q1 empty)
+        # 2. PUT J1:Q1 -> writes ONLY J1:Q1 extra V2 headers without overwriting A1:I1 or old rows
+        # 3. GET I2:I -> confirms submission_id not recorded yet
+        # 4. POST A:Q:append -> confirms 1 row written
+        mock_session.request.side_effect = [
+            make_resp(200, {"values": [list(SURVEY_SHEET_HEADERS)]}),
+            make_resp(200, {"updatedCells": 8}),
+            make_resp(200, {"values": [["old-v1-sub-id"]]}),
+            make_resp(200, {"updates": {"updatedRows": 1}}),
+        ]
+
+        sub_id = "22223333444455556666777788889999"
+        with patch(
+            "services.survey_service._build_authorized_session",
+            return_value=mock_session,
+        ):
+            res = submit_anonymous_survey(
+                {**VALID_SAMPLE_SURVEY_V2, "submission_id": sub_id},
+                app_config=app_cfg,
+            )
+
+        self.assertEqual(res["status"], "submitted")
+        self.assertEqual(res["survey_version"], "2.0")
+        self.assertEqual(res["language"], "hinglish")
+
+        put_call = mock_session.request.call_args_list[1]
+        self.assertEqual(put_call.kwargs["method"], "PUT")
+        self.assertIn("J1%3AQ1", put_call.kwargs["url"])
+        self.assertEqual(
+            put_call.kwargs["json"]["values"][0],
+            list(SURVEY_SHEET_V2_EXTRA_HEADERS),
+        )
+
+        append_call = mock_session.request.call_args_list[3]
+        appended_row = append_call.kwargs["json"]["values"][0]
+        self.assertEqual(len(appended_row), len(SURVEY_SHEET_V2_HEADERS))
+        self.assertEqual(appended_row[1], "2.0")
+        self.assertEqual(appended_row[2], "hinglish")
+        self.assertEqual(appended_row[3:8], ["", "", "", "", ""])
+        self.assertEqual(appended_row[8], sub_id)
+        self.assertEqual(appended_row[9], "always")
+        self.assertEqual(appended_row[14], VALID_SAMPLE_SURVEY_V2["opinion_biggest_problem"])
+
+        # Duplicate attempt blocked immediately without another Google Sheets append
+        with self.assertRaises(SurveyDuplicateError):
+            submit_anonymous_survey(
+                {**VALID_SAMPLE_SURVEY_V2, "submission_id": sub_id},
+                app_config=app_cfg,
+            )
+
 
 class WasteAwarenessSurveyWebTests(unittest.TestCase):
     """Validates Flask endpoint, modal HTML, EN/HI parity, footer trigger, and security."""
@@ -369,6 +522,41 @@ class WasteAwarenessSurveyWebTests(unittest.TestCase):
             self.assertTrue(d_json["duplicate"])
             self.assertFalse(d_json["retryable"])
 
+    def test_api_v2_hinglish_submission_retry_duplicate_and_localized_errors(self):
+        sub_id = "abcdef0123456789abcdef0123456789"
+        with patch(
+            "services.survey_service._default_sheets_append_writer",
+            side_effect=[
+                GoogleSheetsUnavailableError("Busy", retryable=True),
+                {"updatedRows": 1},
+            ],
+        ):
+            retry_resp = self.client.post(
+                "/api/survey/responses",
+                json={**VALID_SAMPLE_SURVEY_V2, "submission_id": sub_id},
+            )
+            self.assertEqual(retry_resp.status_code, 503)
+            r_json = retry_resp.get_json()
+            self.assertTrue(r_json["retryable"])
+            self.assertIn("Google Sheets", r_json["error"])
+            self.assertIn("retry", r_json["error"].lower())
+
+            ok_resp = self.client.post(
+                "/api/survey/responses",
+                json={**VALID_SAMPLE_SURVEY_V2, "submission_id": sub_id},
+            )
+            self.assertEqual(ok_resp.status_code, 201)
+            ok_json = ok_resp.get_json()
+            self.assertEqual(ok_json["survey_version"], "2.0")
+            self.assertEqual(ok_json["language"], "hinglish")
+
+            dup_resp = self.client.post(
+                "/api/survey/responses",
+                json={**VALID_SAMPLE_SURVEY_V2, "submission_id": sub_id},
+            )
+            self.assertEqual(dup_resp.status_code, 409)
+            self.assertIn("Shukriya", dup_resp.get_json()["error"])
+
     def test_homepage_renders_survey_modal_and_footer_reopen_trigger_in_en_and_hi(self):
         with (
             patch("app.list_visual_modules", return_value=_mock_visuals()),
@@ -383,30 +571,43 @@ class WasteAwarenessSurveyWebTests(unittest.TestCase):
             self.assertIn('aria-modal="true"', en_html)
             self.assertIn('id="open-waste-survey-btn"', en_html)
             self.assertIn("Take Anonymous Survey", en_html)
-            self.assertIn("SMSI Waste Awareness Survey", en_html)
+            self.assertIn("SMSI Waste Awareness &amp; Public Opinion Survey", en_html)
+            self.assertIn("Choose Your Survey Language", en_html)
+            self.assertIn("Hinglish", en_html)
+            self.assertIn("हिन्दी", en_html)
+            self.assertIn("Your Opinion Matters", en_html)
+            self.assertIn('maxlength="500"', en_html)
+            self.assertIn("Review Your Answers Before Submitting", en_html)
             self.assertIn("Anonymous &amp; voluntary", en_html)
             self.assertIn("Skip Survey", en_html)
             self.assertIn("Previous", en_html)
-            self.assertIn("Next", en_html)
+            self.assertIn("Continue", en_html)
             self.assertIn("Submit Survey", en_html)
             self.assertEqual(en_html.count('class="survey-step-fieldset"'), 5)
             self.assertEqual(en_html.count("<script"), 1)
+            # Language selection screen must never pre-check a default language
+            lang_step_segment = en_html.split('id="survey-lang-step"')[1].split("</fieldset>")[0]
+            self.assertNotIn("checked", lang_step_segment)
 
-            # Verify versioned survey.js module URL serves cleanly
+            # Verify versioned survey.js and survey_v2.json URLs serve with immutable cache headers
             js_match = re.search(r'data-survey-url="(/static/js/survey\.js\?v=[0-9a-f]{10})"', en_html)
+            i18n_match = re.search(r'data-survey-i18n-url="(/static/data/survey_v2\.json\?v=[0-9a-f]{10})"', en_html)
             self.assertIsNotNone(js_match)
-            with self.client.get(js_match.group(1)) as js_resp:
-                self.assertEqual(js_resp.status_code, 200)
-                self.assertEqual(
-                    js_resp.headers.get("Cache-Control"),
-                    "public, max-age=31536000, immutable",
-                )
+            self.assertIsNotNone(i18n_match)
+            for versioned_asset in (js_match.group(1), i18n_match.group(1)):
+                with self.client.get(versioned_asset) as asset_resp:
+                    self.assertEqual(asset_resp.status_code, 200)
+                    self.assertEqual(
+                        asset_resp.headers.get("Cache-Control"),
+                        "public, max-age=31536000, immutable",
+                    )
 
-            # Switch to Hindi and confirm complete localized modal + footer link
+            # Switch site language to Hindi and confirm localized V2 survey markup
             self.client.post("/set-language", data={"lang": "hi", "next": "/"})
             hi_html = self.client.get("/").get_data(as_text=True)
             self.assertIn("गुमनाम सर्वेक्षण में भाग लें", hi_html)
-            self.assertIn("SMSI कचरा जागरूकता सर्वेक्षण", hi_html)
+            self.assertIn("SMSI कचरा जागरूकता और जनमत सर्वेक्षण", hi_html)
+            self.assertIn("आपकी राय महत्वपूर्ण है", hi_html)
             self.assertIn("गुमनाम और स्वैच्छिक", hi_html)
             self.assertIn("सर्वेक्षण छोड़ें", hi_html)
 
@@ -419,11 +620,12 @@ class WasteAwarenessSurveyWebTests(unittest.TestCase):
         survey_js = (PROJECT_ROOT / "static" / "js" / "survey.js").read_text(encoding="utf-8")
         main_js = (PROJECT_ROOT / "static" / "js" / "main.js").read_text(encoding="utf-8")
         combined_js = survey_js + "\n" + main_js
-        self.assertIn("smsi_waste_survey_v1", combined_js)
+        self.assertIn("smsi_waste_survey_v2", combined_js)
+        self.assertNotIn("navigator.language", combined_js)
         self.assertIn("submission_id", survey_js)
         self.assertIn("generateAnonymousSubmissionId", survey_js)
-        self.assertIn("survey_retry_btn", survey_js)
-        self.assertIn("survey_duplicate_notice", survey_js)
+        self.assertIn("applySurveyLanguage", survey_js)
+        self.assertIn("renderReviewSummary", survey_js)
         self.assertIn("bootSmsiClient", main_js)
         # ECMA-402 forbids combining dateStyle/timeStyle with timeZoneName; guard regression.
         self.assertNotIn('dateStyle: "medium"', main_js)

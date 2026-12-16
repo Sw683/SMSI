@@ -46,8 +46,16 @@ This guide explains how to connect the **SMSI Waste Awareness Survey** backend (
    https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>/edit
    ```
 4. Click **Share** on the Google Sheet, paste your Service Account's **`client_email`** (from inside the JSON key, ending in `.iam.gserviceaccount.com`), grant **Editor** permission, uncheck notification emails if desired, and click **Share**.
-5. **Columns**: Leave Row 1 blank (or pre-create matching headers). On the first successful write, SMSI automatically inserts the header row:
-   `submitted_at_utc | survey_version | language | q1_awareness | q2_segregation | q3_disposal | q4_special_waste | q5_circular_habits | submission_id`
+5. **Spreadsheet Schema & V1 -> V2 Non-Destructive Migration (`A:Q`)**:
+   - **Legacy V1 Columns (`A:I`)** (preserved identically for existing rows):
+     `submitted_at_utc | survey_version | language | q1_awareness | q2_segregation | q3_disposal | q4_special_waste | q5_circular_habits | submission_id`
+   - **New V2 Additive Columns (`J:Q`)**:
+     `v2_q1_household_segregation | v2_q2_collection_effectiveness | v2_q3_plastic_reduction | v2_q4_ewaste_awareness | v2_q5_reuse_recycle_frequency | opinion_biggest_problem | opinion_recommended_improvements | opinion_smsi_suggestions`
+   - V2 submissions populate `A:C` (`submitted_at_utc`, `"2.0"`, `en`/`hi`/`hinglish`), `I` (`submission_id`), and `J:Q`, leaving `D:H` empty so historical V1 rows are never mixed with V2 meanings.
+   - **Header initialization**:
+     - Blank tab: all 17 headers (`A1:Q1`) are added automatically on first submission.
+     - Existing V1 tab with empty `J1:Q1`: SMSI safely populates **only empty cells `J1:Q1`** on the first V2 write without modifying `A1:I1` or historical rows `2+`.
+     - If you already placed custom columns or notes inside `J1:Q1` manually, SMSI leaves Row 1 untouched—either verify `J1:Q1` headers manually or set `GOOGLE_SHEETS_SHEET_NAME=SurveyResponsesV2` to use a fresh tab.
 
 ---
 
