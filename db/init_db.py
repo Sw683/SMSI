@@ -19,6 +19,7 @@ from pymongo.database import Database
 from pymongo.errors import OperationFailure, WriteError
 
 from db.additional_modules_data import ADDITIONAL_MODULES, ADDITIONAL_MODULE_ORDER
+from db.community_schemas import COMMUNITY_COLLECTION_SPECS
 from db.connection import close_mongo_client, get_database
 from db.resources_data import VERIFIED_GLOBAL_RESOURCES
 from db.schemas import (
@@ -122,11 +123,21 @@ def ensure_indexes(
     """Create each configured index idempotently."""
     created_or_verified = []
     for spec in index_specs:
-        index_name = collection.create_index(
-            spec["keys"],
-            name=spec["name"],
-            unique=spec["unique"],
-        )
+        # Preserve the 2-keyword signature (name, unique) unless TTL options exist
+        # so existing mock-based tests stay compatible.
+        if "expireAfterSeconds" in spec:
+            index_name = collection.create_index(
+                spec["keys"],
+                name=spec["name"],
+                unique=spec["unique"],
+                expireAfterSeconds=spec["expireAfterSeconds"],
+            )
+        else:
+            index_name = collection.create_index(
+                spec["keys"],
+                name=spec["name"],
+                unique=spec["unique"],
+            )
         created_or_verified.append(index_name)
     return created_or_verified
 
@@ -350,11 +361,41 @@ def initialize_educational_database(
     }
 
 
+def ensure_community_database(database: Database | None = None) -> dict[str, Any]:
+    """
+    Idempotently initialize SMSI Community collections, strict $jsonSchema
+    validators, and unique/query/TTL indexes without seeding fake content or
+    exposing credentials.
+    """
+    target_db = database if database is not None else get_database()
+    collections_summary: dict[str, dict[str, Any]] = {}
+
+    for col_name, validator, index_specs in COMMUNITY_COLLECTION_SPECS:
+        collection, newly_created, validator_updated = ensure_collection_with_validator(
+            target_db,
+            col_name,
+            validator,
+        )
+        indexes = ensure_indexes(collection, index_specs)
+        collections_summary[col_name] = {
+            "newly_created": newly_created,
+            "validator_updated": validator_updated,
+            "indexes": indexes,
+            "total_documents": collection.count_documents({}),
+        }
+
+    return {
+        "database": target_db.name,
+        "collections": collections_summary,
+    }
+
+
 if __name__ == "__main__":
     summary = initialize_educational_database(seed_samples=True)
     visual_summary = ensure_visual_learning_modules()
     additional_summary = ensure_additional_educational_modules()
     resources_summary = ensure_global_resources()
+    community_summary = ensure_community_database()
 
     print("SMSI Educational & Global Resources Database Initialization")
     print("-----------------------------------------------------------")
@@ -368,4 +409,10 @@ if __name__ == "__main__":
     print(f"Visual summary     : {visual_summary}")
     print(f"Additional summary : {additional_summary}")
     print(f"Resources summary  : {resources_summary}")
+    print("Community collections:")
+    for name, info in community_summary["collections"].items():
+        print(
+            f"- {name}: created={info['newly_created']}, "
+            f"docs={info['total_documents']}, indexes={len(info['indexes'])}"
+        )
     close_mongo_client()

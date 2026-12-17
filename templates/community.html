@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t.community.heading }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="community-hero-band">
+    <div class="container">
+      <div class="community-hero-card">
+        <h1>{{ t.community.heading }}</h1>
+        <p class="community-tagline">{{ t.community.tagline }}</p>
+
+        <ul class="community-intro-list">
+          <li>
+            <strong>{{ t.community.intro_lines.share_label }}</strong>
+            {{ t.community.intro_lines.share_text }}
+          </li>
+          <li>
+            <strong>{{ t.community.intro_lines.discuss_label }}</strong>
+            {{ t.community.intro_lines.discuss_text }}
+          </li>
+          <li>
+            <strong>{{ t.community.intro_lines.improve_label }}</strong>
+            {{ t.community.intro_lines.improve_text }}
+          </li>
+        </ul>
+
+        <div class="actions-left mt-md">
+          <a href="{{ url_for('community.new_post') }}" class="btn btn-primary community-create-cta">
+            {{ t.community.nav_actions.create_post_btn }}
+          </a>
+          {% if community_user and community_user.role == 'admin' %}
+            <a href="{{ url_for('community.admin_dashboard') }}" class="btn btn-secondary">
+              {{ t.community.nav_actions.admin_btn }}
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section community-feed-section">
+    <div class="container">
+      {% include "partials/community_flash.html" %}
+
+      <div class="community-feed-header">
+        <h2>{{ t.community.filters.latest_heading }}</h2>
+
+        <form class="community-inline-filters" method="get" action="{{ url_for('community.feed') }}" role="search">
+          <input type="hidden" name="q" value="{{ filters.q }}" />
+
+          <label for="community-filter-cat" class="sr-only">{{ t.community.filters.category_label }}</label>
+          <select id="community-filter-cat" name="category" aria-label="{{ t.community.filters.category_label }}">
+            <option value="">{{ t.community.filters.all_categories }}</option>
+            {% for cat_key in community_categories %}
+              <option value="{{ cat_key }}" {% if filters.category == cat_key %}selected{% endif %}>
+                {{ t.community.categories.get(cat_key, cat_key) }}
+              </option>
+            {% endfor %}
+          </select>
+
+          <label for="community-filter-sort" class="sr-only">{{ t.community.filters.sort_label }}</label>
+          <select id="community-filter-sort" name="sort" aria-label="{{ t.community.filters.sort_label }}">
+            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>{{ t.community.filters.sort_newest }}</option>
+            <option value="top" {% if filters.sort == 'top' %}selected{% endif %}>{{ t.community.filters.sort_top }}</option>
+            <option value="discussed" {% if filters.sort == 'discussed' %}selected{% endif %}>{{ t.community.filters.sort_discussed }}</option>
+          </select>
+
+          <button type="submit" class="btn btn-dark btn-compact">{{ t.community.filters.apply_btn }}</button>
+          {% if filters.category or filters.q or filters.sort != 'newest' %}
+            <a href="{{ url_for('community.feed') }}" class="btn btn-outline btn-compact">{{ t.community.filters.reset_btn }}</a>
+          {% endif %}
+        </form>
+      </div>
+
+      {% if filter_error %}
+        <div class="callout-note mb-md">{{ filter_error }}</div>
+      {% endif %}
+
+      <div class="community-hub-grid{% if community_ads %} has-ads{% endif %}">
+        <div class="community-feed-col">
+          <p class="resource-count-text mb-sm">
+            {{ t.community.filters.count_template.replace('{shown}', (feed_data.posts | length) | string).replace('{total}', (feed_data.total) | string) }}
+          </p>
+
+          {% if db_error %}
+            <div class="card error-card">
+              <h2>{{ t.common.db_error_heading }}</h2>
+              <p>{{ db_error }}</p>
+            </div>
+          {% elif feed_data.posts %}
+            <div class="community-posts-list">
+              {% for post in feed_data.posts %}
+                <article class="card community-post-card">
+                  <div class="community-post-meta">
+                    <span class="community-avatar-dot" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                        <path d="M2 21c0-3 1.85-5.36 5.08-6" />
+                      </svg>
+                    </span>
+                    <span class="community-meta-author"><strong>{{ post.author_username }}</strong></span>
+                    <span class="community-meta-sep" aria-hidden="true">&bull;</span>
+                    <time
+                      class="utc-timestamp community-meta-time"
+                      data-utc="{{ post.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                    >
+                      {{ post.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    </time>
+                    <span class="pill-tag">{{ t.community.categories.get(post.category, post.category) }}</span>
+                    {% if post.country_code %}
+                      <span class="badge badge-live">{{ post.country_code }}</span>
+                    {% endif %}
+                  </div>
+
+                  <div class="community-post-body-row{% if post.images %} has-media{% endif %}">
+                    <div class="community-post-content">
+                      <h3 class="community-post-title">
+                        <a href="{{ url_for('community.post_detail', post_id=post.id) }}">{{ post.title }}</a>
+                      </h3>
+                      <p class="community-post-excerpt">{{ post.description | truncate(240) }}</p>
+                    </div>
+
+                    {% if post.images %}
+                      <div class="community-thumb-row">
+                        {% for img in post.images[:2] %}
+                          <a href="{{ url_for('community.post_detail', post_id=post.id) }}" class="community-thumb-link">
+                            <img
+                              src="{{ url_for('community.serve_media', file_id=img.file_id) }}"
+                              alt="{{ img.alt_text }}"
+                              width="{{ img.width }}"
+                              height="{{ img.height }}"
+                              class="community-thumb-img"
+                              loading="lazy"
+                            />
+                          </a>
+                        {% endfor %}
+                      </div>
+                    {% endif %}
+                  </div>
+
+                  <div class="community-post-footer">
+                    <div class="community-post-stats">
+                      <span class="community-stat-item">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M7 10v12" />
+                          <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+                        </svg>
+                        <span class="sr-only">{{ t.community.feed.good_label }}</span>
+                        <strong>{{ post.good_count }}</strong>
+                      </span>
+                      <span class="community-stat-item">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M17 14V2" />
+                          <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+                        </svg>
+                        <span class="sr-only">{{ t.community.feed.bad_label }}</span>
+                        <strong>{{ post.bad_count }}</strong>
+                      </span>
+                      <span class="community-stat-item">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                        </svg>
+                        <span class="sr-only">{{ t.community.feed.comments_label }}</span>
+                        <strong>{{ post.comment_count }}</strong>
+                      </span>
+                      {% if post.external_links %}
+                        <span class="chip">{{ t.community.feed.external_links_badge }}: <strong>{{ post.external_links | length }}</strong></span>
+                      {% endif %}
+                    </div>
+                    <a href="{{ url_for('community.post_detail', post_id=post.id) }}" class="edu-card-link">
+                      {{ t.community.feed.read_more_cta }}
+                    </a>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+
+            {% set total_pages = ((feed_data.total + feed_data.page_size - 1) // feed_data.page_size) if feed_data.page_size else 1 %}
+            {% if total_pages > 1 %}
+              <nav class="community-pagination actions-centered mt-md" aria-label="Pagination">
+                {% if feed_data.page > 1 %}
+                  <a
+                    class="btn btn-outline btn-compact"
+                    href="{{ url_for('community.feed', category=filters.category, q=filters.q, sort=filters.sort, page=feed_data.page - 1) }}"
+                  >&larr;</a>
+                {% endif %}
+                <span class="resource-count-text">{{ feed_data.page }} / {{ total_pages }}</span>
+                {% if feed_data.page < total_pages %}
+                  <a
+                    class="btn btn-outline btn-compact"
+                    href="{{ url_for('community.feed', category=filters.category, q=filters.q, sort=filters.sort, page=feed_data.page + 1) }}"
+                  >&rarr;</a>
+                {% endif %}
+              </nav>
+            {% endif %}
+          {% else %}
+            <div class="card callout-note">
+              <h2>{{ t.community.filters.empty_title }}</h2>
+              <p>{{ t.community.filters.empty_body }}</p>
+            </div>
+          {% endif %}
+        </div>
+
+        {% if community_ads %}
+          <aside id="community-ad-slot" class="community-ad-slot" aria-label="{{ t.community.feed.ad_rail_aria }}">
+            {% for ad in community_ads %}
+              <div class="card community-ad-card">{{ ad.html | default('') }}</div>
+            {% endfor %}
+          </aside>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{{ static_asset_url('js/community.js') }}" defer></script>
+{% endblock %}

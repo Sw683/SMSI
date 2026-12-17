@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t.community.auth.page_title }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero community-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('community.feed') }}">{{ t.community.breadcrumb_hub }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ t.community.breadcrumb_auth }}</span>
+      </nav>
+      <h1>{{ t.community.auth.heading }}</h1>
+      <p class="hero-subtitle">{{ t.community.auth.subtitle }}</p>
+
+      <div class="actions-left mt-sm">
+        <a href="{{ url_for('community.feed') }}" class="btn btn-primary">
+          {{ t.community.nav_actions.guest_continue_btn }}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      {% include "partials/community_flash.html" %}
+
+      <div class="community-auth-tabs mb-md">
+        <a
+          href="{{ url_for('community.login', next=next_url) }}"
+          class="btn {% if active_tab == 'login' %}btn-dark{% else %}btn-outline{% endif %}"
+        >
+          {{ t.community.auth.login_tab }}
+        </a>
+        <a
+          href="{{ url_for('community.register', next=next_url) }}"
+          class="btn {% if active_tab == 'register' %}btn-dark{% else %}btn-outline{% endif %}"
+        >
+          {{ t.community.auth.register_tab }}
+        </a>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="card">
+          {% if form_error %}
+            <div class="error-card card mb-sm" role="alert">
+              <p>{{ form_error }}</p>
+            </div>
+          {% endif %}
+
+          {% if active_tab == 'register' %}
+            <h2>{{ t.community.auth.register_tab }}</h2>
+            <form method="post" action="{{ url_for('community.register') }}" class="community-form">
+              <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+              <input type="hidden" name="next" value="{{ next_url }}" />
+
+              <div class="filter-field">
+                <label for="reg-username">{{ t.community.auth.username_label }}</label>
+                <input
+                  type="text"
+                  id="reg-username"
+                  name="username"
+                  value="{{ form_values.get('username', '') }}"
+                  minlength="3"
+                  maxlength="30"
+                  pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,29}"
+                  required
+                />
+                <small class="community-field-hint">{{ t.community.auth.username_hint }}</small>
+              </div>
+
+              <div class="filter-field">
+                <label for="reg-email">{{ t.community.auth.email_label }}</label>
+                <input
+                  type="email"
+                  id="reg-email"
+                  name="email"
+                  value="{{ form_values.get('email', '') }}"
+                  maxlength="254"
+                  required
+                />
+                <small class="community-field-hint">{{ t.community.auth.email_privacy_hint }}</small>
+              </div>
+
+              <div class="filter-field">
+                <label for="reg-password">{{ t.community.auth.password_label }}</label>
+                <input
+                  type="password"
+                  id="reg-password"
+                  name="password"
+                  minlength="8"
+                  maxlength="128"
+                  required
+                />
+                <small class="community-field-hint">{{ t.community.auth.password_hint }}</small>
+              </div>
+
+              <div class="filter-field">
+                <label for="reg-country">{{ t.community.auth.country_label }}</label>
+                <input
+                  type="text"
+                  id="reg-country"
+                  name="country_code"
+                  value="{{ form_values.get('country_code', '') }}"
+                  maxlength="2"
+                  placeholder="IN"
+                />
+                <small class="community-field-hint">{{ t.community.auth.country_hint }}</small>
+              </div>
+
+              <button type="submit" class="btn btn-dark">{{ t.community.auth.register_submit }}</button>
+            </form>
+          {% else %}
+            <h2>{{ t.community.auth.login_tab }}</h2>
+            <form method="post" action="{{ url_for('community.login') }}" class="community-form">
+              <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+              <input type="hidden" name="next" value="{{ next_url }}" />
+
+              <div class="filter-field">
+                <label for="login-email">{{ t.community.auth.email_label }}</label>
+                <input
+                  type="email"
+                  id="login-email"
+                  name="email"
+                  value="{{ form_values.get('email', '') }}"
+                  maxlength="254"
+                  required
+                />
+                <small class="community-field-hint">{{ t.community.auth.email_privacy_hint }}</small>
+              </div>
+
+              <div class="filter-field">
+                <label for="login-password">{{ t.community.auth.password_label }}</label>
+                <input
+                  type="password"
+                  id="login-password"
+                  name="password"
+                  maxlength="128"
+                  required
+                />
+              </div>
+
+              <button type="submit" class="btn btn-dark">{{ t.community.auth.login_submit }}</button>
+            </form>
+          {% endif %}
+        </div>
+
+        <aside class="card community-guest-card">
+          <h2>{{ t.community.auth.guest_card_heading }}</h2>
+          <p>{{ t.community.auth.guest_card_body }}</p>
+
+          <h3 class="mt-md">{{ t.community.auth.guest_perms_heading }}</h3>
+          <ul class="feature-list">
+            {% for perm in t.community.auth.guest_perms %}
+              <li>{{ perm }}</li>
+            {% endfor %}
+          </ul>
+
+          <h3 class="mt-md">{{ t.community.auth.member_perms_heading }}</h3>
+          <ul class="feature-list">
+            {% for perm in t.community.auth.member_perms %}
+              <li>{{ perm }}</li>
+            {% endfor %}
+          </ul>
+
+          <div class="mt-md">
+            <a href="{{ url_for('community.feed') }}" class="btn btn-outline">
+              {{ t.community.nav_actions.guest_continue_btn }}
+            </a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{{ static_asset_url('js/community.js') }}" defer></script>
+{% endblock %}

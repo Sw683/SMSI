@@ -19,3 +19,6 @@ gunicorn==27.0.1
 # google-auth & requests: Server-side OAuth2 service-account auth and Google Sheets API v4 HTTP transport.
 google-auth==2.63.7
 requests==2.34.2
+
+# Pillow: Server-side image validation, EXIF/GPS metadata stripping, and safe JPEG/PNG/WebP re-encoding.
+Pillow==13.0.0

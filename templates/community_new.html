@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t.community.new_post.page_title }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero community-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('community.feed') }}">{{ t.community.breadcrumb_hub }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ t.community.breadcrumb_new }}</span>
+      </nav>
+      <h1>{{ t.community.new_post.heading }}</h1>
+      <p class="hero-subtitle">{{ t.community.new_post.subtitle }}</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container article-container">
+      {% include "partials/community_flash.html" %}
+
+      <div class="callout-note mb-md">
+        {{ t.community.new_post.moderation_notice }}
+      </div>
+
+      {% if form_error %}
+        <div class="card error-card mb-md" role="alert">
+          <p>{{ form_error }}</p>
+        </div>
+      {% endif %}
+
+      <form
+        method="post"
+        action="{{ url_for('community.new_post') }}"
+        enctype="multipart/form-data"
+        class="card community-form"
+      >
+        <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+
+        <div class="filter-field">
+          <label for="post-title">{{ t.community.new_post.title_label }}</label>
+          <input
+            type="text"
+            id="post-title"
+            name="title"
+            value="{{ form_values.get('title', '') }}"
+            minlength="5"
+            maxlength="140"
+            required
+          />
+          <small class="community-field-hint">{{ t.community.new_post.title_hint }}</small>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="filter-field">
+            <label for="post-category">{{ t.community.new_post.category_label }}</label>
+            <select id="post-category" name="category" required>
+              <option value="">{{ t.community.new_post.category_placeholder }}</option>
+              {% for cat_key in community_categories %}
+                <option value="{{ cat_key }}" {% if form_values.get('category') == cat_key %}selected{% endif %}>
+                  {{ t.community.categories.get(cat_key, cat_key) }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="post-country">{{ t.community.new_post.country_label }}</label>
+            <input
+              type="text"
+              id="post-country"
+              name="country_code"
+              value="{{ form_values.get('country_code', '') }}"
+              maxlength="2"
+              placeholder="IN"
+            />
+          </div>
+        </div>
+
+        <div class="filter-field">
+          <label for="post-description">{{ t.community.new_post.description_label }}</label>
+          <textarea
+            id="post-description"
+            name="description"
+            rows="6"
+            minlength="20"
+            maxlength="4000"
+            required
+          >{{ form_values.get('description', '') }}</textarea>
+          <small class="community-field-hint">{{ t.community.new_post.description_hint }}</small>
+        </div>
+
+        <div class="filter-field">
+          <label for="community-image-input">{{ t.community.new_post.image_label }}</label>
+          <input
+            type="file"
+            id="community-image-input"
+            name="image"
+            accept="image/jpeg,image/png,image/webp"
+          />
+          <small class="community-field-hint">{{ t.community.new_post.image_hint }}</small>
+          <p id="community-image-feedback" class="community-field-hint" aria-live="polite"></p>
+        </div>
+
+        <div id="community-image-preview-wrap" class="community-image-preview" hidden>
+          <p class="community-field-hint"><strong>{{ t.community.new_post.preview_heading }}</strong></p>
+          <img id="community-image-preview-img" src="" alt="" class="community-preview-img" />
+        </div>
+
+        <div class="filter-field">
+          <label for="post-image-alt">{{ t.community.new_post.image_alt_label }}</label>
+          <input
+            type="text"
+            id="post-image-alt"
+            name="image_alt"
+            value="{{ form_values.get('image_alt', '') }}"
+            maxlength="200"
+          />
+          <small class="community-field-hint">{{ t.community.new_post.image_alt_hint }}</small>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="filter-field">
+            <label for="post-instagram">{{ t.community.new_post.instagram_label }}</label>
+            <input
+              type="url"
+              id="post-instagram"
+              name="instagram_url"
+              value="{{ form_values.get('instagram_url', '') }}"
+              placeholder="https://www.instagram.com/p/..."
+            />
+          </div>
+
+          <div class="filter-field">
+            <label for="post-youtube">{{ t.community.new_post.youtube_label }}</label>
+            <input
+              type="url"
+              id="post-youtube"
+              name="youtube_url"
+              value="{{ form_values.get('youtube_url', '') }}"
+              placeholder="https://www.youtube.com/watch?v=..."
+            />
+          </div>
+        </div>
+        <small class="community-field-hint">{{ t.community.new_post.links_hint }}</small>
+
+        <div class="actions-left mt-sm">
+          <button type="submit" class="btn btn-dark">{{ t.community.new_post.submit_btn }}</button>
+          <a href="{{ url_for('community.feed') }}" class="btn btn-outline">
+            {{ t.community.nav_actions.back_to_feed_btn }}
+          </a>
+        </div>
+      </form>
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{{ static_asset_url('js/community.js') }}" defer></script>
+{% endblock %}

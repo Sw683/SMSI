@@ -1,0 +1,861 @@
+"""
+routes/community.py - Flask Blueprint for SMSI Community (Phase 2).
+
+Serves public browsing, member registration/login, guest-safe reporting,
+authenticated post creation with GridFS image upload, Good/Bad feedback with
+mandatory explanations, comments/replies, and admin moderation workflows.
+"""
+
+from __future__ import annotations
+
+from urllib.parse import urlsplit
+
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from pymongo.errors import PyMongoError
+
+from db.community_schemas import (
+    COMMUNITY_REPORT_REASONS,
+    COMMUNITY_WASTE_CATEGORIES,
+)
+from db.connection import get_database
+from i18n.loader import get_translations
+from services.auth_service import (
+    AuthValidationError,
+    AuthenticationFailedError,
+    AuthorizationError,
+    CsrfValidationError,
+    RateLimitExceededError,
+    authenticate_community_user,
+    get_current_community_user,
+    get_or_create_csrf_token,
+    login_user_session,
+    logout_user_session,
+    register_community_user,
+    require_community_admin,
+    require_community_member,
+    validate_csrf_token,
+)
+from services.community_service import (
+    CommunityConflictError,
+    CommunityNotFoundError,
+    CommunityPermissionError,
+    CommunityValidationError,
+    add_community_comment,
+    create_community_post,
+    get_community_post_detail,
+    list_admin_moderation_queue,
+    list_approved_community_posts,
+    list_post_comments,
+    list_post_vote_reasons,
+    moderate_community_comment,
+    moderate_community_post,
+    read_community_image,
+    resolve_community_report,
+    submit_content_report,
+    submit_post_vote,
+    validate_external_links,
+)
+
+community_bp = Blueprint("community", __name__, url_prefix="/community")
+
+
+def _community_i18n_strings() -> dict:
+    """Resolve current request's i18n dictionary cleanly without duplicating app logic."""
+    supported = current_app.config["SUPPORTED_LANGUAGES"]
+    default_lang = current_app.config["DEFAULT_LANGUAGE"]
+    q_lang = request.args.get("lang", "").strip().lower()
+    s_lang = str(session.get("lang", "")).strip().lower()
+    chosen = q_lang if q_lang in supported else (s_lang if s_lang in supported else default_lang)
+    return get_translations(
+        requested_lang=chosen,
+        supported_languages=supported,
+        default_lang=default_lang,
+    )["strings"]
+
+
+def _get_client_ip() -> str:
+    return (request.remote_addr or "").strip() or "unknown"
+
+
+def _safe_next_url(raw_next: str | None, fallback: str) -> str:
+    cleaned = (raw_next or "").strip()
+    if not cleaned.startswith("/") or cleaned.startswith("//"):
+        return fallback
+    parsed = urlsplit(cleaned)
+    if parsed.scheme or parsed.netloc:
+        return fallback
+    return cleaned
+
+
+def _verify_csrf_or_403() -> None:
+    token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
+    try:
+        validate_csrf_token(session, token)
+    except CsrfValidationError:
+        abort(403)
+
+
+def _render_error_page(title: str, message: str, status_code: int):
+    return (
+        render_template(
+            "404.html",
+            error_title=title,
+            error_message=message,
+        ),
+        status_code,
+    )
+
+
+def _group_comments_with_replies(flat_comments: list[dict]) -> list[dict]:
+    """Attach 1-level replies under parent comments for clean template rendering."""
+    roots: list[dict] = []
+    by_id: dict[str, dict] = {}
+    for item in flat_comments:
+        enriched = dict(item)
+        enriched["replies"] = []
+        by_id[enriched["id"]] = enriched
+        if not enriched.get("parent_comment_id"):
+            roots.append(enriched)
+
+    for item in flat_comments:
+        parent_id = item.get("parent_comment_id")
+        if parent_id and parent_id in by_id:
+            by_id[parent_id]["replies"].append(by_id[item["id"]])
+    return roots
+
+
+@community_bp.context_processor
+def inject_community_context():
+    """
+    Inject authenticated member/admin identity, CSRF token, and category lists
+    exclusively on Community routes (no DB query runs on homepage/education routes).
+    """
+    viewer = None
+    try:
+        viewer = get_current_community_user(get_database(), session)
+    except (PyMongoError, ValueError):
+        viewer = None
+
+    return {
+        "community_user": viewer,
+        "community_csrf_token": get_or_create_csrf_token(session),
+        "community_categories": COMMUNITY_WASTE_CATEGORIES,
+        "community_report_reasons": COMMUNITY_REPORT_REASONS,
+        "community_ads": [],
+    }
+
+
+@community_bp.route("", methods=["GET"])
+def feed():
+    """Render public SMSI Community hub with approved posts, filters, and future ad rail."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    category = request.args.get("category", "").strip().lower()
+    keyword = request.args.get("q", "").strip()
+    sort = request.args.get("sort", "newest").strip().lower()
+    if sort not in ("newest", "top", "discussed"):
+        sort = "newest"
+    try:
+        page = max(1, int(request.args.get("page", "1") or "1"))
+    except ValueError:
+        page = 1
+
+    feed_data = {"posts": [], "total": 0, "page": page, "page_size": 12}
+    db_error = None
+    filter_error = None
+
+    try:
+        feed_data = list_approved_community_posts(
+            get_database(),
+            category=category,
+            keyword=keyword,
+            sort=sort,
+            page=page,
+            page_size=12,
+        )
+    except CommunityValidationError as exc:
+        filter_error = str(exc)
+        category = ""
+        try:
+            feed_data = list_approved_community_posts(
+                get_database(), category="", keyword=keyword, sort=sort, page=1, page_size=12
+            )
+        except (PyMongoError, ValueError):
+            db_error = c_i18n["errors"]["db_unavailable"]
+    except (PyMongoError, ValueError):
+        db_error = c_i18n["errors"]["db_unavailable"]
+
+    return render_template(
+        "community.html",
+        feed_data=feed_data,
+        filters={"category": category, "q": keyword, "sort": sort},
+        db_error=db_error,
+        filter_error=filter_error,
+    )
+
+
+@community_bp.route("/auth/register", methods=["GET", "POST"])
+def register():
+    """Register a standard Community member (private email, public username)."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+    next_url = _safe_next_url(
+        request.values.get("next"), fallback=url_for("community.feed")
+    )
+
+    if request.method == "GET":
+        return render_template(
+            "community_auth.html",
+            active_tab="register",
+            next_url=next_url,
+            form_error=None,
+            form_values={},
+        )
+
+    _verify_csrf_or_403()
+    username = request.form.get("username", "").strip()
+    email = request.form.get("email", "").strip()
+    password = request.form.get("password", "")
+    country_code = request.form.get("country_code", "").strip() or None
+
+    try:
+        db = get_database()
+        user = register_community_user(
+            db,
+            username=username,
+            email=email,
+            password=password,
+            country_code=country_code,
+        )
+        login_user_session(session, user)
+        flash(c_i18n["flash"]["registered"].format(username=user["username"]), "success")
+        return redirect(next_url, code=302)
+    except AuthValidationError as exc:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="register",
+                next_url=next_url,
+                form_error=str(exc),
+                form_values={
+                    "username": username,
+                    "email": email,
+                    "country_code": country_code or "",
+                },
+            ),
+            400,
+        )
+    except (PyMongoError, ValueError):
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="register",
+                next_url=next_url,
+                form_error=c_i18n["errors"]["db_unavailable"],
+                form_values={"username": username, "email": email},
+            ),
+            503,
+        )
+
+
+@community_bp.route("/auth/login", methods=["GET", "POST"])
+def login():
+    """Authenticate an existing active Community member or administrator."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+    next_url = _safe_next_url(
+        request.values.get("next"), fallback=url_for("community.feed")
+    )
+
+    if request.method == "GET":
+        return render_template(
+            "community_auth.html",
+            active_tab="login",
+            next_url=next_url,
+            form_error=None,
+            form_values={},
+        )
+
+    _verify_csrf_or_403()
+    email = request.form.get("email", "").strip()
+    password = request.form.get("password", "")
+
+    try:
+        user = authenticate_community_user(
+            get_database(),
+            email=email,
+            password=password,
+            client_ip=_get_client_ip(),
+            app_config=current_app.config,
+        )
+        login_user_session(session, user)
+        flash(c_i18n["flash"]["logged_in"].format(username=user["username"]), "success")
+        return redirect(next_url, code=302)
+    except RateLimitExceededError as exc:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                next_url=next_url,
+                form_error=str(exc),
+                form_values={"email": email},
+            ),
+            429,
+        )
+    except AuthenticationFailedError as exc:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                next_url=next_url,
+                form_error=str(exc),
+                form_values={"email": email},
+            ),
+            401,
+        )
+    except (PyMongoError, ValueError):
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                next_url=next_url,
+                form_error=c_i18n["errors"]["db_unavailable"],
+                form_values={"email": email},
+            ),
+            503,
+        )
+
+
+@community_bp.route("/auth/logout", methods=["POST"])
+def logout():
+    """Log out active Community account cleanly while keeping language choice."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    logout_user_session(session)
+    flash(t_strings["community"]["flash"]["logged_out"], "info")
+    return redirect(url_for("community.feed"), code=302)
+
+
+@community_bp.route("/new", methods=["GET", "POST"])
+def new_post():
+    """Render and submit a new waste-management post (authenticated members only)."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    try:
+        db = get_database()
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    if request.method == "GET":
+        try:
+            require_community_member(db, session)
+        except AuthorizationError:
+            flash(c_i18n["flash"]["login_required_post"], "info")
+            return redirect(url_for("community.login", next=url_for("community.new_post")), code=302)
+
+        return render_template(
+            "community_new.html",
+            form_error=None,
+            form_values={},
+        )
+
+    _verify_csrf_or_403()
+    try:
+        member = require_community_member(db, session)
+    except AuthorizationError:
+        return _render_error_page(
+            c_i18n["errors"]["auth_required_title"],
+            c_i18n["errors"]["auth_required_post"],
+            401,
+        )
+
+    title = request.form.get("title", "")
+    description = request.form.get("description", "")
+    category = request.form.get("category", "").strip().lower()
+    country_code = request.form.get("country_code", "").strip() or None
+    image_alt = request.form.get("image_alt", "").strip()
+    instagram_url = request.form.get("instagram_url", "").strip()
+    youtube_url = request.form.get("youtube_url", "").strip()
+
+    form_values = {
+        "title": title,
+        "description": description,
+        "category": category,
+        "country_code": country_code or "",
+        "image_alt": image_alt,
+        "instagram_url": instagram_url,
+        "youtube_url": youtube_url,
+    }
+
+    try:
+        external_links: list[str] = []
+        if instagram_url:
+            parsed_ig = validate_external_links([instagram_url])
+            if not parsed_ig or parsed_ig[0]["platform"] != "instagram":
+                raise CommunityValidationError(c_i18n["errors"]["instagram_url_mismatch"])
+            external_links.append(instagram_url)
+        if youtube_url:
+            parsed_yt = validate_external_links([youtube_url])
+            if not parsed_yt or parsed_yt[0]["platform"] != "youtube":
+                raise CommunityValidationError(c_i18n["errors"]["youtube_url_mismatch"])
+            external_links.append(youtube_url)
+
+        uploaded_files = []
+        image_file = request.files.get("image")
+        if image_file and (image_file.filename or "").strip():
+            max_raw = int(current_app.config.get("COMMUNITY_MAX_RAW_IMAGE_BYTES", 8 * 1024 * 1024))
+            image_file.stream.seek(0)
+            raw_bytes = image_file.stream.read(max_raw + 1)
+            if len(raw_bytes) > max_raw:
+                raise CommunityValidationError(c_i18n["errors"]["image_too_large"])
+            uploaded_files.append(
+                {
+                    "bytes": raw_bytes,
+                    "filename": image_file.filename,
+                    "content_type": image_file.mimetype or "",
+                    "alt_text": image_alt or title or "Community waste-management visual",
+                }
+            )
+
+        created_post = create_community_post(
+            db,
+            author_user=member,
+            title=title,
+            description=description,
+            category=category,
+            country_code=country_code,
+            uploaded_files=uploaded_files,
+            external_links=external_links,
+            app_config=current_app.config,
+        )
+        flash(c_i18n["flash"]["post_pending_review"], "success")
+        return redirect(
+            url_for("community.post_detail", post_id=created_post["id"], submitted="1"),
+            code=302,
+        )
+    except (CommunityValidationError, CommunityPermissionError) as exc:
+        return (
+            render_template(
+                "community_new.html",
+                form_error=str(exc),
+                form_values=form_values,
+            ),
+            400,
+        )
+    except (PyMongoError, ValueError):
+        return (
+            render_template(
+                "community_new.html",
+                form_error=c_i18n["errors"]["db_unavailable"],
+                form_values=form_values,
+            ),
+            503,
+        )
+
+
+@community_bp.route("/posts/<string:post_id>", methods=["GET"])
+def post_detail(post_id: str):
+    """Display one approved post (or author/admin pending preview) with discussion & feedback."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+    submitted_flag = request.args.get("submitted", "") == "1"
+
+    try:
+        db = get_database()
+        viewer = get_current_community_user(db, session)
+        post = get_community_post_detail(db, post_id, viewer_user=viewer)
+        comments = []
+        vote_data = {"good_count": post["good_count"], "bad_count": post["bad_count"], "reasons": []}
+        if post["moderation_status"] == "approved":
+            comments = _group_comments_with_replies(list_post_comments(db, post_id))
+            vote_data = list_post_vote_reasons(db, post_id)
+    except CommunityNotFoundError:
+        return _render_error_page(
+            c_i18n["errors"]["post_not_found_title"],
+            c_i18n["errors"]["post_not_found_message"],
+            404,
+        )
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    return render_template(
+        "community_post.html",
+        post=post,
+        comments=comments,
+        vote_data=vote_data,
+        submitted_flag=submitted_flag,
+    )
+
+
+@community_bp.route("/posts/<string:post_id>/vote", methods=["POST"])
+def vote_post(post_id: str):
+    """Submit or update a logged-in member's Good/Bad vote with mandatory reason."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    try:
+        db = get_database()
+        member = require_community_member(db, session)
+    except AuthorizationError:
+        return _render_error_page(
+            c_i18n["errors"]["auth_required_title"],
+            c_i18n["errors"]["auth_required_vote"],
+            401,
+        )
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    vote_choice = request.form.get("vote", "").strip().lower()
+    reason = request.form.get("reason", "")
+
+    try:
+        submit_post_vote(
+            db,
+            post_id=post_id,
+            voter_user=member,
+            vote=vote_choice,
+            reason=reason,
+        )
+        flash(c_i18n["flash"]["vote_saved"], "success")
+    except CommunityNotFoundError:
+        return _render_error_page(
+            c_i18n["errors"]["post_not_found_title"],
+            c_i18n["errors"]["post_not_found_message"],
+            404,
+        )
+    except (CommunityValidationError, CommunityPermissionError) as exc:
+        flash(str(exc), "error")
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+
+    return redirect(url_for("community.post_detail", post_id=post_id) + "#feedback", code=302)
+
+
+@community_bp.route("/posts/<string:post_id>/comments", methods=["POST"])
+def comment_post(post_id: str):
+    """Publish a validated member comment or 1-level reply on an approved post."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    try:
+        db = get_database()
+        member = require_community_member(db, session)
+    except AuthorizationError:
+        return _render_error_page(
+            c_i18n["errors"]["auth_required_title"],
+            c_i18n["errors"]["auth_required_comment"],
+            401,
+        )
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    body = request.form.get("body", "")
+    parent_comment_id = request.form.get("parent_comment_id", "").strip() or None
+
+    try:
+        add_community_comment(
+            db,
+            post_id=post_id,
+            author_user=member,
+            body=body,
+            parent_comment_id=parent_comment_id,
+        )
+        flash(c_i18n["flash"]["comment_posted"], "success")
+    except CommunityNotFoundError:
+        return _render_error_page(
+            c_i18n["errors"]["post_not_found_title"],
+            c_i18n["errors"]["post_not_found_message"],
+            404,
+        )
+    except (CommunityValidationError, CommunityPermissionError) as exc:
+        flash(str(exc), "error")
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+
+    return redirect(url_for("community.post_detail", post_id=post_id) + "#comments", code=302)
+
+
+@community_bp.route("/report", methods=["POST"])
+def submit_report():
+    """Submit a member or privacy-safe rate-limited guest report for admin review."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    target_type = request.form.get("target_type", "").strip().lower()
+    target_id = request.form.get("target_id", "").strip()
+    reason_category = request.form.get("reason_category", "").strip().lower()
+    details = request.form.get("details", "").strip()
+    fallback_post_id = request.form.get("post_id", "").strip()
+    redirect_target = (
+        url_for("community.post_detail", post_id=fallback_post_id)
+        if fallback_post_id
+        else url_for("community.feed")
+    )
+
+    try:
+        db = get_database()
+        viewer = get_current_community_user(db, session)
+        submit_content_report(
+            db,
+            target_type=target_type,
+            target_id=target_id,
+            reason_category=reason_category,
+            details=details,
+            viewer_user=viewer,
+            client_ip=_get_client_ip(),
+            app_config=current_app.config,
+        )
+        flash(c_i18n["flash"]["report_submitted"], "success")
+        return redirect(redirect_target, code=302)
+    except RateLimitExceededError as exc:
+        return _render_error_page(
+            c_i18n["errors"]["rate_limited_title"],
+            str(exc),
+            429,
+        )
+    except CommunityConflictError as exc:
+        flash(str(exc), "warning")
+        return redirect(redirect_target, code=302)
+    except CommunityNotFoundError:
+        return _render_error_page(
+            c_i18n["errors"]["post_not_found_title"],
+            c_i18n["errors"]["report_target_not_found"],
+            404,
+        )
+    except CommunityValidationError as exc:
+        flash(str(exc), "error")
+        return redirect(redirect_target, code=302)
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+
+@community_bp.route("/media/<string:file_id>", methods=["GET"])
+def serve_media(file_id: str):
+    """Serve sanitized GridFS images strictly when authorized (approved post or author/admin)."""
+    try:
+        db = get_database()
+        viewer = get_current_community_user(db, session)
+        img_bytes, content_type, _metadata = read_community_image(
+            db, file_id, viewer_user=viewer
+        )
+    except CommunityPermissionError:
+        abort(403)
+    except CommunityNotFoundError:
+        abort(404)
+    except (PyMongoError, ValueError):
+        abort(503)
+
+    response = Response(img_bytes, mimetype=content_type)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Disposition"] = "inline"
+    response.headers["Cache-Control"] = "private, max-age=60"
+    return response
+
+
+@community_bp.route("/admin", methods=["GET"])
+def admin_dashboard():
+    """Admin-only moderation queue for pending posts and reported content."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    try:
+        db = get_database()
+        admin_user = require_community_admin(db, session)
+        queue = list_admin_moderation_queue(db, admin_user=admin_user)
+    except (AuthorizationError, CommunityPermissionError):
+        return _render_error_page(
+            c_i18n["errors"]["admin_forbidden_title"],
+            c_i18n["errors"]["admin_forbidden_message"],
+            403,
+        )
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    return render_template("community_admin.html", queue=queue)
+
+
+@community_bp.route("/admin/posts/<string:post_id>/moderate", methods=["POST"])
+def admin_moderate_post(post_id: str):
+    """Approve, reject, or remove a Community post (admin only + CSRF protected)."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    try:
+        db = get_database()
+        admin_user = require_community_admin(db, session)
+    except AuthorizationError:
+        return _render_error_page(
+            c_i18n["errors"]["admin_forbidden_title"],
+            c_i18n["errors"]["admin_forbidden_message"],
+            403,
+        )
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    decision = request.form.get("decision", "").strip().lower()
+    note = request.form.get("moderation_note", "").strip()
+
+    try:
+        moderate_community_post(
+            db,
+            post_id=post_id,
+            admin_user=admin_user,
+            decision=decision,
+            note=note,
+        )
+        flash(c_i18n["flash"]["moderation_saved"], "success")
+    except CommunityNotFoundError:
+        return _render_error_page(
+            c_i18n["errors"]["post_not_found_title"],
+            c_i18n["errors"]["post_not_found_message"],
+            404,
+        )
+    except CommunityValidationError as exc:
+        flash(str(exc), "error")
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+
+    return redirect(url_for("community.admin_dashboard"), code=302)
+
+
+@community_bp.route("/admin/comments/<string:comment_id>/moderate", methods=["POST"])
+def admin_moderate_comment(comment_id: str):
+    """Approve or remove a Community comment/reply (admin only + CSRF protected)."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    try:
+        db = get_database()
+        admin_user = require_community_admin(db, session)
+    except AuthorizationError:
+        return _render_error_page(
+            c_i18n["errors"]["admin_forbidden_title"],
+            c_i18n["errors"]["admin_forbidden_message"],
+            403,
+        )
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    decision = request.form.get("decision", "").strip().lower()
+    note = request.form.get("moderation_note", "").strip()
+
+    try:
+        moderate_community_comment(
+            db,
+            comment_id=comment_id,
+            admin_user=admin_user,
+            decision=decision,
+            note=note,
+        )
+        flash(c_i18n["flash"]["moderation_saved"], "success")
+    except CommunityNotFoundError:
+        return _render_error_page(
+            c_i18n["errors"]["post_not_found_title"],
+            c_i18n["errors"]["report_target_not_found"],
+            404,
+        )
+    except CommunityValidationError as exc:
+        flash(str(exc), "error")
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+
+    return redirect(url_for("community.admin_dashboard"), code=302)
+
+
+@community_bp.route("/admin/reports/<string:report_id>/resolve", methods=["POST"])
+def admin_resolve_report(report_id: str):
+    """Resolve an open post/comment report (admin only + CSRF protected)."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+
+    try:
+        db = get_database()
+        admin_user = require_community_admin(db, session)
+    except AuthorizationError:
+        return _render_error_page(
+            c_i18n["errors"]["admin_forbidden_title"],
+            c_i18n["errors"]["admin_forbidden_message"],
+            403,
+        )
+    except (PyMongoError, ValueError):
+        return _render_error_page(
+            t_strings["pages"]["errors"]["db_unavailable_title"],
+            c_i18n["errors"]["db_unavailable"],
+            503,
+        )
+
+    action = request.form.get("action", "").strip().lower()
+    note = request.form.get("resolution_note", "").strip()
+
+    try:
+        resolve_community_report(
+            db,
+            report_id=report_id,
+            admin_user=admin_user,
+            action=action,
+            note=note,
+        )
+        flash(c_i18n["flash"]["report_resolved"], "success")
+    except CommunityNotFoundError:
+        return _render_error_page(
+            c_i18n["errors"]["post_not_found_title"],
+            c_i18n["errors"]["report_target_not_found"],
+            404,
+        )
+    except CommunityValidationError as exc:
+        flash(str(exc), "error")
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+
+    return redirect(url_for("community.admin_dashboard"), code=302)

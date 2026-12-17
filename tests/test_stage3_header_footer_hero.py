@@ -55,12 +55,17 @@ class Stage3HeaderFooterHeroTests(unittest.TestCase):
         html = resp.get_data(as_text=True)
         self.assertEqual(resp.status_code, 200)
 
-        # Header masthead + language selector + mobile menu button
+        # Sidebar + top toolbar + language selector + hamburger/collapse button + auth buttons
+        self.assertIn('id="site-sidebar"', html)
         self.assertIn("header-masthead", html)
+        self.assertIn("top-toolbar", html)
         self.assertIn("Global Waste Research Foundation", html)
+        self.assertIn('id="toolbar-search-input"', html)
         self.assertIn('id="lang-select"', html)
         self.assertIn('id="nav-toggle"', html)
         self.assertIn('id="primary-nav"', html)
+        self.assertIn('href="/community/auth/login"', html)
+        self.assertIn('href="/community/auth/register"', html)
 
         # Centered scientific journal homepage hero + 2 CTAs + SVG circular-economy diagram
         self.assertIn("Building a Sustainable Future", html)
@@ -137,6 +142,97 @@ class Stage3HeaderFooterHeroTests(unittest.TestCase):
                 html = resp.get_data(as_text=True)
                 self.assertIn("header-masthead", html)
                 self.assertIn("footer-colophon", html)
+
+    def test_header_nav_excludes_country_guides_and_global_ideas_while_sections_remain(self):
+        with (
+            patch("app.list_visual_modules", return_value=_mock_visuals()),
+            patch("app.list_additional_modules", return_value=_mock_additional()),
+        ):
+            en_html = self.client.get("/").get_data(as_text=True)
+            self.client.post("/set-language", data={"lang": "hi", "next": "/"})
+            hi_html = self.client.get("/").get_data(as_text=True)
+
+        for html_doc in (en_html, hi_html):
+            header_nav = html_doc.split('<nav id="primary-nav"')[1].split("</nav>")[0]
+            expected_hrefs = [
+                'href="/"',
+                'href="/waste-to-business"',
+                'href="/education"',
+                'href="/resources"',
+                'href="/community"',
+                'href="/#education"',
+                'href="/#support"',
+            ]
+            last_pos = -1
+            for href in expected_hrefs:
+                pos = header_nav.find(href)
+                self.assertNotEqual(pos, -1, msg=f"Missing sidebar link: {href}")
+                self.assertGreater(pos, last_pos, msg=f"Sidebar link out of order: {href}")
+                last_pos = pos
+
+            self.assertNotIn("#countries", header_nav)
+            self.assertNotIn("#ideas", header_nav)
+            self.assertNotIn("Country Guides", header_nav)
+            self.assertNotIn("Global Ideas", header_nav)
+            self.assertNotIn("देश मार्गदर्शिकाएँ", header_nav)
+            self.assertNotIn("वैश्विक विचार", header_nav)
+
+            # Active highlight on Home and mission statement pinned inside sidebar footer
+            self.assertIn('class="is-active"', header_nav)
+            self.assertIn('aria-current="page"', header_nav)
+            sidebar_footer = html_doc.split('class="sidebar-footer"')[1].split("</aside>")[0]
+            self.assertTrue(sidebar_footer.strip())
+
+            # Mobile toggle controls and homepage target sections/footer links must stay intact.
+            self.assertIn('aria-controls="primary-nav"', html_doc)
+            self.assertIn('<section id="countries"', html_doc)
+            self.assertIn('<section id="ideas"', html_doc)
+            self.assertIn('class="footer-quick-nav"', html_doc)
+
+        en_nav = en_html.split('<nav id="primary-nav"')[1].split("</nav>")[0]
+        for label in (
+            "Home",
+            "Waste to Business",
+            "Visual Modules",
+            "Global Resources",
+            "Community",
+            "Global Education",
+            "Open Access &amp; Support",
+        ):
+            self.assertIn(label, en_nav)
+
+        self.assertIn("Country Waste Guides", en_html.split('class="footer-quick-nav"')[1].split("</nav>")[0])
+
+    def test_mobile_responsive_breakpoints_and_header_hero_rules(self):
+        css = STYLES_PATH.read_text(encoding="utf-8")
+        for breakpoint in (
+            "@media (max-width: 860px)",
+            "@media (max-width: 768px)",
+            "@media (max-width: 600px)",
+            "@media (max-width: 480px)",
+            "@media (max-width: 360px)",
+        ):
+            self.assertIn(breakpoint, css)
+
+        self.assertIn("body.sidebar-collapsed .app-shell", css)
+        self.assertIn("appearance: none;", css)
+        mobile_css = css.split("@media (max-width: 600px)")[1]
+        self.assertIn("line-clamp: 2;", mobile_css)
+        self.assertIn("clamp(2.125rem, 8.8vw, 2.375rem)", mobile_css)
+        self.assertIn("min-height: 44px;", mobile_css)
+        self.assertIn("width: 132px;", mobile_css)
+        self.assertIn("width: 128px;", mobile_css)
+        self.assertIn("width: 126px;", mobile_css)
+        self.assertNotIn("max-width: 102px;", mobile_css)
+        self.assertNotIn("max-width: 94px;", mobile_css)
+        self.assertIn(".pillars-grid", css.split("@media (max-width: 768px)")[1])
+        self.assertIn(".countries-compact-grid", css.split("@media (max-width: 768px)")[1])
+
+        js_path = STYLES_PATH.parent.parent / "js" / "main.js"
+        js_text = js_path.read_text(encoding="utf-8")
+        self.assertIn("closeDrawer", js_text)
+        self.assertIn("smsi_sidebar_collapsed_v1", js_text)
+        self.assertIn('event.key === "Escape"', js_text)
 
 
 if __name__ == "__main__":

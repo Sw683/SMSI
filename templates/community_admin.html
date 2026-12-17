@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t.community.admin.page_title }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero community-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('community.feed') }}">{{ t.community.breadcrumb_hub }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ t.community.breadcrumb_admin }}</span>
+      </nav>
+      <h1>{{ t.community.admin.heading }}</h1>
+      <p class="hero-subtitle">{{ t.community.admin.subtitle }}</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container article-container">
+      {% include "partials/community_flash.html" %}
+
+      <div class="actions-left mb-md">
+        <a href="{{ url_for('community.feed') }}" class="btn btn-outline btn-compact">
+          {{ t.community.nav_actions.back_to_feed_btn }}
+        </a>
+      </div>
+
+      <!-- Pending Posts Moderation Queue -->
+      <section class="mb-lg" aria-labelledby="admin-pending-heading">
+        <h2 id="admin-pending-heading">{{ t.community.admin.pending_posts_heading }} ({{ queue.pending_posts | length }})</h2>
+
+        {% if queue.pending_posts %}
+          <div class="community-posts-list mt-sm">
+            {% for post in queue.pending_posts %}
+              <article class="card community-post-card">
+                <div class="community-post-meta">
+                  <span class="badge badge-planned">{{ post.moderation_status }}</span>
+                  <span class="pill-tag">{{ t.community.categories.get(post.category, post.category) }}</span>
+                  <strong>{{ post.author_username }}</strong>
+                  <span>{{ t.community.admin.submitted_label }}</span>
+                  <time
+                    class="utc-timestamp community-meta-time"
+                    data-utc="{{ post.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                  >
+                    {{ post.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                  </time>
+                </div>
+
+                <h3>{{ post.title }}</h3>
+                <p>{{ post.description }}</p>
+
+                {% if post.images %}
+                  <div class="community-thumb-row mt-xs">
+                    {% for img in post.images %}
+                      <img
+                        src="{{ url_for('community.serve_media', file_id=img.file_id) }}"
+                        alt="{{ img.alt_text }}"
+                        width="{{ img.width }}"
+                        height="{{ img.height }}"
+                        class="community-thumb-img"
+                        loading="lazy"
+                      />
+                    {% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if post.external_links %}
+                  <div class="actions-left mt-xs">
+                    {% for ext in post.external_links %}
+                      <a href="{{ ext.url }}" target="_blank" rel="noopener noreferrer ugc" class="btn btn-outline btn-compact">
+                        {{ ext.platform | capitalize }} ↗
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('community.admin_moderate_post', post_id=post.id) }}" class="community-form mt-sm">
+                  <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+                  <div class="filter-field">
+                    <label for="mod-post-note-{{ post.id }}">{{ t.community.admin.note_label }}</label>
+                    <input type="text" id="mod-post-note-{{ post.id }}" name="moderation_note" maxlength="500" />
+                  </div>
+                  <div class="actions-left">
+                    <button type="submit" name="decision" value="approved" class="btn btn-dark btn-compact">
+                      {{ t.community.admin.approve_btn }}
+                    </button>
+                    <button type="submit" name="decision" value="rejected" class="btn btn-outline btn-compact">
+                      {{ t.community.admin.reject_btn }}
+                    </button>
+                  </div>
+                </form>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="callout-note mt-sm">{{ t.community.admin.no_pending_posts }}</p>
+        {% endif %}
+      </section>
+
+      <!-- Open Reports Queue (Posts & Comments) -->
+      <section aria-labelledby="admin-reports-heading">
+        <h2 id="admin-reports-heading">{{ t.community.admin.open_reports_heading }} ({{ queue.open_reports | length }})</h2>
+
+        {% if queue.open_reports %}
+          <div class="community-posts-list mt-sm">
+            {% for rep in queue.open_reports %}
+              <article class="card">
+                <div class="community-post-meta">
+                  <span class="badge badge-planned">
+                    {{ t.community.admin.target_type_post if rep.target_type == 'post' else t.community.admin.target_type_comment }}
+                  </span>
+                  <span class="pill-tag">{{ t.community.report_reasons.get(rep.reason_category, rep.reason_category) }}</span>
+                  <span class="chip">
+                    {{ t.community.admin.guest_reporter_badge if rep.reporter_is_guest else t.community.admin.member_reporter_badge }}
+                  </span>
+                  <span>{{ t.community.admin.reported_at_label }}</span>
+                  <time
+                    class="utc-timestamp community-meta-time"
+                    data-utc="{{ rep.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                  >
+                    {{ rep.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                  </time>
+                </div>
+
+                {% if rep.details %}
+                  <p class="mt-xs"><strong>{{ t.community.detail.report_details_label }}:</strong> {{ rep.details }}</p>
+                {% endif %}
+
+                {% if rep.target_preview %}
+                  <div class="callout-note mt-xs">
+                    {% if rep.target_type == 'post' %}
+                      <strong>{{ t.community.admin.post_preview_label }} ({{ rep.target_preview.author_username }}):</strong>
+                      {{ rep.target_preview.title }}
+                    {% else %}
+                      <strong>{{ t.community.admin.comment_preview_label }} ({{ rep.target_preview.author_username }}):</strong>
+                      {{ rep.target_preview.body }}
+                    {% endif %}
+                  </div>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('community.admin_resolve_report', report_id=rep.id) }}" class="community-form mt-sm">
+                  <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+                  <div class="filter-field">
+                    <label for="mod-report-note-{{ rep.id }}">{{ t.community.admin.note_label }}</label>
+                    <input type="text" id="mod-report-note-{{ rep.id }}" name="resolution_note" maxlength="500" />
+                  </div>
+                  <div class="actions-left">
+                    <button type="submit" name="action" value="remove_target" class="btn btn-dark btn-compact">
+                      {{ t.community.admin.remove_btn }}
+                    </button>
+                    <button type="submit" name="action" value="dismiss" class="btn btn-outline btn-compact">
+                      {{ t.community.admin.dismiss_btn }}
+                    </button>
+                  </div>
+                </form>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="callout-note mt-sm">{{ t.community.admin.no_open_reports }}</p>
+        {% endif %}
+      </section>
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{{ static_asset_url('js/community.js') }}" defer></script>
+{% endblock %}

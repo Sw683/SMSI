@@ -1,0 +1,11 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="community-flash-stack" role="status" aria-live="polite">
+      {% for category, msg in messages %}
+        <div class="community-flash is-{{ category }}">
+          <p>{{ msg }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}

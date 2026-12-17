@@ -13,6 +13,8 @@ Covers:
 import base64
 import json
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -642,6 +644,254 @@ class WasteAwarenessSurveyWebTests(unittest.TestCase):
         req_text = (PROJECT_ROOT / "requirements.txt").read_text(encoding="utf-8")
         self.assertIn("google-auth==", req_text)
         self.assertIn("requests==", req_text)
+
+    def test_community_page_preserves_survey_modal_footer_trigger_and_overlay_stacking(self):
+        mock_feed = {"posts": [], "total": 0, "page": 1, "page_size": 12}
+        with (
+            patch("app.list_visual_modules", return_value=_mock_visuals()),
+            patch("app.list_additional_modules", return_value=_mock_additional()),
+            patch("routes.community.get_database", return_value=MagicMock()),
+            patch("routes.community.list_approved_community_posts", return_value=mock_feed),
+        ):
+            home_html = self.client.get("/").get_data(as_text=True)
+            community_resp = self.client.get("/community")
+            community_html = community_resp.get_data(as_text=True)
+
+        self.assertEqual(community_resp.status_code, 200)
+        for doc in (home_html, community_html):
+            self.assertIn('id="waste-survey-modal"', doc)
+            self.assertIn('id="open-waste-survey-btn"', doc)
+            self.assertIn("Take Anonymous Survey", doc)
+            self.assertIn('role="dialog"', doc)
+            self.assertIn('aria-modal="true"', doc)
+            # Survey modal must sit outside .app-shell so sticky sidebar/toolbar stacking cannot clip it
+            self.assertGreater(doc.index('id="waste-survey-modal"'), doc.index("</footer>"))
+
+        css_text = (PROJECT_ROOT / "static" / "css" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn("body.has-survey-open", css_text)
+        self.assertIn("overflow: hidden;", css_text)
+
+        survey_css_block = css_text.split(".survey-modal {")[1].split("}", 1)[0]
+        sidebar_css_block = css_text.split(".site-sidebar {")[1].split("}", 1)[0]
+        mobile_860_css = css_text.split("@media (max-width: 860px)")[1].split("@media (max-width: 768px)")[0]
+        mobile_sidebar_block = mobile_860_css.split(".site-sidebar {")[1].split("}", 1)[0]
+        mobile_backdrop_block = mobile_860_css.split(".sidebar-backdrop {")[1].split("}", 1)[0]
+
+        def _z(block: str) -> int:
+            m = re.search(r"z-index:\s*(\d+);", block)
+            self.assertIsNotNone(m, msg=f"Missing z-index in CSS block: {block}")
+            return int(m.group(1))
+
+        survey_z = _z(survey_css_block)
+        self.assertGreater(survey_z, _z(sidebar_css_block))
+        self.assertGreater(survey_z, _z(mobile_sidebar_block))
+        self.assertGreater(survey_z, _z(mobile_backdrop_block))
+        self.assertIn(".survey-dialog", mobile_860_css)
+        self.assertIn(".survey-modal", css_text.split("@media (max-width: 480px)")[1])
+
+    def test_popup_mobile_sidebar_coordination_and_escape_behavior_in_js(self):
+        main_js = (PROJECT_ROOT / "static" / "js" / "main.js").read_text(encoding="utf-8")
+        survey_js = (PROJECT_ROOT / "static" / "js" / "survey.js").read_text(encoding="utf-8")
+
+        self.assertIn("smsi:survey-opening", main_js)
+        self.assertIn("closeDrawerOnSurveyOpen", main_js)
+        self.assertIn("smsi:survey-opening", survey_js)
+        self.assertIn("_smsiSurveyController", survey_js)
+        self.assertIn('document.addEventListener("keydown"', survey_js)
+
+        node_bin = shutil.which("node")
+        if not node_bin:
+            self.skipTest("Node.js binary not installed; skipping runtime DOM interaction check.")
+
+        js_harness = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = process.cwd();
+const surveyModUrl = pathToFileURL(path.join(root, "static", "js", "survey.js")).href;
+const mainSource = fs.readFileSync(path.join(root, "static", "js", "main.js"), "utf8");
+
+function makeClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...names) => names.forEach((n) => set.add(n)),
+    remove: (...names) => names.forEach((n) => set.delete(n)),
+    contains: (name) => set.has(name),
+    toggle: (name, force) => {
+      const next = force === undefined ? !set.has(name) : Boolean(force);
+      if (next) set.add(name);
+      else set.delete(name);
+      return next;
+    },
+  };
+}
+
+function makeElement(id = "", initialClasses = []) {
+  const listeners = new Map();
+  const attrs = new Map();
+  const el = {
+    id,
+    hidden: false,
+    disabled: false,
+    checked: false,
+    value: "",
+    textContent: "",
+    dataset: {},
+    style: {},
+    classList: makeClassList(initialClasses),
+    _children: [],
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    addEventListener: (type, fn) => {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatchEvent: (evt) => {
+      evt.target = evt.target || el;
+      evt.preventDefault = evt.preventDefault || (() => {});
+      for (const fn of listeners.get(evt.type) || []) {
+        fn(evt);
+      }
+    },
+    focus: () => {
+      doc.activeElement = el;
+    },
+    reset: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    contains: (target) => target === el || el._children.includes(target),
+  };
+  return el;
+}
+
+const docListeners = new Map();
+const byId = new Map();
+const reg = (id, classes = []) => {
+  const el = makeElement(id, classes);
+  if (id) byId.set(id, el);
+  return el;
+};
+
+const bodyEl = reg("doc-body");
+bodyEl.dataset = { i18n: "{}" };
+const modalEl = reg("waste-survey-modal");
+modalEl.hidden = true;
+modalEl.dataset = { surveyUrl: surveyModUrl, surveyVersion: "2.0", opinionMax: "500" };
+const dialogEl = makeElement("dialog");
+const backdropEl = makeElement("backdrop");
+const titleEl = reg("survey-modal-title");
+const closeBtn = reg("survey-close-btn");
+const skipBtn = reg("survey-skip-btn");
+const confirmCloseBtn = reg("survey-confirm-close-btn");
+const formEl = reg("waste-survey-form");
+modalEl._children.push(dialogEl, backdropEl, titleEl, closeBtn, skipBtn, confirmCloseBtn, formEl);
+dialogEl._children.push(titleEl, closeBtn, skipBtn, confirmCloseBtn, formEl);
+modalEl.querySelector = (sel) => {
+  if (sel === ".survey-dialog") return dialogEl;
+  if (sel === '[data-survey-backdrop="true"]') return backdropEl;
+  return null;
+};
+
+const navToggle = reg("nav-toggle");
+const primaryNav = reg("primary-nav");
+const siteSidebar = reg("site-sidebar");
+const sidebarBackdrop = reg("sidebar-backdrop");
+sidebarBackdrop.hidden = true;
+const openFooterBtn = reg("open-waste-survey-btn");
+
+const doc = {
+  readyState: "complete",
+  activeElement: bodyEl,
+  documentElement: { lang: "en" },
+  body: bodyEl,
+  getElementById: (id) => byId.get(id) || null,
+  querySelectorAll: () => [],
+  addEventListener: (type, fn) => {
+    if (!docListeners.has(type)) docListeners.set(type, []);
+    docListeners.get(type).push(fn);
+  },
+  dispatchEvent: (evt) => {
+    evt.preventDefault = evt.preventDefault || (() => {});
+    for (const fn of docListeners.get(evt.type) || []) {
+      fn(evt);
+    }
+  },
+};
+
+const store = new Map();
+let mobileMode = true;
+const win = {
+  location: { pathname: "/" },
+  matchMedia: () => ({ get matches() { return mobileMode; } }),
+  localStorage: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  },
+  addEventListener: () => {},
+  Event,
+};
+
+globalThis.window = win;
+globalThis.document = doc;
+const surveyMod = await import(surveyModUrl);
+globalThis.__mockSurveyMod = surveyMod;
+const rewrittenMain = mainSource.replace("import(moduleUrl)", "Promise.resolve(globalThis.__mockSurveyMod)");
+new Function(rewrittenMain)();
+
+await new Promise((r) => setTimeout(r, 30));
+
+// 1. First visit auto-opens survey popup cleanly
+assert.equal(modalEl.hidden, false, "First visit should auto-open survey popup");
+assert.equal(bodyEl.classList.contains("has-survey-open"), true);
+
+// 2. Escape closes survey even when focus sits outside dialogEl (e.g., on backdrop/body)
+doc.activeElement = backdropEl;
+doc.dispatchEvent({ type: "keydown", key: "Escape" });
+assert.equal(modalEl.hidden, true, "Escape must close survey when focus is on backdrop");
+assert.equal(bodyEl.classList.contains("has-survey-open"), false);
+assert.equal(JSON.parse(store.get("smsi_waste_survey_v2")).status, "dismissed");
+
+// 3. Open mobile drawer, then click footer reopen trigger -> drawer & backdrop close before survey opens
+navToggle.dispatchEvent({ type: "click" });
+assert.equal(siteSidebar.classList.contains("is-open"), true);
+assert.equal(primaryNav.classList.contains("is-open"), true);
+assert.equal(sidebarBackdrop.hidden, false);
+assert.equal(navToggle.getAttribute("aria-expanded"), "true");
+
+openFooterBtn.dispatchEvent({ type: "click" });
+await new Promise((r) => setTimeout(r, 20));
+assert.equal(siteSidebar.classList.contains("is-open"), false, "Opening survey must close open mobile sidebar");
+assert.equal(primaryNav.classList.contains("is-open"), false);
+assert.equal(sidebarBackdrop.hidden, true, "Sidebar backdrop must hide when survey opens");
+assert.equal(navToggle.getAttribute("aria-expanded"), "false");
+assert.equal(modalEl.hidden, false, "Footer button must reopen survey popup");
+
+// 4. Close via Escape when focus is on document body; ensure desktop sidebar collapse state still toggles cleanly
+doc.activeElement = bodyEl;
+doc.dispatchEvent({ type: "keydown", key: "Escape" });
+assert.equal(modalEl.hidden, true);
+assert.equal(bodyEl.classList.contains("has-survey-open"), false);
+
+mobileMode = false;
+navToggle.dispatchEvent({ type: "click" });
+assert.equal(bodyEl.classList.contains("sidebar-collapsed"), true);
+console.log("JS_POPUP_COORDINATION_OK");
+"""
+        proc = subprocess.run(
+            [node_bin, "--input-type=module", "-e", js_harness],
+            cwd=str(PROJECT_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            msg=f"Node runtime popup test failed:\nSTDOUT:{proc.stdout}\nSTDERR:{proc.stderr}",
+        )
+        self.assertIn("JS_POPUP_COORDINATION_OK", proc.stdout)
 
 
 if __name__ == "__main__":

@@ -25,8 +25,13 @@ from data.global_catalog import (
     GLOBAL_COUNTRIES,
     WASTE_PILLARS,
 )
-from db.connection import test_database_connection
+from db.connection import get_database, test_database_connection
 from i18n.loader import get_translations
+from services.auth_service import (
+    USER_SESSION_KEY,
+    get_current_community_user,
+    get_or_create_csrf_token,
+)
 from services.education_service import (
     get_country_guides_for_category,
     get_visual_module_by_slug,
@@ -51,6 +56,7 @@ from services.survey_service import (
     load_survey_v2_catalog,
     submit_anonymous_survey,
 )
+from routes.community import community_bp
 from services.waste_to_business_service import (
     get_wtb_facets,
     get_wtb_opportunity_by_id,
@@ -274,6 +280,16 @@ def create_app(config_class=Config) -> Flask:
         survey_catalog = load_survey_v2_catalog()
         survey_v2_bundle = get_survey_v2_bundle(i18n_bundle["served_language"])
 
+        toolbar_user = None
+        toolbar_csrf_token = ""
+        if request.blueprint != "community" and session.get(USER_SESSION_KEY):
+            try:
+                toolbar_user = get_current_community_user(get_database(), session)
+            except (PyMongoError, ValueError):
+                toolbar_user = None
+            if toolbar_user is not None:
+                toolbar_csrf_token = get_or_create_csrf_token(session)
+
         return {
             "app_name": app.config["APP_NAME"],
             "app_vision": app.config["VISION"],
@@ -287,6 +303,8 @@ def create_app(config_class=Config) -> Flask:
             "survey_v2_languages": survey_catalog.get("languages", []),
             "survey_opinion_max_len": OPINION_MAX_LENGTH,
             "server_utc_now": get_utc_iso_now(),
+            "toolbar_user": toolbar_user,
+            "toolbar_csrf_token": toolbar_csrf_token,
         }
 
     # --------------------------------------------------------------------------
@@ -593,6 +611,19 @@ def create_app(config_class=Config) -> Flask:
         """Render Privacy Policy, Terms, Content Disclaimer, Accessibility, and Attribution."""
         return render_template("legal.html")
 
+    @app.errorhandler(403)
+    def access_forbidden(_error):
+        """Render a friendly localized 403 page for invalid CSRF or forbidden access."""
+        c_err = _get_request_i18n()["strings"]["community"]["errors"]
+        return (
+            render_template(
+                "404.html",
+                error_title=c_err["forbidden_title"],
+                error_message=c_err["forbidden_message"],
+            ),
+            403,
+        )
+
     @app.errorhandler(404)
     def page_not_found(_error):
         """Render a friendly localized 404 page."""
@@ -605,6 +636,21 @@ def create_app(config_class=Config) -> Flask:
             ),
             404,
         )
+
+    @app.errorhandler(413)
+    def payload_too_large(_error):
+        """Render a clear localized 413 error when uploaded files exceed request caps."""
+        c_err = _get_request_i18n()["strings"]["community"]["errors"]
+        return (
+            render_template(
+                "404.html",
+                error_title=c_err["payload_too_large_title"],
+                error_message=c_err["image_too_large"],
+            ),
+            413,
+        )
+
+    app.register_blueprint(community_bp)
 
     # --------------------------------------------------------------------------
     # JSON API ROUTES

@@ -43,6 +43,9 @@ export function initWasteSurveyModal(modalEl, _deps = {}) {
   if (!modalEl) {
     return null;
   }
+  if (modalEl._smsiSurveyController) {
+    return modalEl._smsiSurveyController;
+  }
 
   const dialogEl = modalEl.querySelector(".survey-dialog");
   const titleEl = document.getElementById("survey-modal-title");
@@ -738,6 +741,9 @@ export function initWasteSurveyModal(modalEl, _deps = {}) {
   }
 
   function openSurvey(openOptions = {}) {
+    if (typeof Event === "function") {
+      document.dispatchEvent(new Event("smsi:survey-opening"));
+    }
     lastFocusedEl = openOptions.openerEl || document.activeElement;
     loadSurveyCatalog();
 
@@ -903,14 +909,16 @@ export function initWasteSurveyModal(modalEl, _deps = {}) {
     backdropEl.addEventListener("click", () => closeSurvey("dismissed"));
   }
 
-  modalEl.addEventListener("keydown", (event) => {
-    if (modalEl.hidden) {
+  document.addEventListener("keydown", (event) => {
+    if (modalEl.hidden || event.key !== "Escape") {
       return;
     }
+    event.preventDefault();
+    closeSurvey("dismissed");
+  });
 
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeSurvey("dismissed");
+  modalEl.addEventListener("keydown", (event) => {
+    if (modalEl.hidden) {
       return;
     }
 
@@ -934,9 +942,11 @@ export function initWasteSurveyModal(modalEl, _deps = {}) {
     }
   });
 
-  return {
+  const controller = {
     openSurvey,
     closeSurvey,
     applySurveyLanguage,
   };
+  modalEl._smsiSurveyController = controller;
+  return controller;
 }

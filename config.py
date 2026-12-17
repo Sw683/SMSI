@@ -71,6 +71,29 @@ class Config:
         min(4, int(os.environ.get("GOOGLE_SHEETS_MAX_RETRIES", "2") or "2")),
     )
 
+    # SMSI Community upload limits, privacy-safe rate limits, and env-only admin bootstrap
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024
+    COMMUNITY_MAX_RAW_IMAGE_BYTES = 8 * 1024 * 1024
+    COMMUNITY_MAX_IMAGE_BYTES = 2 * 1024 * 1024
+    COMMUNITY_MAX_IMAGES_PER_POST = 4
+    COMMUNITY_ALLOWED_IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
+    COMMUNITY_LOGIN_MAX_ATTEMPTS = max(
+        1, int(os.environ.get("COMMUNITY_LOGIN_MAX_ATTEMPTS", "5") or "5")
+    )
+    COMMUNITY_LOGIN_WINDOW_SECONDS = max(
+        60, int(os.environ.get("COMMUNITY_LOGIN_WINDOW_SECONDS", "900") or "900")
+    )
+    COMMUNITY_GUEST_REPORT_MAX_ATTEMPTS = max(
+        1, int(os.environ.get("COMMUNITY_GUEST_REPORT_MAX_ATTEMPTS", "10") or "10")
+    )
+    COMMUNITY_GUEST_REPORT_WINDOW_SECONDS = max(
+        60, int(os.environ.get("COMMUNITY_GUEST_REPORT_WINDOW_SECONDS", "3600") or "3600")
+    )
+    COMMUNITY_ADMIN_EMAIL = os.environ.get("COMMUNITY_ADMIN_EMAIL", "").strip()
+    COMMUNITY_ADMIN_USERNAME = os.environ.get("COMMUNITY_ADMIN_USERNAME", "").strip()
+    COMMUNITY_ADMIN_PASSWORD_HASH = os.environ.get("COMMUNITY_ADMIN_PASSWORD_HASH", "").strip()
+    COMMUNITY_ADMIN_PASSWORD = os.environ.get("COMMUNITY_ADMIN_PASSWORD", "").strip()
+
     # Default language at launch
     DEFAULT_LANGUAGE = "en"
 

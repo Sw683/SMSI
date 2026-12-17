@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+
+{% block title %}{{ post.title }} | {{ t.community.heading }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero community-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('community.feed') }}">{{ t.community.breadcrumb_hub }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ t.community.breadcrumb_post }}</span>
+      </nav>
+      <p class="eyebrow">{{ t.community.categories.get(post.category, post.category) }}</p>
+      <h1>{{ post.title }}</h1>
+      <div class="community-post-meta community-hero-meta">
+        <span>{{ t.community.feed.by_prefix }} <strong>{{ post.author_username }}</strong></span>
+        {% if post.country_code %}
+          <span class="badge badge-live">{{ post.country_code }}</span>
+        {% endif %}
+        <time
+          class="utc-timestamp"
+          data-utc="{{ post.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+        >
+          {{ post.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+        </time>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container article-container">
+      {% include "partials/community_flash.html" %}
+
+      {% if post.moderation_status == 'pending_review' %}
+        <div class="card sci-warning-box mb-md" role="status">
+          <h2>{{ t.community.detail.pending_banner_title }}</h2>
+          <p>{{ t.community.detail.pending_banner_body }}</p>
+        </div>
+      {% elif post.moderation_status != 'approved' %}
+        <div class="card error-card mb-md" role="status">
+          <p>{{ t.community.detail.rejected_banner }}</p>
+        </div>
+      {% endif %}
+
+      <article class="card mb-md">
+        <div class="community-post-body">
+          {% for paragraph in post.description.split('\n\n') %}
+            {% if paragraph.strip() %}
+              <p>{{ paragraph.strip() }}</p>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        {% if post.images %}
+          <div class="community-detail-gallery mt-md">
+            {% for img in post.images %}
+              <figure class="community-detail-figure">
+                <img
+                  src="{{ url_for('community.serve_media', file_id=img.file_id) }}"
+                  alt="{{ img.alt_text }}"
+                  width="{{ img.width }}"
+                  height="{{ img.height }}"
+                  class="community-detail-img"
+                  loading="lazy"
+                />
+                <figcaption class="community-field-hint">{{ img.alt_text }}</figcaption>
+              </figure>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if post.external_links %}
+          <div class="community-external-links mt-md">
+            <h2>{{ t.community.detail.external_links_heading }}</h2>
+            <div class="actions-left mt-xs">
+              {% for ext in post.external_links %}
+                <a
+                  href="{{ ext.url }}"
+                  target="_blank"
+                  rel="noopener noreferrer ugc"
+                  class="btn btn-outline btn-compact"
+                >
+                  {% if ext.platform == 'youtube' %}
+                    {{ t.community.detail.open_youtube_btn }}
+                  {% else %}
+                    {{ t.community.detail.open_instagram_btn }}
+                  {% endif %}
+                </a>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {% if post.moderation_status == 'approved' %}
+          <details class="community-report-box mt-md">
+            <summary>{{ t.community.detail.report_post_btn }}</summary>
+            <form method="post" action="{{ url_for('community.submit_report') }}" class="community-form mt-sm">
+              <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+              <input type="hidden" name="target_type" value="post" />
+              <input type="hidden" name="target_id" value="{{ post.id }}" />
+              <input type="hidden" name="post_id" value="{{ post.id }}" />
+
+              <div class="filter-field">
+                <label for="report-post-reason">{{ t.community.detail.report_reason_label }}</label>
+                <select id="report-post-reason" name="reason_category" required>
+                  {% for r_key in community_report_reasons %}
+                    <option value="{{ r_key }}">{{ t.community.report_reasons.get(r_key, r_key) }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="filter-field">
+                <label for="report-post-details">{{ t.community.detail.report_details_label }}</label>
+                <textarea
+                  id="report-post-details"
+                  name="details"
+                  rows="2"
+                  maxlength="500"
+                  placeholder="{{ t.community.detail.report_details_placeholder }}"
+                ></textarea>
+              </div>
+
+              {% if not community_user %}
+                <p class="community-field-hint">{{ t.community.detail.report_guest_notice }}</p>
+              {% endif %}
+
+              <button type="submit" class="btn btn-outline btn-compact">
+                {{ t.community.detail.report_submit_btn }}
+              </button>
+            </form>
+          </details>
+        {% endif %}
+      </article>
+
+      {% if post.moderation_status == 'approved' %}
+        <!-- Reasoned Good / Bad Voting Section -->
+        <section id="feedback" class="card mb-md">
+          <h2>{{ t.community.detail.feedback_heading }}</h2>
+          <p class="community-field-hint">{{ t.community.detail.feedback_sub }}</p>
+
+          <div class="community-vote-summary mt-sm mb-sm">
+            <span class="badge badge-live">{{ t.community.feed.good_label }}: <strong>{{ vote_data.good_count }}</strong></span>
+            <span class="badge badge-planned">{{ t.community.feed.bad_label }}: <strong>{{ vote_data.bad_count }}</strong></span>
+          </div>
+
+          {% if community_user %}
+            <form method="post" action="{{ url_for('community.vote_post', post_id=post.id) }}" class="community-form">
+              <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+
+              <div class="community-vote-options">
+                <label class="community-vote-choice">
+                  <input type="radio" name="vote" value="good" required />
+                  <span>{{ t.community.detail.vote_good_btn }}</span>
+                </label>
+                <label class="community-vote-choice">
+                  <input type="radio" name="vote" value="bad" required />
+                  <span>{{ t.community.detail.vote_bad_btn }}</span>
+                </label>
+              </div>
+
+              <div class="filter-field">
+                <label for="vote-reason-input">{{ t.community.detail.vote_reason_label }}</label>
+                <textarea
+                  id="vote-reason-input"
+                  name="reason"
+                  rows="3"
+                  minlength="10"
+                  maxlength="500"
+                  required
+                  placeholder="{{ t.community.detail.vote_reason_placeholder }}"
+                ></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-dark btn-compact">
+                {{ t.community.detail.vote_submit_btn }}
+              </button>
+            </form>
+          {% else %}
+            <div class="callout-note mt-sm">
+              <p>{{ t.community.detail.vote_login_prompt }}</p>
+              <div class="actions-left mt-xs">
+                <a href="{{ url_for('community.login', next=url_for('community.post_detail', post_id=post.id)) }}" class="btn btn-dark btn-compact">
+                  {{ t.community.nav_actions.login_btn }}
+                </a>
+                <a href="{{ url_for('community.register', next=url_for('community.post_detail', post_id=post.id)) }}" class="btn btn-outline btn-compact">
+                  {{ t.community.nav_actions.register_btn }}
+                </a>
+              </div>
+            </div>
+          {% endif %}
+
+          <h3 class="mt-md">{{ t.community.detail.vote_reasons_heading }}</h3>
+          {% if vote_data.reasons %}
+            <ul class="community-reasons-list">
+              {% for item in vote_data.reasons %}
+                <li class="community-reason-item">
+                  <div class="community-post-meta">
+                    <span class="badge {% if item.vote == 'good' %}badge-live{% else %}badge-planned{% endif %}">
+                      {{ t.community.feed.good_label if item.vote == 'good' else t.community.feed.bad_label }}
+                    </span>
+                    <strong>{{ item.username }}</strong>
+                    <time
+                      class="utc-timestamp community-meta-time"
+                      data-utc="{{ item.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                    >
+                      {{ item.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    </time>
+                  </div>
+                  <p>{{ item.reason }}</p>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="community-field-hint">{{ t.community.detail.no_reasons_yet }}</p>
+          {% endif %}
+        </section>
+
+        <!-- Discussion & One-Level Replies -->
+        <section id="comments" class="card mb-md">
+          <h2>{{ t.community.detail.comments_heading }} ({{ post.comment_count }})</h2>
+
+          {% if community_user %}
+            <form method="post" action="{{ url_for('community.comment_post', post_id=post.id) }}" class="community-form mt-sm mb-md">
+              <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+              <div class="filter-field">
+                <label for="new-comment-body">{{ t.community.detail.comment_body_label }}</label>
+                <textarea
+                  id="new-comment-body"
+                  name="body"
+                  rows="3"
+                  minlength="2"
+                  maxlength="1200"
+                  required
+                  placeholder="{{ t.community.detail.comment_placeholder }}"
+                ></textarea>
+              </div>
+              <button type="submit" class="btn btn-dark btn-compact">
+                {{ t.community.detail.comment_submit_btn }}
+              </button>
+            </form>
+          {% else %}
+            <div class="callout-note mt-sm mb-md">
+              <p>{{ t.community.detail.comment_login_prompt }}</p>
+              <div class="actions-left mt-xs">
+                <a href="{{ url_for('community.login', next=url_for('community.post_detail', post_id=post.id)) }}" class="btn btn-dark btn-compact">
+                  {{ t.community.nav_actions.login_btn }}
+                </a>
+                <a href="{{ url_for('community.register', next=url_for('community.post_detail', post_id=post.id)) }}" class="btn btn-outline btn-compact">
+                  {{ t.community.nav_actions.register_btn }}
+                </a>
+              </div>
+            </div>
+          {% endif %}
+
+          {% if comments %}
+            <div class="community-comments-list">
+              {% for comment in comments %}
+                <article class="community-comment-card">
+                  <div class="community-post-meta">
+                    <strong>{{ comment.author_username }}</strong>
+                    <time
+                      class="utc-timestamp community-meta-time"
+                      data-utc="{{ comment.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                    >
+                      {{ comment.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    </time>
+                  </div>
+                  <p>{{ comment.body }}</p>
+
+                  <div class="community-comment-actions">
+                    {% if community_user %}
+                      <details class="community-inline-details">
+                        <summary>{{ t.community.detail.reply_btn }}</summary>
+                        <form method="post" action="{{ url_for('community.comment_post', post_id=post.id) }}" class="community-form mt-xs">
+                          <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+                          <input type="hidden" name="parent_comment_id" value="{{ comment.id }}" />
+                          <div class="filter-field">
+                            <textarea
+                              name="body"
+                              rows="2"
+                              minlength="2"
+                              maxlength="1200"
+                              required
+                              aria-label="{{ t.community.detail.reply_btn }}"
+                              placeholder="{{ t.community.detail.reply_placeholder }}"
+                            ></textarea>
+                          </div>
+                          <button type="submit" class="btn btn-dark btn-compact">
+                            {{ t.community.detail.reply_submit_btn }}
+                          </button>
+                        </form>
+                      </details>
+                    {% endif %}
+
+                    <details class="community-inline-details">
+                      <summary>{{ t.community.detail.report_comment_btn }}</summary>
+                      <form method="post" action="{{ url_for('community.submit_report') }}" class="community-form mt-xs">
+                        <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+                        <input type="hidden" name="target_type" value="comment" />
+                        <input type="hidden" name="target_id" value="{{ comment.id }}" />
+                        <input type="hidden" name="post_id" value="{{ post.id }}" />
+
+                        <div class="filter-field">
+                          <select name="reason_category" required aria-label="{{ t.community.detail.report_reason_label }}">
+                            {% for r_key in community_report_reasons %}
+                              <option value="{{ r_key }}">{{ t.community.report_reasons.get(r_key, r_key) }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="filter-field">
+                          <textarea
+                            name="details"
+                            rows="2"
+                            maxlength="500"
+                            placeholder="{{ t.community.detail.report_details_placeholder }}"
+                          ></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-outline btn-compact">
+                          {{ t.community.detail.report_submit_btn }}
+                        </button>
+                      </form>
+                    </details>
+                  </div>
+
+                  {% if comment.replies %}
+                    <div class="community-replies-list">
+                      {% for reply in comment.replies %}
+                        <div class="community-reply-card">
+                          <div class="community-post-meta">
+                            <strong>{{ reply.author_username }}</strong>
+                            <time
+                              class="utc-timestamp community-meta-time"
+                              data-utc="{{ reply.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+                            >
+                              {{ reply.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                            </time>
+                          </div>
+                          <p>{{ reply.body }}</p>
+                          <details class="community-inline-details">
+                            <summary>{{ t.community.detail.report_comment_btn }}</summary>
+                            <form method="post" action="{{ url_for('community.submit_report') }}" class="community-form mt-xs">
+                              <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+                              <input type="hidden" name="target_type" value="comment" />
+                              <input type="hidden" name="target_id" value="{{ reply.id }}" />
+                              <input type="hidden" name="post_id" value="{{ post.id }}" />
+                              <div class="filter-field">
+                                <select name="reason_category" required aria-label="{{ t.community.detail.report_reason_label }}">
+                                  {% for r_key in community_report_reasons %}
+                                    <option value="{{ r_key }}">{{ t.community.report_reasons.get(r_key, r_key) }}</option>
+                                  {% endfor %}
+                                </select>
+                              </div>
+                              <button type="submit" class="btn btn-outline btn-compact">
+                                {{ t.community.detail.report_submit_btn }}
+                              </button>
+                            </form>
+                          </details>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="community-field-hint">{{ t.community.detail.no_comments_yet }}</p>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      <div class="actions-left">
+        <a href="{{ url_for('community.feed') }}" class="btn btn-outline">
+          {{ t.community.nav_actions.back_to_feed_btn }}
+        </a>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{{ static_asset_url('js/community.js') }}" defer></script>
+{% endblock %}

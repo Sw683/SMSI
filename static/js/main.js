@@ -46,16 +46,100 @@ function tJs(key, fallbackText, replacements = null) {
 function initMobileNavigation() {
   const toggleButton = document.getElementById("nav-toggle");
   const primaryNav = document.getElementById("primary-nav");
+  const sidebar = document.getElementById("site-sidebar");
+  const backdrop = document.getElementById("sidebar-backdrop");
 
   if (!toggleButton || !primaryNav) {
     return;
   }
 
+  const SIDEBAR_STORAGE_KEY = "smsi_sidebar_collapsed_v1";
+  const mobileQuery = window.matchMedia
+    ? window.matchMedia("(max-width: 860px)")
+    : { matches: window.innerWidth <= 860 };
+
+  const isMobile = () => Boolean(mobileQuery.matches);
+
+  const setDrawerOpen = (open) => {
+    primaryNav.classList.toggle("is-open", open);
+    if (sidebar) {
+      sidebar.classList.toggle("is-open", open);
+    }
+    if (backdrop) {
+      backdrop.hidden = !open;
+    }
+    toggleButton.setAttribute("aria-expanded", String(open));
+  };
+
+  const syncLayoutAria = () => {
+    if (isMobile()) {
+      setDrawerOpen(primaryNav.classList.contains("is-open"));
+      return;
+    }
+    setDrawerOpen(false);
+    const collapsed = document.body.classList.contains("sidebar-collapsed");
+    toggleButton.setAttribute("aria-expanded", String(!collapsed));
+  };
+
+  try {
+    if (!isMobile() && window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1") {
+      document.body.classList.add("sidebar-collapsed");
+    }
+  } catch (_err) {}
+  syncLayoutAria();
+
   toggleButton.addEventListener("click", () => {
-    const isExpanded = toggleButton.getAttribute("aria-expanded") === "true";
-    toggleButton.setAttribute("aria-expanded", String(!isExpanded));
-    primaryNav.classList.toggle("is-open", !isExpanded);
+    if (isMobile()) {
+      setDrawerOpen(!primaryNav.classList.contains("is-open"));
+      return;
+    }
+    const nowCollapsed = document.body.classList.toggle("sidebar-collapsed");
+    toggleButton.setAttribute("aria-expanded", String(!nowCollapsed));
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, nowCollapsed ? "1" : "0");
+    } catch (_err) {}
   });
+
+  if (backdrop) {
+    backdrop.addEventListener("click", () => setDrawerOpen(false));
+  }
+
+  const closeDrawer = () => {
+    if (
+      isMobile() &&
+      (primaryNav.classList.contains("is-open") ||
+        (sidebar && sidebar.classList.contains("is-open")))
+    ) {
+      setDrawerOpen(false);
+    }
+  };
+
+  const closeDrawerOnSurveyOpen = () => {
+    if (
+      primaryNav.classList.contains("is-open") ||
+      (sidebar && sidebar.classList.contains("is-open"))
+    ) {
+      setDrawerOpen(false);
+    }
+  };
+
+  primaryNav.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", closeDrawer);
+  });
+
+  document.addEventListener("smsi:survey-opening", closeDrawerOnSurveyOpen);
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      const surveyModal = document.getElementById("waste-survey-modal");
+      if (surveyModal && !surveyModal.hidden) {
+        return;
+      }
+      closeDrawer();
+    }
+  });
+
+  window.addEventListener("resize", syncLayoutAria);
 }
 
 function initLanguageSwitcher() {
@@ -404,8 +488,15 @@ function initSurveyLauncher() {
     }
   }
 
+  function notifySurveyOpening() {
+    if (typeof Event === "function") {
+      document.dispatchEvent(new Event("smsi:survey-opening"));
+    }
+  }
+
   if (openBtn) {
     openBtn.addEventListener("click", () => {
+      notifySurveyOpening();
       loadSurveyController().then((controller) => {
         if (controller) {
           controller.openSurvey({ openerEl: openBtn });
@@ -418,6 +509,7 @@ function initSurveyLauncher() {
   if (!hasExistingSurveyDecision()) {
     loadSurveyController().then((controller) => {
       if (controller) {
+        notifySurveyOpening();
         controller.openSurvey();
       }
     });
