@@ -183,9 +183,11 @@ class Step2PerformanceOptimizationTests(unittest.TestCase):
         self.assertIn('width="960"', detail_html)
         self.assertIn('height="440"', detail_html)
 
-        # Ensure main.js is the single deferred <script> tag and loads inside <head>.
-        self.assertEqual(hub_html.count("<script"), 1)
+        # Ensure main.js is the single local deferred <script> (plus async GA4 gtag.js + config inside <head>).
+        self.assertEqual(hub_html.count("<script"), 3)
         self.assertEqual(hub_html.count("/static/js/main.js"), 1)
+        self.assertNotRegex(hub_html, r"<script[^>]+survey\.js")
+        self.assertEqual(hub_html.count("https://www.googletagmanager.com/gtag/js?id=G-R0Y240JLXX"), 1)
         self.assertRegex(
             hub_html,
             r"(?s)<head>.*?<script[^>]+main\.js\?v=[0-9a-f]{10}[^>]+defer[^>]*></script>.*?</head>",

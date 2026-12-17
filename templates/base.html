@@ -18,6 +18,16 @@
   <link rel="stylesheet" href="{{ static_asset_url('css/styles.css') }}" />
   <!-- Defer executes main.js after HTML parsing without blocking initial render -->
   <script src="{{ static_asset_url('js/main.js') }}" defer></script>
+
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-R0Y240JLXX"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-R0Y240JLXX');
+  </script>
 </head>
 <body data-i18n="{{ js_i18n | tojson | forceescape }}">
   <a class="skip-link" href="#main-content">{{ t.common.skip_to_content }}</a>
