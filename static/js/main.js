@@ -424,6 +424,548 @@ function initSurveyLauncher() {
   }
 }
 
+function renderWtbOpportunityCards(grid, opportunities, form) {
+  grid.replaceChildren();
+  if (!opportunities.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state-card";
+    const heading = document.createElement("h3");
+    heading.textContent = tJs("wtb_empty_title", "");
+    const body = document.createElement("p");
+    body.textContent = tJs("wtb_empty_body", "");
+    empty.append(heading, body);
+    grid.appendChild(empty);
+    return;
+  }
+
+  let difficultyLabels = {};
+  let investmentLabels = {};
+  try {
+    difficultyLabels = JSON.parse(form.dataset.difficultyLabels || "{}");
+    investmentLabels = JSON.parse(form.dataset.investmentLabels || "{}");
+  } catch (_err) {
+    difficultyLabels = {};
+    investmentLabels = {};
+  }
+
+  const detailBase = form.dataset.detailBase || "/waste-to-business/";
+  const exploreLabel = form.dataset.exploreLabel || "";
+  const restrictedLabel = form.dataset.restrictedLabel || "";
+  const diffPrefix = form.dataset.difficultyPrefix || "";
+  const invPrefix = form.dataset.investmentPrefix || "";
+
+  opportunities.forEach((opp) => {
+    const card = document.createElement("article");
+    card.className = opp.restricted_education_only
+      ? "wtb-opp-card wtb-opp-restricted"
+      : "wtb-opp-card";
+
+    const media = document.createElement("div");
+    media.className = "wtb-card-media";
+    const img = document.createElement("img");
+    const mainImg = opp.main_image || {};
+    img.src = mainImg.path || "";
+    img.alt = mainImg.alt || opp.title || "";
+    img.width = Number(mainImg.width || 480);
+    img.height = Number(mainImg.height || 280);
+    img.loading = "lazy";
+    media.appendChild(img);
+
+    const cardBody = document.createElement("div");
+    cardBody.className = "wtb-card-body";
+
+    const badges = document.createElement("div");
+    badges.className = "wtb-card-badges";
+    const catPill = document.createElement("span");
+    catPill.className = "badge-pill";
+    catPill.textContent = opp.category_title || opp.category || "";
+    badges.appendChild(catPill);
+
+    if (opp.restricted_education_only && restrictedLabel) {
+      const cautionPill = document.createElement("span");
+      cautionPill.className = "wtb-badge-caution";
+      cautionPill.textContent = restrictedLabel;
+      badges.appendChild(cautionPill);
+    }
+
+    const title = document.createElement("h3");
+    title.textContent = opp.title || "";
+
+    const desc = document.createElement("p");
+    desc.className = "wtb-opp-desc";
+    desc.textContent = opp.short_description || "";
+
+    const specs = document.createElement("ul");
+    specs.className = "wtb-opp-specs";
+
+    const diffLi = document.createElement("li");
+    const diffStrong = document.createElement("strong");
+    diffStrong.textContent = `${diffPrefix}: `;
+    diffLi.append(diffStrong, document.createTextNode(difficultyLabels[opp.difficulty] || opp.difficulty || ""));
+
+    const invLi = document.createElement("li");
+    const invStrong = document.createElement("strong");
+    invStrong.textContent = `${invPrefix}: `;
+    invLi.append(invStrong, document.createTextNode(investmentLabels[opp.investment] || opp.investment || ""));
+
+    specs.append(diffLi, invLi);
+
+    const footer = document.createElement("div");
+    footer.className = "wtb-card-footer";
+    const link = document.createElement("a");
+    link.className = "btn btn-primary";
+    link.href = `${detailBase}${encodeURIComponent(opp.id || "")}`;
+    link.textContent = exploreLabel;
+    footer.appendChild(link);
+
+    cardBody.append(badges, title, desc, specs, footer);
+    card.append(media, cardBody);
+    grid.appendChild(card);
+  });
+}
+
+function initWtbDirectoryFilter() {
+  const form = document.getElementById("wtb-filter-form");
+  const grid = document.getElementById("wtb-opportunities-grid");
+  const countNode = document.getElementById("wtb-results-count");
+  if (!form || !grid || !countNode) {
+    return;
+  }
+
+  const keywordInput = document.getElementById("wtb-filter-q");
+  const categorySelect = document.getElementById("wtb-filter-category");
+  const difficultySelect = document.getElementById("wtb-filter-difficulty");
+  const investmentSelect = document.getElementById("wtb-filter-investment");
+  const resetLink = document.getElementById("wtb-filter-reset");
+  const apiUrl = form.dataset.apiUrl || "/api/waste-to-business";
+  const langCode = form.dataset.lang || "en";
+
+  let activeController = null;
+  let debounceTimer = null;
+
+  async function applyFilters() {
+    const params = new URLSearchParams();
+    const q = keywordInput ? keywordInput.value.trim() : "";
+    const cat = categorySelect ? categorySelect.value.trim() : "";
+    const diff = difficultySelect ? difficultySelect.value.trim() : "";
+    const inv = investmentSelect ? investmentSelect.value.trim() : "";
+
+    if (q) params.set("q", q);
+    if (cat) params.set("category", cat);
+    if (diff) params.set("difficulty", diff);
+    if (inv) params.set("investment", inv);
+
+    const apiParams = new URLSearchParams(params);
+    if (langCode) apiParams.set("lang", langCode);
+
+    if (activeController) {
+      activeController.abort();
+    }
+    activeController = new AbortController();
+
+    try {
+      const response = await fetch(`${apiUrl}?${apiParams.toString()}`, {
+        signal: activeController.signal,
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      const opportunities = Array.isArray(data.opportunities) ? data.opportunities : [];
+      renderWtbOpportunityCards(grid, opportunities, form);
+      countNode.textContent = tJs("wtb_count_template", "{count}").replace(
+        "{count}",
+        String(opportunities.length)
+      );
+
+      const urlQuery = params.toString();
+      const targetUrl = urlQuery
+        ? `${window.location.pathname}?${urlQuery}#wtb-opportunities`
+        : `${window.location.pathname}#wtb-opportunities`;
+      window.history.replaceState(null, "", targetUrl);
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        return;
+      }
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyFilters();
+  });
+
+  [categorySelect, difficultySelect, investmentSelect].forEach((selectEl) => {
+    if (selectEl) {
+      selectEl.addEventListener("change", applyFilters);
+    }
+  });
+
+  if (keywordInput) {
+    keywordInput.addEventListener("input", () => {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(applyFilters, 250);
+    });
+  }
+
+  if (resetLink) {
+    resetLink.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (keywordInput) keywordInput.value = "";
+      if (categorySelect) categorySelect.value = "";
+      if (difficultySelect) difficultySelect.value = "";
+      if (investmentSelect) investmentSelect.value = "";
+      applyFilters();
+    });
+  }
+
+  document.querySelectorAll("[data-wtb-category-jump]").forEach((jumpLink) => {
+    jumpLink.addEventListener("click", (event) => {
+      const catId = jumpLink.getAttribute("data-wtb-category-jump") || "";
+      if (!catId || !categorySelect) {
+        return;
+      }
+      event.preventDefault();
+      categorySelect.value = catId;
+      applyFilters();
+      const targetSection = document.getElementById("wtb-opportunities");
+      if (targetSection) {
+        targetSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  });
+}
+
+function initWtbCalculator() {
+  const form = document.getElementById("wtb-calculator-form");
+  if (!form) {
+    return;
+  }
+
+  const qtyInput = document.getElementById("wtb-calc-qty");
+  const matCostInput = document.getElementById("wtb-calc-mat-cost");
+  const otherCostInput = document.getElementById("wtb-calc-other-cost");
+  const packCostInput = document.getElementById("wtb-calc-pack-cost");
+  const productsInput = document.getElementById("wtb-calc-products");
+  const priceInput = document.getElementById("wtb-calc-price");
+
+  const errorBox = document.getElementById("wtb-calc-error");
+  const outTotalCost = document.getElementById("wtb-out-total-cost");
+  const outRevenue = document.getElementById("wtb-out-revenue");
+  const outProfit = document.getElementById("wtb-out-profit");
+  const outUnitCost = document.getElementById("wtb-out-unit-cost");
+  const statusNode = document.getElementById("wtb-calc-status");
+
+  const numberFormatter = new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+  function showCalcError(key) {
+    if (errorBox) {
+      errorBox.textContent = tJs(key, "");
+      errorBox.hidden = false;
+    }
+    if (statusNode) {
+      statusNode.textContent = "";
+      statusNode.hidden = true;
+    }
+  }
+
+  function clearCalcOutputs() {
+    if (errorBox) {
+      errorBox.textContent = "";
+      errorBox.hidden = true;
+    }
+    [outTotalCost, outRevenue, outProfit, outUnitCost].forEach((node) => {
+      if (node) node.textContent = "—";
+    });
+    if (statusNode) {
+      statusNode.textContent = "";
+      statusNode.hidden = true;
+      statusNode.classList.remove("is-profit", "is-loss");
+    }
+  }
+
+  function parseNumericField(inputEl) {
+    if (!inputEl) return { ok: false, key: "wtb_calc_err_missing" };
+    const raw = inputEl.value.trim();
+    if (!raw) return { ok: false, key: "wtb_calc_err_missing" };
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return { ok: false, key: "wtb_calc_err_invalid" };
+    if (num < 0) return { ok: false, key: "wtb_calc_err_negative" };
+    return { ok: true, value: num };
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const fields = [
+      qtyInput,
+      matCostInput,
+      otherCostInput,
+      packCostInput,
+      productsInput,
+      priceInput,
+    ];
+    const parsed = [];
+    for (let i = 0; i < fields.length; i += 1) {
+      const res = parseNumericField(fields[i]);
+      if (!res.ok) {
+        showCalcError(res.key);
+        return;
+      }
+      parsed.push(res.value);
+    }
+
+    const [_qty, matCost, otherCost, packCost, numProducts, price] = parsed;
+    if (numProducts <= 0) {
+      showCalcError("wtb_calc_err_products");
+      return;
+    }
+
+    if (errorBox) {
+      errorBox.textContent = "";
+      errorBox.hidden = true;
+    }
+
+    const totalCost = matCost + otherCost + packCost;
+    const revenue = numProducts * price;
+    const profitOrLoss = revenue - totalCost;
+    const costPerProduct = totalCost / numProducts;
+
+    if (outTotalCost) outTotalCost.textContent = numberFormatter.format(totalCost);
+    if (outRevenue) outRevenue.textContent = numberFormatter.format(revenue);
+    if (outProfit) outProfit.textContent = numberFormatter.format(profitOrLoss);
+    if (outUnitCost) outUnitCost.textContent = numberFormatter.format(costPerProduct);
+
+    if (statusNode) {
+      statusNode.classList.remove("is-profit", "is-loss");
+      let statusLine = "";
+      if (profitOrLoss > 0) {
+        statusNode.classList.add("is-profit");
+        statusLine = tJs("wtb_calc_status_profit", "{amount}").replace(
+          "{amount}",
+          numberFormatter.format(profitOrLoss)
+        );
+      } else if (profitOrLoss < 0) {
+        statusNode.classList.add("is-loss");
+        statusLine = tJs("wtb_calc_status_loss", "{amount}").replace(
+          "{amount}",
+          numberFormatter.format(profitOrLoss)
+        );
+      } else {
+        statusLine = tJs("wtb_calc_status_breakeven", "");
+      }
+      const userNote = tJs("wtb_calc_user_note", "");
+      statusNode.textContent = userNote ? `${statusLine} ${userNote}` : statusLine;
+      statusNode.hidden = false;
+    }
+  });
+
+  form.addEventListener("reset", () => {
+    window.setTimeout(clearCalcOutputs, 0);
+  });
+}
+
+function initGlobalCountryDirectory() {
+  const form = document.getElementById("country-filter-form");
+  const grid = document.getElementById("country-directory-grid");
+  const searchInput = document.getElementById("country-search-input");
+  const continentSelect = document.getElementById("country-continent-select");
+  const featuredCheckbox = document.getElementById("country-featured-checkbox");
+  const resetBtn = document.getElementById("country-reset-btn");
+  const countEl = document.getElementById("country-visible-count");
+  const emptyEl = document.getElementById("country-empty-state");
+
+  if (!form || !grid) {
+    return;
+  }
+
+  const cards = Array.from(grid.querySelectorAll(".country-compact-card"));
+
+  function applyCountryFilters(allowAutoUncheckFeatured = false) {
+    const query = (searchInput ? searchInput.value : "").trim().toLowerCase();
+    const continent = continentSelect ? continentSelect.value.trim().toLowerCase() : "";
+
+    if (allowAutoUncheckFeatured && featuredCheckbox && featuredCheckbox.checked && continent) {
+      const hasFeaturedInContinent = cards.some(
+        (card) => card.dataset.continent === continent && card.dataset.featured === "true"
+      );
+      if (!hasFeaturedInContinent) {
+        featuredCheckbox.checked = false;
+      }
+    }
+
+    let featuredOnly = featuredCheckbox ? featuredCheckbox.checked : false;
+    let visibleCount = 0;
+
+    const evaluateVisibility = (requireFeatured) => {
+      let count = 0;
+      cards.forEach((card) => {
+        const haystack = (card.dataset.countryName || "").toLowerCase();
+        const cardContinent = card.dataset.continent || "";
+        const isFeatured = card.dataset.featured === "true";
+
+        const matchesQuery = !query || haystack.includes(query);
+        const matchesContinent = !continent || cardContinent === continent;
+        const matchesFeatured = !requireFeatured || isFeatured;
+        const isVisible = matchesQuery && matchesContinent && matchesFeatured;
+
+        card.hidden = !isVisible;
+        if (isVisible) {
+          count += 1;
+        }
+      });
+      return count;
+    };
+
+    visibleCount = evaluateVisibility(featuredOnly);
+    if (featuredOnly && query && visibleCount === 0) {
+      const anyNonFeaturedMatch = evaluateVisibility(false);
+      if (anyNonFeaturedMatch > 0) {
+        if (featuredCheckbox) featuredCheckbox.checked = false;
+        visibleCount = anyNonFeaturedMatch;
+      } else {
+        visibleCount = evaluateVisibility(true);
+      }
+    }
+
+    if (countEl) {
+      countEl.textContent = tJs(
+        "countries_showing_template",
+        "Showing {count} countries",
+        { count: visibleCount }
+      );
+    }
+    if (emptyEl) {
+      emptyEl.hidden = visibleCount > 0;
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyCountryFilters(true);
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener("input", () => applyCountryFilters(false));
+  }
+  if (continentSelect) {
+    continentSelect.addEventListener("change", () => applyCountryFilters(true));
+  }
+  if (featuredCheckbox) {
+    featuredCheckbox.addEventListener("change", () => applyCountryFilters(false));
+  }
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (continentSelect) continentSelect.value = "";
+      if (featuredCheckbox) featuredCheckbox.checked = false;
+      applyCountryFilters(false);
+    });
+  }
+}
+
+function initGlobalCountryCompare() {
+  const form = document.getElementById("country-compare-form");
+  const selectA = document.getElementById("compare-country-a");
+  const selectB = document.getElementById("compare-country-b");
+  const thA = document.getElementById("compare-th-a");
+  const thB = document.getElementById("compare-th-b");
+  const tbody = document.getElementById("compare-table-body");
+
+  if (!form || !selectA || !selectB || !thA || !thB || !tbody) {
+    return;
+  }
+
+  let activeController = null;
+
+  function renderHeaderLink(thCell, country) {
+    thCell.innerHTML = "";
+    const anchor = document.createElement("a");
+    anchor.href = `/countries/${encodeURIComponent(country.slug)}`;
+    const flag = document.createElement("span");
+    flag.setAttribute("aria-hidden", "true");
+    flag.textContent = `${country.flag_emoji} `;
+    anchor.append(flag, document.createTextNode(country.name));
+    thCell.appendChild(anchor);
+  }
+
+  async function refreshComparison(fallbackSubmit = false) {
+    if (activeController) {
+      activeController.abort();
+    }
+    const controller = new AbortController();
+    activeController = controller;
+
+    const lang = document.documentElement.lang || "en";
+    const params = new URLSearchParams({
+      a: selectA.value,
+      b: selectB.value,
+      lang,
+    });
+
+    try {
+      const response = await fetch(`/api/countries/compare?${params.toString()}`, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!response.ok || controller.signal.aborted) {
+        if (fallbackSubmit) form.submit();
+        return;
+      }
+
+      const payload = await response.json();
+      if (controller.signal.aborted || !payload.rows) {
+        return;
+      }
+
+      renderHeaderLink(thA, payload.country_a);
+      renderHeaderLink(thB, payload.country_b);
+
+      tbody.innerHTML = "";
+      payload.rows.forEach((row) => {
+        const tr = document.createElement("tr");
+        tr.dataset.compareKey = row.key;
+
+        const thRow = document.createElement("th");
+        thRow.scope = "row";
+        thRow.textContent = row.label;
+
+        const tdA = document.createElement("td");
+        tdA.textContent = row.value_a;
+
+        const tdB = document.createElement("td");
+        tdB.textContent = row.value_b;
+
+        tr.append(thRow, tdA, tdB);
+        tbody.appendChild(tr);
+      });
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        return;
+      }
+      if (fallbackSubmit) {
+        form.submit();
+      }
+    } finally {
+      if (activeController === controller) {
+        activeController = null;
+      }
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    refreshComparison(true);
+  });
+
+  [selectA, selectB].forEach((sel) => {
+    sel.addEventListener("change", () => refreshComparison(false));
+  });
+}
+
 function bootSmsiClient() {
   [
     initMobileNavigation,
@@ -431,6 +973,10 @@ function bootSmsiClient() {
     renderVisitorLocalTime,
     initModuleQuiz,
     initResourceDirectoryFilter,
+    initWtbDirectoryFilter,
+    initWtbCalculator,
+    initGlobalCountryDirectory,
+    initGlobalCountryCompare,
     initSurveyLauncher,
   ].forEach((initializer) => {
     try {

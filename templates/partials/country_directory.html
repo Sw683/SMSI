@@ -1,0 +1,100 @@
+{# Compact reusable Country Directory grid + Search, Continent & Featured controls #}
+<form
+  id="country-filter-form"
+  class="country-toolbar card"
+  method="get"
+  action="{{ url_for('countries_directory') }}"
+  role="search"
+  aria-label="{{ t.countries_ui.filter_form_aria }}"
+>
+  <div class="country-toolbar-grid">
+    <div class="filter-field">
+      <label for="country-search-input">{{ t.countries_ui.search_label }}</label>
+      <input
+        type="search"
+        id="country-search-input"
+        name="q"
+        value="{{ country_filters.q }}"
+        placeholder="{{ t.countries_ui.search_placeholder }}"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="filter-field">
+      <label for="country-continent-select">{{ t.countries_ui.continent_label }}</label>
+      <select id="country-continent-select" name="continent">
+        <option value="">{{ t.countries_ui.all_continents }}</option>
+        {% for opt in continent_options %}
+          <option value="{{ opt.key }}" {% if country_filters.continent == opt.key %}selected{% endif %}>
+            {{ opt.label }} ({{ opt.count }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-field country-featured-field">
+      <label class="country-toggle-label" for="country-featured-checkbox">
+        <input
+          type="checkbox"
+          id="country-featured-checkbox"
+          name="featured"
+          value="1"
+          {% if country_filters.featured %}checked{% endif %}
+        />
+        <span>{{ t.countries_ui.featured_only_label }}</span>
+      </label>
+    </div>
+
+    <div class="country-toolbar-actions">
+      <button type="submit" class="btn btn-dark btn-compact">{{ t.countries_ui.apply_btn }}</button>
+      <button type="button" id="country-reset-btn" class="btn btn-outline btn-compact">{{ t.countries_ui.reset_btn }}</button>
+      <a href="#country-compare-box" class="btn btn-outline btn-compact">{{ t.countries_ui.jump_compare_btn }}</a>
+    </div>
+  </div>
+
+  <div class="country-toolbar-meta">
+    <span id="country-visible-count" class="resource-count-text" aria-live="polite">
+      {% set initial_count = country_cards | selectattr('featured') | list | length if country_filters.featured else country_cards | length %}
+      {{ t.countries_ui.showing_prefix }} <strong>{{ initial_count }}</strong> {{ t.countries_ui.showing_suffix }}
+    </span>
+    <span class="country-lang-clarity">{{ t.countries_ui.language_vs_country_note }}</span>
+  </div>
+</form>
+
+<div id="country-directory-grid" class="countries-compact-grid">
+  {% for c in country_cards %}
+    {% set is_hidden_initial = country_filters.featured and not c.featured %}
+    <article
+      class="card country-compact-card"
+      data-country-code="{{ c.code }}"
+      data-country-name="{{ c.name }} {{ c.name_en }} {{ c.code }} {{ c.region }} {{ c.highlight }}"
+      data-continent="{{ c.continent_key }}"
+      data-featured="{{ 'true' if c.featured else 'false' }}"
+      {% if is_hidden_initial %}hidden{% endif %}
+    >
+      <div class="country-compact-top">
+        <span class="country-flag-badge">
+          <span class="country-flag" aria-hidden="true">{{ c.flag_emoji }}</span>
+          <span class="country-code">{{ c.code }}</span>
+        </span>
+        <span class="country-region">{{ c.region }}</span>
+      </div>
+
+      <h3 class="country-compact-title">{{ c.name }}</h3>
+      <p class="country-compact-highlight">{{ c.highlight }}</p>
+
+      <div class="country-compact-footer">
+        <a
+          class="country-explore-link"
+          href="{{ url_for('country_detail', identifier=c.slug) }}"
+        >
+          {{ t.countries_ui.explore_cta }} &rarr;
+        </a>
+      </div>
+    </article>
+  {% endfor %}
+</div>
+
+<p id="country-empty-state" class="callout-note mt-md" hidden>
+  {{ t.countries_ui.empty_results }}
+</p>

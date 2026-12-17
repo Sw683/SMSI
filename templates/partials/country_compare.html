@@ -1,0 +1,76 @@
+{# Compact two-country comparison selector + 5-row comparison table #}
+{% set select_list = all_country_cards if all_country_cards is defined else country_cards %}
+<div id="country-compare-box" class="card country-compare-panel mt-md">
+  <div class="country-compare-header">
+    <div>
+      <h3>{{ t.countries_ui.compare_heading }}</h3>
+      <p>{{ t.countries_ui.compare_subtitle }}</p>
+    </div>
+
+    <form
+      id="country-compare-form"
+      class="country-compare-form"
+      method="get"
+      action="{{ url_for('countries_directory') }}#country-compare-box"
+    >
+      <div class="country-compare-selects">
+        <div class="filter-field">
+          <label for="compare-country-a">{{ t.countries_ui.compare_country_a }}</label>
+          <select id="compare-country-a" name="a">
+            {% for item in select_list %}
+              <option value="{{ item.code }}" {% if country_comparison.country_a.code == item.code %}selected{% endif %}>
+                {{ item.flag_emoji }} {{ item.name }} ({{ item.code }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="compare-country-b">{{ t.countries_ui.compare_country_b }}</label>
+          <select id="compare-country-b" name="b">
+            {% for item in select_list %}
+              <option value="{{ item.code }}" {% if country_comparison.country_b.code == item.code %}selected{% endif %}>
+                {{ item.flag_emoji }} {{ item.name }} ({{ item.code }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-dark btn-compact">
+          {{ t.countries_ui.compare_btn }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="table-responsive mt-sm">
+    <table class="sci-table country-compare-table" aria-live="polite">
+      <thead>
+        <tr>
+          <th scope="col">{{ t.countries_ui.compare_topic_col }}</th>
+          <th scope="col" id="compare-th-a">
+            <a href="{{ url_for('country_detail', identifier=country_comparison.country_a.slug) }}">
+              <span aria-hidden="true">{{ country_comparison.country_a.flag_emoji }}</span>
+              {{ country_comparison.country_a.name }}
+            </a>
+          </th>
+          <th scope="col" id="compare-th-b">
+            <a href="{{ url_for('country_detail', identifier=country_comparison.country_b.slug) }}">
+              <span aria-hidden="true">{{ country_comparison.country_b.flag_emoji }}</span>
+              {{ country_comparison.country_b.name }}
+            </a>
+          </th>
+        </tr>
+      </thead>
+      <tbody id="compare-table-body">
+        {% for row in country_comparison.rows %}
+          <tr data-compare-key="{{ row.key }}">
+            <th scope="row">{{ row.label }}</th>
+            <td>{{ row.value_a }}</td>
+            <td>{{ row.value_b }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

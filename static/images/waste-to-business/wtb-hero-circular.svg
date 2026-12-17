@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">SMSI Waste to Business Circular Opportunity Pathway</title>
+  <desc id="svg-desc">Four-stage circular enterprise pathway: Clean Source Sorting, Safe Value Recovery, Responsible Local Products, and Shared Economic &amp; Environmental Benefit.</desc>
+  <rect width="960" height="320" rx="16" fill="#F3F8F4" stroke="#D7E5DC" stroke-width="2" />
+  <rect x="24" y="20" width="912" height="58" rx="10" fill="#145C40" />
+  <text x="480" y="46" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="19" font-weight="700">Turn Waste Into Opportunity — Circular Value &amp; Responsible Enterprise</text>
+  <text x="480" y="66" text-anchor="middle" fill="#EAF4ED" font-family="Inter, system-ui, sans-serif" font-size="12">Clean Separation • Safe Crafts • Authorized Recycling • Zero Unsafe Burning or DIY Toxics (CC BY 4.0 SMSI)</text>
+
+  <rect x="30" y="102" width="198" height="176" rx="12" fill="#FFFFFF" stroke="#145C40" stroke-width="2" />
+  <circle cx="129" cy="144" r="24" fill="#EAF4ED" stroke="#26734F" stroke-width="2" />
+  <text x="129" y="150" text-anchor="middle" fill="#145C40" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="800">1</text>
+  <text x="129" y="188" text-anchor="middle" fill="#103F2D" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="700">Clean Streams</text>
+  <text x="129" y="212" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">Separate wet organics,</text>
+  <text x="129" y="229" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">paper, textiles &amp; bottles</text>
+  <rect x="58" y="246" width="142" height="20" rx="10" fill="#EAF4ED" />
+  <text x="129" y="260" text-anchor="middle" fill="#145C40" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700">NO CONTAMINATION</text>
+
+  <line x1="234" y1="190" x2="256" y2="190" stroke="#145C40" stroke-width="3" />
+  <polygon points="256,184 268,190 256,196" fill="#145C40" />
+
+  <rect x="272" y="102" width="198" height="176" rx="12" fill="#FFFFFF" stroke="#26734F" stroke-width="2" />
+  <circle cx="371" cy="144" r="24" fill="#EAF4ED" stroke="#26734F" stroke-width="2" />
+  <text x="371" y="150" text-anchor="middle" fill="#145C40" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="800">2</text>
+  <text x="371" y="188" text-anchor="middle" fill="#103F2D" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="700">Safe Making</text>
+  <text x="371" y="212" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">Composting, stitching,</text>
+  <text x="371" y="229" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">binding &amp; authorized sorting</text>
+  <rect x="296" y="246" width="150" height="20" rx="10" fill="#FDF3E6" />
+  <text x="371" y="260" text-anchor="middle" fill="#8A5610" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700">SAFETY &amp; RULES FIRST</text>
+
+  <line x1="476" y1="190" x2="498" y2="190" stroke="#26734F" stroke-width="3" />
+  <polygon points="498,184 510,190 498,196" fill="#26734F" />
+
+  <rect x="514" y="102" width="198" height="176" rx="12" fill="#FFFFFF" stroke="#245E8A" stroke-width="2" />
+  <circle cx="613" cy="144" r="24" fill="#EAF2F8" stroke="#245E8A" stroke-width="2" />
+  <text x="613" y="150" text-anchor="middle" fill="#245E8A" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="800">3</text>
+  <text x="613" y="188" text-anchor="middle" fill="#103F2D" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="700">Useful Goods</text>
+  <text x="613" y="212" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">Potting blends, notebooks,</text>
+  <text x="613" y="229" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">tote bags &amp; coir blocks</text>
+  <rect x="542" y="246" width="142" height="20" rx="10" fill="#EAF2F8" />
+  <text x="613" y="260" text-anchor="middle" fill="#245E8A" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700">LOCAL LIVELIHOODS</text>
+
+  <line x1="718" y1="190" x2="740" y2="190" stroke="#145C40" stroke-width="3" />
+  <polygon points="740,184 752,190 740,196" fill="#145C40" />
+
+  <rect x="756" y="102" width="174" height="176" rx="12" fill="#FFFFFF" stroke="#145C40" stroke-width="2" />
+  <circle cx="843" cy="144" r="24" fill="#145C40" />
+  <text x="843" y="150" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="16" font-weight="800">4</text>
+  <text x="843" y="188" text-anchor="middle" fill="#103F2D" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="700">Cleaner Planet</text>
+  <text x="843" y="212" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">Diverted landfill load,</text>
+  <text x="843" y="229" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11.5">lower virgin demand</text>
+  <rect x="782" y="246" width="122" height="20" rx="10" fill="#EAF4ED" />
+  <text x="843" y="260" text-anchor="middle" fill="#145C40" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700">CIRCULAR IMPACT</text>
+
+  <text x="480" y="303" text-anchor="middle" fill="#52665B" font-family="Inter, system-ui, sans-serif" font-size="11">SMSI Global Waste Research Foundation — Educational Livelihood Architecture</text>
+</svg>

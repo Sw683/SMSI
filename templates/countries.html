@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t.countries_section.heading }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="module-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ t.countries_section.heading }}</span>
+      </nav>
+      <p class="eyebrow">{{ t.countries_ui.eyebrow }}</p>
+      <h1>{{ t.countries_section.heading }}</h1>
+      <p class="hero-subtitle">{{ t.countries_section.intro }}</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      {% include "partials/country_directory.html" %}
+      {% include "partials/country_compare.html" %}
+
+      <p class="callout-note mt-md">
+        {{ t.countries_section.disclaimer }}
+        <a href="{{ url_for('global_resources') }}"><strong>{{ t.home.open_directory_cta }}</strong></a>
+      </p>
+    </div>
+  </section>
+{% endblock %}

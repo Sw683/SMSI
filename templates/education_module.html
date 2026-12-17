@@ -496,13 +496,17 @@
 
           <div class="media-grid">
             {% for img in module.images %}
+              {% set resolved_img_src = img.local_asset or img.image_url %}
               <figure class="card media-card">
-                {% if img.image_url and img.media_status == 'verified' %}
+                {% if resolved_img_src and img.media_status == 'verified' %}
                   <img
-                    src="{{ img.image_url }}"
+                    src="{{ static_asset_url(resolved_img_src) }}"
                     alt="{{ img.alt_text }}"
+                    {% if img.width %}width="{{ img.width }}"{% endif %}
+                    {% if img.height %}height="{{ img.height }}"{% endif %}
                     class="educational-photo"
                     loading="lazy"
+                    decoding="async"
                   />
                 {% else %}
                   <div class="media-unavailable-box" role="status">
@@ -520,16 +524,27 @@
                     <span><strong>{{ t.education.alt_text_label }}</strong> {{ img.alt_text }}</span>
                   </p>
                   <p class="media-meta-line">
+                    {% if img.author %}
+                      <span><strong>{{ t.education.author_label }}</strong> {{ img.author }}</span>
+                    {% endif %}
                     <span><strong>{{ t.education.license_label }}</strong> {{ img.license }}</span>
                     <span>
                       <strong>{{ t.education.source_url_label }}</strong>
                       {% if img.source_url %}
-                        <a href="{{ img.source_url }}" rel="noopener noreferrer">{{ img.source_url }}</a>
+                        <a href="{{ img.source_url }}" target="_blank" rel="noopener noreferrer">{{ img.source_name or img.source_url }}</a>
                       {% else %}
                         {{ t.education.pending_attribution }}
                       {% endif %}
                     </span>
+                    {% if img.verified_date %}
+                      <span><strong>{{ t.education.verified_date_label }}</strong> {{ img.verified_date }}</span>
+                    {% endif %}
                   </p>
+                  {% if img.attribution_text %}
+                    <p class="media-meta-line">
+                      <span><strong>{{ t.education.attribution_label }}</strong> {{ img.attribution_text }}</span>
+                    </p>
+                  {% endif %}
                 </figcaption>
               </figure>
             {% endfor %}
@@ -544,24 +559,29 @@
 
           <div class="media-grid">
             {% for vid in module.videos %}
+              {% set has_verified_video = vid.video_url and vid.media_status == 'verified' %}
+              {% set can_embed_frame = has_verified_video and (vid.embed_allowed if vid.embed_allowed is defined else True) %}
+              {% set iframe_src = vid.embed_url or vid.video_url %}
               <article class="card video-card">
-                {% if vid.video_url and vid.media_status == 'verified' %}
+                {% if can_embed_frame and iframe_src %}
                   <div class="video-frame-wrapper">
-                    {% if vid.video_url.endswith('.mp4') or vid.video_url.endswith('.webm') %}
+                    {% if iframe_src.endswith('.mp4') or iframe_src.endswith('.webm') %}
                       <video controls preload="metadata">
-                        <source src="{{ vid.video_url }}" />
+                        <source src="{{ iframe_src }}" />
                         {{ t.education.video_unsupported }}
                       </video>
                     {% else %}
                       <iframe
-                        src="{{ vid.video_url }}"
+                        src="{{ iframe_src }}"
                         title="{{ vid.title }}"
                         loading="lazy"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        referrerpolicy="strict-origin-when-cross-origin"
                         allowfullscreen
                       ></iframe>
                     {% endif %}
                   </div>
-                {% else %}
+                {% elif not has_verified_video %}
                   <div class="media-unavailable-box" role="status">
                     <span class="badge badge-planned">{{ t.education.video_pending_badge }}</span>
                     <p class="unavailable-title">{{ t.education.video_pending_title }}</p>
@@ -570,11 +590,56 @@
                 {% endif %}
 
                 <div class="video-meta">
-                  <h3>{{ vid.title }}</h3>
+                  <h3>
+                    {% if has_verified_video %}
+                      <a
+                        href="{{ vid.video_url }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="edu-video-title-link"
+                      >
+                        <span>{{ vid.title }}</span>
+                        <svg class="edu-external-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                          <polyline points="15 3 21 3 21 9"></polyline>
+                          <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                      </a>
+                    {% else %}
+                      {{ vid.title }}
+                    {% endif %}
+                  </h3>
+                  {% if vid.description %}
+                    <p class="edu-video-description">{{ vid.description }}</p>
+                  {% endif %}
                   <p class="media-meta-line">
                     <span><strong>{{ t.education.source_label }}</strong> {{ vid.source }}</span>
                     <span><strong>{{ t.education.duration_label }}</strong> {{ vid.duration }}</span>
+                    {% if vid.language %}
+                      <span><strong>{{ t.education.video_language_label }}</strong> {{ vid.language | upper }}</span>
+                    {% endif %}
+                    {% if vid.verified_date %}
+                      <span><strong>{{ t.education.verified_date_label }}</strong> {{ vid.verified_date }}</span>
+                    {% endif %}
                   </p>
+                  {% if has_verified_video %}
+                    <div class="video-watch-actions">
+                      <a
+                        href="{{ vid.video_url }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-outline video-watch-btn"
+                      >
+                        <span>{{ t.education.watch_video_btn }}</span>
+                        <svg class="edu-external-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                          <polyline points="15 3 21 3 21 9"></polyline>
+                          <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                        <span class="sr-only">({{ t.education.video_opens_new_tab }})</span>
+                      </a>
+                    </div>
+                  {% endif %}
                 </div>
               </article>
             {% endfor %}
@@ -649,19 +714,40 @@
 
                 <p class="tutorial-instruction">{{ step.instruction }}</p>
 
-                {% if step.image.image_url and step.image.media_status == 'verified' %}
+                {% set step_img_src = step.image.local_asset or step.image.image_url %}
+                {% if step_img_src and step.image.media_status == 'verified' %}
                   <figure class="tutorial-figure">
                     <img
-                      src="{{ step.image.image_url }}"
+                      src="{{ static_asset_url(step_img_src) }}"
                       alt="{{ step.image.alt_text }}"
+                      {% if step.image.width %}width="{{ step.image.width }}"{% endif %}
+                      {% if step.image.height %}height="{{ step.image.height }}"{% endif %}
                       class="educational-photo"
                       loading="lazy"
+                      decoding="async"
                     />
                     <figcaption class="media-figcaption">
                       <p>{{ step.image.caption }}</p>
                       <p class="media-meta-line">
-                        <span>{{ t.education.license_label }} {{ step.image.license }}</span>
+                        {% if step.image.author %}
+                          <span><strong>{{ t.education.author_label }}</strong> {{ step.image.author }}</span>
+                        {% endif %}
+                        <span><strong>{{ t.education.license_label }}</strong> {{ step.image.license }}</span>
+                        {% if step.image.source_url %}
+                          <span>
+                            <strong>{{ t.education.source_url_label }}</strong>
+                            <a href="{{ step.image.source_url }}" target="_blank" rel="noopener noreferrer">{{ step.image.source_name or step.image.source_url }}</a>
+                          </span>
+                        {% endif %}
+                        {% if step.image.verified_date %}
+                          <span><strong>{{ t.education.verified_date_label }}</strong> {{ step.image.verified_date }}</span>
+                        {% endif %}
                       </p>
+                      {% if step.image.attribution_text %}
+                        <p class="media-meta-line">
+                          <span><strong>{{ t.education.attribution_label }}</strong> {{ step.image.attribution_text }}</span>
+                        </p>
+                      {% endif %}
                     </figcaption>
                   </figure>
                 {% else %}

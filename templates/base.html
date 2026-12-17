@@ -79,6 +79,11 @@
               {{ t.nav.resources }}
             </a>
           </li>
+          <li>
+            <a href="{{ url_for('waste_to_business') }}">
+              {{ t.nav.waste_to_business }}
+            </a>
+          </li>
           <li><a href="{{ url_for('home') }}#education">{{ t.nav.education }}</a></li>
           <li><a href="{{ url_for('home') }}#countries">{{ t.nav.countries }}</a></li>
           <li><a href="{{ url_for('home') }}#ideas">{{ t.nav.ideas }}</a></li>
@@ -117,6 +122,7 @@
         <nav class="footer-quick-nav" aria-label="{{ t.footer.quick_nav_aria }}">
           <a href="{{ url_for('education_hub') }}">{{ t.footer.quick_links.education }}</a>
           <a href="{{ url_for('global_resources') }}">{{ t.footer.quick_links.resources }}</a>
+          <a href="{{ url_for('waste_to_business') }}">{{ t.footer.quick_links.waste_to_business }}</a>
           <a href="{{ url_for('home') }}#countries">{{ t.footer.quick_links.countries }}</a>
           <a href="{{ url_for('contact_page') }}">{{ t.footer.quick_links.contact }}</a>
           <button type="button" id="open-waste-survey-btn" class="footer-survey-btn">

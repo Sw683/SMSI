@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Reusable Cloth Tote Bags</title>
+  <desc id="svg-desc">Tailor cut-pieces &amp; washed saris into durable market bags</desc>
+  <rect width="480" height="280" rx="14" fill="#F8FBF9" stroke="#D7E5DC" stroke-width="2" />
+  <rect x="14" y="14" width="452" height="44" rx="8" fill="#145C40" />
+  <rect x="24" y="23" width="122" height="26" rx="13" fill="#EAF4ED" />
+  <text x="85" y="40" text-anchor="middle" fill="#145C40" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="800">TEXTILE • LOW</text>
+  <text x="160" y="41" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="700">Reusable Cloth Tote Bags</text>
+  <rect x="22" y="72" width="436" height="162" rx="10" fill="#FFFFFF" stroke="#D7E5DC" stroke-width="1.5" />
+  <rect x="44" y="104" width="44" height="44" rx="4" fill="#EAF4ED" stroke="#145C40" stroke-width="1.8" />
+  <rect x="92" y="104" width="44" height="44" rx="4" fill="#EAF2F8" stroke="#245E8A" stroke-width="1.8" />
+  <rect x="44" y="152" width="44" height="44" rx="4" fill="#FDF3E6" stroke="#A66A18" stroke-width="1.8" />
+  <rect x="92" y="152" width="44" height="44" rx="4" fill="#F3F8F4" stroke="#26734F" stroke-width="1.8" />
+  <path d="M154 150 L188 150" stroke="#145C40" stroke-width="3" />
+  <polygon points="188,144 200,150 188,156" fill="#145C40" />
+  <rect x="212" y="116" width="110" height="68" rx="10" fill="#FFFFFF" stroke="#145C40" stroke-width="2" stroke-dasharray="6 4" />
+  <text x="267" y="148" text-anchor="middle" fill="#103F2D" font-family="Inter, sans-serif" font-size="11" font-weight="700">CLEAN CUT &amp;</text>
+  <text x="267" y="164" text-anchor="middle" fill="#103F2D" font-family="Inter, sans-serif" font-size="11" font-weight="700">REINFORCED STITCH</text>
+  <path d="M332 150 L362 150" stroke="#145C40" stroke-width="3" />
+  <polygon points="362,144 374,150 362,156" fill="#145C40" />
+  <rect x="380" y="114" width="60" height="80" rx="8" fill="#145C40" />
+  <path d="M396 114 C396 92, 424 92, 424 114" fill="none" stroke="#145C40" stroke-width="3" />
+  <text x="410" y="158" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="11" font-weight="700">TOTE</text>
+  <text x="240" y="254" text-anchor="middle" fill="#103F2D" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">Tailor cut-pieces &amp; washed saris into durable market bags</text>
+  <text x="240" y="270" text-anchor="middle" fill="#5A6860" font-family="Inter, system-ui, sans-serif" font-size="10">SMSI Original Illustration (CC BY 4.0)</text>
+</svg>

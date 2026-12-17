@@ -220,6 +220,17 @@ class MultilingualSystemTests(unittest.TestCase):
         self.assertEqual(proto_rel_resp.status_code, 302)
         self.assertEqual(proto_rel_resp.headers["Location"], "/")
 
+    def test_homepage_omits_duplicate_multilingual_section_and_keeps_header_dropdown(self):
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        self.assertNotIn('id="languages"', html)
+        self.assertNotIn('class="languages-grid"', html)
+        self.assertNotIn("Multilingual &amp; Review-First Architecture", html)
+        self.assertIn('id="lang-select"', html)
+        self.assertIn("Global Waste Management", html)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,273 @@
+{#
+  templates/waste_to_business.html - Main Waste to Business Hub.
+  Structure:
+  1. Hero ("Waste to Business" / "Turn Waste Into Opportunity.") with verified SMSI SVG illustration
+  2. Scientific Honesty & Indian Safety / CPCB Charter notice
+  3. Seven Waste Categories Grid with direct Explore links
+  4. Progressive-enhancement Search & Filter Opportunity Directory
+  5. Educational Business Estimation Tool (user-input only, no invented figures)
+#}
+{% extends "base.html" %}
+
+{% block title %}{{ t.waste_to_business.meta_title }}{% endblock %}
+
+{% block content %}
+  <!-- Hero Banner for Waste to Business -->
+  <section class="module-hero wtb-hero">
+    <div class="container wtb-hero-inner">
+      <nav class="breadcrumb" aria-label="{{ t.common.breadcrumb_aria }}">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ t.waste_to_business.breadcrumb_hub }}</span>
+      </nav>
+
+      <p class="hero-kicker">{{ t.waste_to_business.hero_kicker }}</p>
+      <h1>{{ t.waste_to_business.hero_title }}</h1>
+      <p class="hero-tagline">{{ t.waste_to_business.hero_tagline }}</p>
+      <p class="hero-subtitle">{{ t.waste_to_business.hero_intro }}</p>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#wtb-categories">{{ t.waste_to_business.cta_categories }}</a>
+        <a class="btn btn-secondary" href="#wtb-calculator">{{ t.waste_to_business.cta_calculator }}</a>
+      </div>
+
+      <figure class="wtb-hero-figure">
+        <img
+          src="{{ static_asset_url('images/waste-to-business/wtb-hero-circular.svg') }}"
+          alt="{{ t.waste_to_business.hero_title }} — {{ t.waste_to_business.hero_tagline }}"
+          width="960"
+          height="320"
+          class="wtb-hero-img"
+        >
+        <figcaption class="wtb-img-caption">
+          SMSI Original Circular Economy Diagram · CC BY 4.0
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Honesty, Safety & Indian Regulatory Charter -->
+  <section class="wtb-charter-section">
+    <div class="container">
+      <div class="safety-card wtb-charter-card" role="note" aria-labelledby="wtb-charter-heading">
+        <h2 id="wtb-charter-heading">{{ t.waste_to_business.charter_title }}</h2>
+        <ul class="detail-list">
+          {% for point in t.waste_to_business.charter_points %}
+            <li>{{ point }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Seven Waste Transformation Categories -->
+  <section id="wtb-categories" class="section wtb-categories-section" aria-labelledby="wtb-cats-heading">
+    <div class="container">
+      <div class="wtb-section-header">
+        <h2 id="wtb-cats-heading">{{ t.waste_to_business.categories_heading }}</h2>
+        <p class="section-lead">{{ t.waste_to_business.categories_intro }}</p>
+      </div>
+
+      <div class="wtb-categories-grid">
+        {% for cat in categories %}
+          <article class="wtb-category-card{% if cat.restricted_education_only %} wtb-category-restricted{% endif %}">
+            <div class="wtb-card-media">
+              <img
+                src="{{ static_asset_url(cat.image.path.replace('/static/', '', 1)) }}"
+                alt="{{ cat.image.alt }}"
+                width="{{ cat.image.width }}"
+                height="{{ cat.image.height }}"
+                loading="lazy"
+              >
+            </div>
+
+            <div class="wtb-card-body">
+              <div class="wtb-card-badges">
+                <span class="badge-pill">
+                  {{ t.waste_to_business.cat_opp_count_template | replace('{count}', cat.opportunity_count | string) }}
+                </span>
+                {% if cat.restricted_education_only %}
+                  <span class="wtb-badge-caution">{{ t.waste_to_business.cat_badge_education_only }}</span>
+                {% endif %}
+              </div>
+
+              <h3>{{ cat.title }}</h3>
+              <p class="wtb-cat-intro">{{ cat.intro }}</p>
+
+              <dl class="wtb-cat-meta">
+                <dt>{{ t.waste_to_business.cat_examples_label }}</dt>
+                <dd>{{ cat.examples | join(' · ') }}</dd>
+
+                <dt>{{ t.waste_to_business.cat_opps_label }}</dt>
+                <dd>{{ cat.opportunities_overview | join(' · ') }}</dd>
+
+                <dt>{{ t.waste_to_business.cat_products_label }}</dt>
+                <dd>{{ cat.products_services | join(' · ') }}</dd>
+
+                <dt>{{ t.waste_to_business.cat_benefits_label }}</dt>
+                <dd>{{ cat.environmental_benefits | join(' · ') }}</dd>
+              </dl>
+
+              <div class="wtb-card-footer">
+                <a
+                  href="{{ url_for('waste_to_business', category=cat.id) }}#wtb-opportunities"
+                  class="btn btn-primary wtb-cat-explore"
+                  data-wtb-category-jump="{{ cat.id }}"
+                >
+                  {{ t.waste_to_business.cat_explore_btn }}
+                </a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4 & 5: Search, Filter & Opportunity Cards Directory -->
+  <section id="wtb-opportunities" class="section alt-bg wtb-directory-section" aria-labelledby="wtb-search-heading">
+    <div class="container">
+      <div class="wtb-section-header">
+        <h2 id="wtb-search-heading">{{ t.waste_to_business.search_heading }}</h2>
+        <p class="section-lead">{{ t.waste_to_business.search_intro }}</p>
+      </div>
+
+      <form
+        id="wtb-filter-form"
+        class="resource-filter-card wtb-filter-card"
+        method="get"
+        action="{{ url_for('waste_to_business') }}#wtb-opportunities"
+        data-api-url="{{ url_for('api_waste_to_business') }}"
+        data-detail-base="{{ url_for('waste_to_business') }}/"
+        data-lang="{{ current_lang.code }}"
+        data-difficulty-labels="{{ t.waste_to_business.difficulty_labels | tojson | forceescape }}"
+        data-investment-labels="{{ t.waste_to_business.investment_labels | tojson | forceescape }}"
+        data-explore-label="{{ t.waste_to_business.opp_explore_btn }}"
+        data-restricted-label="{{ t.waste_to_business.cat_badge_education_only }}"
+        data-difficulty-prefix="{{ t.waste_to_business.opp_difficulty_label }}"
+        data-investment-prefix="{{ t.waste_to_business.opp_investment_label }}"
+      >
+        <div class="resource-filter-grid wtb-filter-grid">
+          <div class="filter-field filter-search">
+            <label for="wtb-filter-q">{{ t.waste_to_business.filter_keyword_label }}</label>
+            <input
+              type="search"
+              id="wtb-filter-q"
+              name="q"
+              value="{{ filters.q }}"
+              placeholder="{{ t.waste_to_business.filter_keyword_placeholder }}"
+            >
+          </div>
+
+          <div class="filter-field">
+            <label for="wtb-filter-category">{{ t.waste_to_business.filter_category_label }}</label>
+            <select id="wtb-filter-category" name="category">
+              <option value="">{{ t.waste_to_business.filter_all_categories }}</option>
+              {% for cat in facets.categories %}
+                <option value="{{ cat.id }}" {% if filters.category == cat.id %}selected{% endif %}>
+                  {{ cat.title }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="wtb-filter-difficulty">{{ t.waste_to_business.filter_difficulty_label }}</label>
+            <select id="wtb-filter-difficulty" name="difficulty">
+              <option value="">{{ t.waste_to_business.filter_all_difficulties }}</option>
+              {% for diff in facets.difficulties %}
+                <option value="{{ diff }}" {% if filters.difficulty == diff %}selected{% endif %}>
+                  {{ t.waste_to_business.difficulty_labels.get(diff, diff) }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="wtb-filter-investment">{{ t.waste_to_business.filter_investment_label }}</label>
+            <select id="wtb-filter-investment" name="investment">
+              <option value="">{{ t.waste_to_business.filter_all_investments }}</option>
+              {% for inv in facets.investments %}
+                <option value="{{ inv }}" {% if filters.investment == inv %}selected{% endif %}>
+                  {{ t.waste_to_business.investment_labels.get(inv, inv) }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-actions">
+          <button type="submit" class="btn btn-primary">{{ t.waste_to_business.filter_submit }}</button>
+          <a href="{{ url_for('waste_to_business') }}#wtb-opportunities" id="wtb-filter-reset" class="btn btn-secondary">
+            {{ t.waste_to_business.filter_reset }}
+          </a>
+        </div>
+      </form>
+
+      <div class="wtb-results-meta">
+        <h3>{{ t.waste_to_business.results_heading }}</h3>
+        <p id="wtb-results-count" class="resource-count-bar" aria-live="polite">
+          {{ t.js.wtb_count_template | replace('{count}', opportunities | length | string) }}
+        </p>
+      </div>
+
+      <div id="wtb-opportunities-grid" class="wtb-opportunities-grid">
+        {% if opportunities %}
+          {% for opp in opportunities %}
+            <article class="wtb-opp-card{% if opp.restricted_education_only %} wtb-opp-restricted{% endif %}">
+              <div class="wtb-card-media">
+                <img
+                  src="{{ static_asset_url(opp.main_image.path.replace('/static/', '', 1)) }}"
+                  alt="{{ opp.main_image.alt }}"
+                  width="{{ opp.main_image.width }}"
+                  height="{{ opp.main_image.height }}"
+                  loading="lazy"
+                >
+              </div>
+
+              <div class="wtb-card-body">
+                <div class="wtb-card-badges">
+                  <span class="badge-pill">{{ opp.category_title }}</span>
+                  {% if opp.restricted_education_only %}
+                    <span class="wtb-badge-caution">{{ t.waste_to_business.cat_badge_education_only }}</span>
+                  {% endif %}
+                </div>
+
+                <h3>{{ opp.title }}</h3>
+                <p class="wtb-opp-desc">{{ opp.short_description }}</p>
+
+                <ul class="wtb-opp-specs">
+                  <li>
+                    <strong>{{ t.waste_to_business.opp_difficulty_label }}:</strong>
+                    {{ t.waste_to_business.difficulty_labels.get(opp.difficulty, opp.difficulty) }}
+                  </li>
+                  <li>
+                    <strong>{{ t.waste_to_business.opp_investment_label }}:</strong>
+                    {{ t.waste_to_business.investment_labels.get(opp.investment, opp.investment) }}
+                  </li>
+                </ul>
+
+                <div class="wtb-card-footer">
+                  <a
+                    href="{{ url_for('waste_to_business_detail', opportunity_id=opp.id) }}"
+                    class="btn btn-primary"
+                  >
+                    {{ t.waste_to_business.opp_explore_btn }}
+                  </a>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state-card">
+            <h3>{{ t.js.wtb_empty_title }}</h3>
+            <p>{{ t.js.wtb_empty_body }}</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Interactive Educational Business Estimator -->
+  {% include "partials/wtb_calculator.html" %}
+{% endblock %}

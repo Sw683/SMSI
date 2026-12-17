@@ -1,0 +1,436 @@
+{#
+  templates/waste_to_business_detail.html - Structured 16-section Knowledge Detail Page
+  for a single Waste to Business opportunity, plus supporting illustrations, verified
+  YouTube tutorials (or honest pending state), CPCB/MSME references, and calculator.
+#}
+{% extends "base.html" %}
+
+{% block title %}{{ opp.title }} — {{ t.waste_to_business.detail_meta_suffix }}{% endblock %}
+
+{% block content %}
+  <!-- Opportunity Header & Main Visual -->
+  <section class="module-hero wtb-detail-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="{{ t.common.breadcrumb_aria }}">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('waste_to_business') }}">{{ t.waste_to_business.breadcrumb_hub }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ opp.title }}</span>
+      </nav>
+
+      <p class="wtb-back-wrap">
+        <a href="{{ url_for('waste_to_business') }}#wtb-opportunities" class="text-link">
+          {{ t.waste_to_business.detail_back_link }}
+        </a>
+      </p>
+
+      <div class="wtb-card-badges wtb-detail-badges">
+        <span class="badge-pill">{{ opp.category_title }}</span>
+        <span class="badge-pill">
+          {{ t.waste_to_business.opp_difficulty_label }}:
+          {{ t.waste_to_business.difficulty_labels.get(opp.difficulty, opp.difficulty) }}
+        </span>
+        <span class="badge-pill">
+          {{ t.waste_to_business.opp_investment_label }}:
+          {{ t.waste_to_business.investment_labels.get(opp.investment, opp.investment) }}
+        </span>
+        <span class="badge-pill">
+          {{ t.waste_to_business.detail_last_verified }} {{ opp.last_verified_date }}
+        </span>
+      </div>
+
+      {% if opp.restricted_education_only %}
+        <div class="safety-card wtb-restricted-alert" role="alert">
+          <p><strong>{{ t.waste_to_business.cat_badge_education_only }}:</strong> {{ t.waste_to_business.detail_education_only_banner }}</p>
+        </div>
+      {% endif %}
+
+      <h1>{{ opp.title }}</h1>
+      <p class="hero-subtitle">{{ opp.short_description }}</p>
+
+      <figure class="wtb-detail-figure">
+        <img
+          src="{{ static_asset_url(opp.main_image.path.replace('/static/', '', 1)) }}"
+          alt="{{ opp.main_image.alt }}"
+          width="{{ opp.main_image.width }}"
+          height="{{ opp.main_image.height }}"
+          class="wtb-detail-img"
+        >
+        <figcaption class="wtb-img-caption">
+          {{ opp.main_image.caption }} · {{ t.waste_to_business.license_label }} {{ opp.main_image.license }}
+        </figcaption>
+      </figure>
+
+      <p class="wtb-concise-note">{{ t.waste_to_business.detail_concise_hint }}</p>
+    </div>
+  </section>
+
+  <!-- Main 16-Section Reading Body -->
+  <section class="section wtb-detail-body">
+    <div class="container">
+      <div class="wtb-detail-container">
+        <!-- Quick Jump Navigation across 16 Sections -->
+        <nav class="wtb-toc-card" aria-label="{{ t.waste_to_business.toc_heading }}">
+          <h2>{{ t.waste_to_business.toc_heading }}</h2>
+          <ol class="wtb-toc-list">
+            <li><a href="#sec-1">{{ t.waste_to_business.sections.s1 }}</a></li>
+            <li><a href="#sec-2">{{ t.waste_to_business.sections.s2 }}</a></li>
+            <li><a href="#sec-3">{{ t.waste_to_business.sections.s3 }}</a></li>
+            <li><a href="#sec-4">{{ t.waste_to_business.sections.s4 }}</a></li>
+            <li><a href="#sec-5">{{ t.waste_to_business.sections.s5 }}</a></li>
+            <li><a href="#sec-6">{{ t.waste_to_business.sections.s6 }}</a></li>
+            <li><a href="#sec-7">{{ t.waste_to_business.sections.s7 }}</a></li>
+            <li><a href="#sec-8">{{ t.waste_to_business.sections.s8 }}</a></li>
+            <li><a href="#sec-9">{{ t.waste_to_business.sections.s9 }}</a></li>
+            <li><a href="#sec-10">{{ t.waste_to_business.sections.s10 }}</a></li>
+            <li><a href="#sec-11">{{ t.waste_to_business.sections.s11 }}</a></li>
+            <li><a href="#sec-12">{{ t.waste_to_business.sections.s12 }}</a></li>
+            <li><a href="#sec-13">{{ t.waste_to_business.sections.s13 }}</a></li>
+            <li><a href="#sec-14">{{ t.waste_to_business.sections.s14 }}</a></li>
+            <li><a href="#sec-15">{{ t.waste_to_business.sections.s15 }}</a></li>
+            <li><a href="#sec-16">{{ t.waste_to_business.sections.s16 }}</a></li>
+          </ol>
+        </nav>
+
+        <!-- Section 1: Overview & Purpose -->
+        <article id="sec-1" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s1 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.overview.summary_points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.overview.detailed_explanation }}</p>
+          </details>
+          {% if opp.supporting_images %}
+            <h3 class="wtb-sub-heading">{{ t.waste_to_business.supporting_images_heading }}</h3>
+            <div class="wtb-supporting-grid">
+              {% for sup in opp.supporting_images %}
+                <figure class="wtb-supporting-figure">
+                  <img
+                    src="{{ static_asset_url(sup.path.replace('/static/', '', 1)) }}"
+                    alt="{{ sup.alt }}"
+                    width="{{ sup.width }}"
+                    height="{{ sup.height }}"
+                    loading="lazy"
+                  >
+                  <figcaption class="wtb-img-caption">
+                    {{ sup.caption }} · {{ sup.license }}
+                  </figcaption>
+                </figure>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </article>
+
+        <!-- Section 2: Waste Category Context -->
+        <article id="sec-2" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s2 }}</h2>
+          <p class="wtb-sec-lead"><strong>{{ opp.category_title }}:</strong> {{ opp.category_overview.intro }}</p>
+          <dl class="wtb-cat-meta">
+            <dt>{{ t.waste_to_business.cat_examples_label }}</dt>
+            <dd>{{ opp.category_overview.examples | join(' · ') }}</dd>
+            <dt>{{ t.waste_to_business.cat_opps_label }}</dt>
+            <dd>{{ opp.category_overview.opportunities_overview | join(' · ') }}</dd>
+          </dl>
+        </article>
+
+        <!-- Section 3: Materials Required -->
+        <article id="sec-3" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s3 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.materials_required.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.materials_required.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 4: Products & Services -->
+        <article id="sec-4" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s4 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.products_services.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.products_services.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 5: Skills Required -->
+        <article id="sec-5" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s5 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.skills_required.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.skills_required.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 6: Tools & Equipment -->
+        <article id="sec-6" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s6 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.tools_equipment.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.tools_equipment.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 7: Safe Step-by-Step Making / Handling Overview -->
+        <article id="sec-7" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s7 }}</h2>
+          <ol class="wtb-ordered-steps">
+            {% for step in opp.safe_process.steps %}
+              <li>{{ step }}</li>
+            {% endfor %}
+          </ol>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.safe_process.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 8: Business Model -->
+        <article id="sec-8" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s8 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.business_model.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.business_model.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 9: Estimated Investment Drivers -->
+        <article id="sec-9" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s9 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.estimated_investment.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.estimated_investment.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 10: Revenue & Expense Considerations -->
+        <article id="sec-10" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s10 }}</h2>
+          <h3 class="wtb-sub-heading">{{ t.waste_to_business.revenue_sub_label }}</h3>
+          <ul class="detail-list">
+            {% for item in opp.revenue_and_expense.revenue_points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <h3 class="wtb-sub-heading">{{ t.waste_to_business.profit_sub_label }}</h3>
+          <ul class="detail-list">
+            {% for item in opp.revenue_and_expense.profit_assumptions %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.revenue_and_expense.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 11: Potential Customer Groups -->
+        <article id="sec-11" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s11 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.potential_customers.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.potential_customers.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 12: Environmental Benefits -->
+        <article id="sec-12" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s12 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.environmental_benefits.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.environmental_benefits.detailed_explanation }}</p>
+          </details>
+        </article>
+
+        <!-- Section 13: Curated YouTube Educational Tutorials -->
+        <article id="sec-13" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s13 }}</h2>
+          {% if opp.youtube_tutorials %}
+            <div class="wtb-videos-grid">
+              {% for video in opp.youtube_tutorials %}
+                <div class="wtb-video-card">
+                  {% if video.url %}
+                    <h3 class="wtb-video-heading">
+                      <a
+                        href="{{ video.url }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="wtb-video-title-link"
+                      >
+                        <span>{{ video.title }}</span>
+                        <svg
+                          class="wtb-external-icon"
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                          <polyline points="15 3 21 3 21 9" />
+                          <line x1="10" y1="14" x2="21" y2="3" />
+                        </svg>
+                        <span class="sr-only"> {{ t.waste_to_business.youtube_opens_new_tab }}</span>
+                      </a>
+                    </h3>
+                  {% else %}
+                    <h3 class="wtb-video-heading">{{ video.title }}</h3>
+                  {% endif %}
+                  <p class="wtb-video-meta">
+                    <span><strong>{{ t.waste_to_business.youtube_channel_label }}</strong> {{ video.channel }}</span>
+                    <span><strong>{{ t.waste_to_business.youtube_lang_label }}</strong> {{ video.language }}</span>
+                    <span><strong>{{ t.waste_to_business.detail_last_verified }}</strong> {{ video.verified_date }}</span>
+                  </p>
+                  <p class="wtb-video-summary">{{ video.summary }}</p>
+                  {% if video.url %}
+                    <div class="wtb-video-actions">
+                      <a
+                        href="{{ video.url }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-secondary wtb-youtube-btn"
+                      >
+                        <span>{{ t.waste_to_business.youtube_watch_btn }}</span>
+                        <svg
+                          class="wtb-external-icon"
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                          <polyline points="15 3 21 3 21 9" />
+                          <line x1="10" y1="14" x2="21" y2="3" />
+                        </svg>
+                        <span class="sr-only"> {{ t.waste_to_business.youtube_opens_new_tab }}</span>
+                      </a>
+                    </div>
+                  {% else %}
+                    <p class="wtb-video-pending-badge">{{ t.waste_to_business.youtube_pending_title }}</p>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state-card wtb-pending-box">
+              <h3>{{ t.waste_to_business.youtube_pending_title }}</h3>
+              <p>{{ t.waste_to_business.youtube_pending_body }}</p>
+            </div>
+          {% endif %}
+        </article>
+
+        <!-- Section 14: Verified Official References & Further Reading -->
+        <article id="sec-14" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s14 }}</h2>
+          <div class="wtb-refs-list">
+            {% for ref in opp.references %}
+              <div class="wtb-ref-item">
+                <h3>{{ ref.title }}</h3>
+                <p class="wtb-video-meta">
+                  <span><strong>{{ t.waste_to_business.ref_org_label }}</strong> {{ ref.organization }}</span>
+                  <span><strong>{{ t.waste_to_business.detail_last_verified }}</strong> {{ ref.verified_date }}</span>
+                </p>
+                <a
+                  href="{{ ref.url }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-link"
+                >
+                  {{ t.waste_to_business.ref_open_btn }}
+                </a>
+              </div>
+            {% endfor %}
+          </div>
+        </article>
+
+        <!-- Section 15: Frequently Asked Questions (FAQs) -->
+        <article id="sec-15" class="wtb-sec-card">
+          <h2>{{ t.waste_to_business.sections.s15 }}</h2>
+          <div class="wtb-faq-list">
+            {% for faq in opp.faqs %}
+              <details class="wtb-faq-item">
+                <summary>{{ faq.q }}</summary>
+                <p>{{ faq.a }}</p>
+              </details>
+            {% endfor %}
+          </div>
+        </article>
+
+        <!-- Section 16: Safety Precautions & Regulatory Guidance -->
+        <article id="sec-16" class="wtb-sec-card safety-card">
+          <h2>{{ t.waste_to_business.sections.s16 }}</h2>
+          <ul class="detail-list">
+            {% for item in opp.safety_and_regulations.points %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          <p class="wtb-reg-note">
+            <strong>{{ t.waste_to_business.regulatory_note_label }}</strong>
+            {{ opp.safety_and_regulations.regulatory_notes }}
+          </p>
+          <details class="wtb-details-box">
+            <summary>{{ t.waste_to_business.expand_detail_label }}</summary>
+            <p>{{ opp.safety_and_regulations.detailed_explanation }}</p>
+          </details>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Educational Business Estimation Tool embedded for local calculation -->
+  {% include "partials/wtb_calculator.html" %}
+{% endblock %}

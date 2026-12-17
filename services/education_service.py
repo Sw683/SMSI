@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from time import monotonic
 from typing import Any
 
+from data.education_media_catalog import get_module_media_bundle
 from db.additional_modules_data import ADDITIONAL_MODULES, ADDITIONAL_MODULE_ORDER
 from db.connection import get_database
 from db.schemas import (
@@ -44,6 +45,7 @@ CARD_PROJECTION: dict[str, Any] = {
     "translation_status": 1,
     "status": 1,
     "summary": 1,
+    "images": {"$slice": 1},
     "diagrams": {"$slice": 1},
     "tutorial_steps.step_number": 1,
     "quiz.question": 1,
@@ -176,14 +178,46 @@ def _hydrate_module(doc: dict[str, Any], from_mongodb: bool = True) -> dict[str,
     return hydrated
 
 
+def _resolve_verified_photo(images_raw: list[dict[str, Any]] | None) -> dict[str, Any] | None:
+    """
+    Return the first verified educational photograph metadata dictionary when
+    both media_status == 'verified' and a local_asset or image_url is present.
+    Returns None while photographs are still pending verification.
+    """
+    if not isinstance(images_raw, list):
+        return None
+    for item in images_raw:
+        if not isinstance(item, dict):
+            continue
+        resolved_src = item.get("local_asset") or item.get("image_url")
+        if item.get("media_status") == "verified" and resolved_src:
+            return {
+                "image_url": resolved_src,
+                "local_asset": item.get("local_asset"),
+                "alt_text": item.get("alt_text", ""),
+                "caption": item.get("caption", ""),
+                "author": item.get("author"),
+                "source_name": item.get("source_name"),
+                "source_url": item.get("source_url"),
+                "license": item.get("license", ""),
+                "width": item.get("width"),
+                "height": item.get("height"),
+                "media_status": "verified",
+            }
+    return None
+
+
 def _serialize_compact_card(doc: dict[str, Any], from_mongodb: bool = True) -> dict[str, Any]:
     """
     Build a lightweight card dictionary containing ONLY fields required for
-    scannable homepage and Education Hub cards (diagram preview, title,
-    short summary hook, lesson & quiz counts, and module link metadata).
+    scannable homepage and Education Hub cards (verified photo or diagram preview,
+    title, short summary hook, lesson & quiz counts, and module link metadata).
     """
     slug = doc["slug"]
     supplement = ALL_EXPANDED_MODULES.get(slug, {})
+
+    images_raw = doc.get("images") or supplement.get("images") or []
+    preview_photo = _resolve_verified_photo(images_raw)
 
     diagrams_raw = doc.get("diagrams") or supplement.get("diagrams") or []
     preview_diagrams = [diagrams_raw[0]] if diagrams_raw else []
@@ -211,6 +245,7 @@ def _serialize_compact_card(doc: dict[str, Any], from_mongodb: bool = True) -> d
         "category": doc["category"],
         "language": doc.get("language", "en"),
         "summary": doc["summary"],
+        "preview_photo": preview_photo,
         "diagrams": preview_diagrams,
         "lesson_count": lesson_count,
         "quiz_count": quiz_count,
@@ -242,6 +277,71 @@ def _get_published_card_docs(
     return db_docs
 
 
+def _has_verified_media(items: list[dict[str, Any]] | None, url_key: str) -> bool:
+    """Return True if at least one media entry is marked verified with a media path/URL."""
+    if not isinstance(items, list):
+        return False
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if item.get("media_status") == "verified" and (
+            item.get("local_asset") or item.get(url_key)
+        ):
+            return True
+    return False
+
+
+def _apply_education_media_catalog(
+    record: dict[str, Any],
+    *,
+    summary_only: bool = False,
+) -> dict[str, Any]:
+    """
+    Merge verified local photographs, step photos, and verified educational video
+    resources into hydrated modules or compact cards without altering underlying
+    MongoDB documents or raw pending schema fixtures.
+    """
+    media_bundle = get_module_media_bundle(record.get("slug", ""))
+    if not media_bundle:
+        return record
+
+    if summary_only:
+        if not record.get("preview_photo"):
+            record["preview_photo"] = _resolve_verified_photo(media_bundle.get("images"))
+        return record
+
+    catalog_images = media_bundle.get("images") or []
+    if catalog_images and not _has_verified_media(record.get("images"), "image_url"):
+        record["images"] = catalog_images
+
+    step_images = media_bundle.get("tutorial_step_images") or {}
+    if step_images and record.get("tutorial_steps"):
+        updated_steps: list[dict[str, Any]] = []
+        for step in record["tutorial_steps"]:
+            if not isinstance(step, dict):
+                updated_steps.append(step)
+                continue
+            step_num = step.get("step_number")
+            verified_step_img = step_images.get(step_num)
+            existing_step_img = step.get("image")
+            if verified_step_img and (
+                not isinstance(existing_step_img, dict)
+                or existing_step_img.get("media_status") != "verified"
+            ):
+                step_copy = dict(step)
+                step_copy["image"] = verified_step_img
+                updated_steps.append(step_copy)
+            else:
+                updated_steps.append(step)
+        record["tutorial_steps"] = updated_steps
+
+    catalog_videos = media_bundle.get("videos") or []
+    if catalog_videos and not _has_verified_media(record.get("videos"), "video_url"):
+        record["videos"] = catalog_videos
+
+    return record
+
+
 def _format_module_record(
     doc: dict[str, Any],
     from_mongodb: bool,
@@ -271,7 +371,11 @@ def list_visual_modules(
                 continue
             if clean_category and doc.get("category") != clean_category:
                 continue
-            results.append(_serialize_compact_card(doc, from_mongodb=True))
+            results.append(
+                _apply_education_media_catalog(
+                    _serialize_compact_card(doc, from_mongodb=True), summary_only=True
+                )
+            )
         return results
 
     target_db = database if database is not None else get_database()
@@ -289,7 +393,12 @@ def list_visual_modules(
     order_index = {slug: idx for idx, slug in enumerate(VISUAL_MODULE_ORDER)}
     docs.sort(key=lambda item: order_index.get(item["slug"], 99))
 
-    return [_hydrate_module(doc, from_mongodb=True) for doc in docs]
+    return [
+        _apply_education_media_catalog(
+            _hydrate_module(doc, from_mongodb=True), summary_only=False
+        )
+        for doc in docs
+    ]
 
 
 def list_additional_modules(
@@ -326,7 +435,8 @@ def list_additional_modules(
             doc = db_docs[slug]
             if clean_category and doc.get("category") != clean_category:
                 continue
-            results.append(_format_module_record(doc, from_mongodb=True, summary_only=summary_only))
+            formatted = _format_module_record(doc, from_mongodb=True, summary_only=summary_only)
+            results.append(_apply_education_media_catalog(formatted, summary_only=summary_only))
         else:
             raw_mod = ADDITIONAL_MODULES[slug]
             if clean_category and raw_mod["category"] != clean_category:
@@ -334,9 +444,10 @@ def list_additional_modules(
             validated_doc = (
                 raw_mod if summary_only else build_global_knowledge_document(raw_mod)
             )
-            results.append(
-                _format_module_record(validated_doc, from_mongodb=False, summary_only=summary_only)
+            formatted = _format_module_record(
+                validated_doc, from_mongodb=False, summary_only=summary_only
             )
+            results.append(_apply_education_media_catalog(formatted, summary_only=summary_only))
 
     return results
 
@@ -369,7 +480,10 @@ def list_all_published_global_modules(
             if clean_category and doc.get("category") != clean_category:
                 continue
             ordered_results.append(
-                _format_module_record(doc, from_mongodb=True, summary_only=summary_only)
+                _apply_education_media_catalog(
+                    _format_module_record(doc, from_mongodb=True, summary_only=summary_only),
+                    summary_only=summary_only,
+                )
             )
             seen_slugs.add(slug)
         elif slug in ADDITIONAL_MODULES:
@@ -380,7 +494,10 @@ def list_all_published_global_modules(
                 raw_mod if summary_only else build_global_knowledge_document(raw_mod)
             )
             ordered_results.append(
-                _format_module_record(fallback_doc, from_mongodb=False, summary_only=summary_only)
+                _apply_education_media_catalog(
+                    _format_module_record(fallback_doc, from_mongodb=False, summary_only=summary_only),
+                    summary_only=summary_only,
+                )
             )
             seen_slugs.add(slug)
 
@@ -390,7 +507,10 @@ def list_all_published_global_modules(
         if clean_category and doc.get("category") != clean_category:
             continue
         ordered_results.append(
-            _format_module_record(doc, from_mongodb=True, summary_only=summary_only)
+            _apply_education_media_catalog(
+                _format_module_record(doc, from_mongodb=True, summary_only=summary_only),
+                summary_only=summary_only,
+            )
         )
 
     return ordered_results
@@ -465,10 +585,14 @@ def get_visual_module_by_slug(
         )
 
     if doc is not None:
-        return _hydrate_module(doc, from_mongodb=True)
+        return _apply_education_media_catalog(
+            _hydrate_module(doc, from_mongodb=True), summary_only=False
+        )
 
     if clean_slug in ADDITIONAL_MODULES:
         validated_doc = build_global_knowledge_document(ADDITIONAL_MODULES[clean_slug])
-        return _hydrate_module(validated_doc, from_mongodb=False)
+        return _apply_education_media_catalog(
+            _hydrate_module(validated_doc, from_mongodb=False), summary_only=False
+        )
 
     return None

@@ -35,6 +35,12 @@ from services.education_service import (
     list_visual_modules,
 )
 from services.resource_service import search_global_resources
+from services.country_service import (
+    compare_countries,
+    get_country_detail,
+    list_continent_options,
+    list_countries,
+)
 from services.survey_service import (
     GoogleSheetsUnavailableError,
     OPINION_MAX_LENGTH,
@@ -44,6 +50,12 @@ from services.survey_service import (
     get_survey_v2_bundle,
     load_survey_v2_catalog,
     submit_anonymous_survey,
+)
+from services.waste_to_business_service import (
+    get_wtb_facets,
+    get_wtb_opportunity_by_id,
+    list_wtb_categories,
+    search_wtb_opportunities,
 )
 
 
@@ -300,7 +312,9 @@ def create_app(config_class=Config) -> Flask:
     @app.route("/")
     def home():
         """Render global SMSI home page with featured Visual Learning Modules."""
-        t_strings = _get_request_i18n()["strings"]
+        i18n_bundle = _get_request_i18n()
+        lang = i18n_bundle["served_language"]
+        t_strings = i18n_bundle["strings"]
         visual_modules = []
         additional_modules = []
         modules_db_error = None
@@ -313,11 +327,19 @@ def create_app(config_class=Config) -> Flask:
         except (PyMongoError, ValueError):
             modules_db_error = t_strings["errors"]["home_modules_db"]
 
+        all_country_cards = list_countries(lang=lang)
+        continent_options = list_continent_options(lang=lang)
+        country_comparison = compare_countries("IN", "DE", lang=lang)
+
         return render_template(
             "index.html",
             education_levels=EDUCATION_LEVELS,
             waste_pillars=WASTE_PILLARS,
             global_countries=GLOBAL_COUNTRIES,
+            country_cards=all_country_cards,
+            continent_options=continent_options,
+            country_filters={"q": "", "continent": "", "featured": True},
+            country_comparison=country_comparison,
             discovery_filters=DISCOVERY_FILTERS,
             visual_modules=visual_modules,
             additional_modules=additional_modules,
@@ -453,6 +475,98 @@ def create_app(config_class=Config) -> Flask:
     def solutions_page():
         """Render the Waste Solutions overview linking to core modules & principles."""
         return render_template("solutions.html")
+
+    @app.route("/waste-to-business")
+    def waste_to_business():
+        """Render SMSI's Waste to Business educational and opportunity knowledge hub."""
+        lang = _get_request_i18n()["served_language"]
+        keyword = request.args.get("q", "").strip()
+        category = request.args.get("category", "").strip()
+        difficulty = request.args.get("difficulty", "").strip()
+        investment = request.args.get("investment", "").strip()
+
+        categories = list_wtb_categories(lang=lang)
+        facets = get_wtb_facets(lang=lang)
+        opportunities = search_wtb_opportunities(
+            keyword=keyword,
+            category=category,
+            difficulty=difficulty,
+            investment=investment,
+            lang=lang,
+        )
+
+        return render_template(
+            "waste_to_business.html",
+            categories=categories,
+            facets=facets,
+            opportunities=opportunities,
+            filters={
+                "q": keyword,
+                "category": category,
+                "difficulty": difficulty,
+                "investment": investment,
+            },
+        )
+
+    @app.route("/waste-to-business/<string:opportunity_id>")
+    def waste_to_business_detail(opportunity_id: str):
+        """Render the structured 16-section Waste to Business detail guide."""
+        lang = _get_request_i18n()["served_language"]
+        opp = get_wtb_opportunity_by_id(opportunity_id, lang=lang)
+        if opp is None:
+            abort(404)
+        return render_template("waste_to_business_detail.html", opp=opp)
+
+    @app.route("/countries")
+    def countries_directory():
+        """Render the compact Global Waste Management directory and Compare Countries view."""
+        lang = _get_request_i18n()["served_language"]
+        q = request.args.get("q", "").strip()
+        continent = request.args.get("continent", "").strip().lower()
+        featured_raw = request.args.get("featured", "").strip().lower()
+        featured_only = featured_raw in ("1", "true", "yes", "on")
+        code_a = request.args.get("a", "IN").strip()
+        code_b = request.args.get("b", "DE").strip()
+
+        all_country_cards = list_countries(lang=lang)
+        filtered_cards = list_countries(
+            lang=lang,
+            q=q,
+            continent=continent,
+            featured_only=featured_only,
+        )
+        continent_options = list_continent_options(lang=lang)
+        country_comparison = compare_countries(code_a, code_b, lang=lang)
+
+        return render_template(
+            "countries.html",
+            country_cards=filtered_cards,
+            all_country_cards=all_country_cards,
+            continent_options=continent_options,
+            country_filters={
+                "q": q,
+                "continent": continent,
+                "featured": featured_only,
+            },
+            country_comparison=country_comparison,
+        )
+
+    @app.route("/countries/<string:identifier>")
+    def country_detail(identifier: str):
+        """Render a compact 6-section Country Waste Management detail page."""
+        lang = _get_request_i18n()["served_language"]
+        country = get_country_detail(identifier, lang=lang)
+        if country is None:
+            abort(404)
+
+        all_country_cards = list_countries(lang=lang)
+        peer_code = "DE" if country["code"] != "DE" else "IN"
+        return render_template(
+            "country_detail.html",
+            country=country,
+            all_country_cards=all_country_cards,
+            peer_code=peer_code,
+        )
 
     @app.route("/about")
     def about_page():
@@ -619,6 +733,107 @@ def create_app(config_class=Config) -> Flask:
             jsonify({"count": len(resources), "resources": resources, "facets": facets}),
             200,
         )
+
+    @app.route("/api/waste-to-business", methods=["GET"])
+    def api_waste_to_business():
+        """Return localized Waste to Business categories and filtered opportunities as JSON."""
+        lang = _get_request_i18n()["served_language"]
+        keyword = request.args.get("q", "").strip()
+        category = request.args.get("category", "").strip()
+        difficulty = request.args.get("difficulty", "").strip()
+        investment = request.args.get("investment", "").strip()
+
+        categories = list_wtb_categories(lang=lang)
+        facets = get_wtb_facets(lang=lang)
+        opportunities = search_wtb_opportunities(
+            keyword=keyword,
+            category=category,
+            difficulty=difficulty,
+            investment=investment,
+            lang=lang,
+        )
+        return (
+            jsonify(
+                {
+                    "count": len(opportunities),
+                    "language": lang,
+                    "categories": categories,
+                    "opportunities": opportunities,
+                    "facets": facets,
+                }
+            ),
+            200,
+        )
+
+    @app.route("/api/waste-to-business/<string:opportunity_id>", methods=["GET"])
+    def api_waste_to_business_detail(opportunity_id: str):
+        """Return a single Waste to Business opportunity detail object as JSON."""
+        lang = _get_request_i18n()["served_language"]
+        opp = get_wtb_opportunity_by_id(opportunity_id, lang=lang)
+        if opp is None:
+            return (
+                jsonify(
+                    {
+                        "error": "Waste to Business opportunity not found",
+                        "opportunity_id": opportunity_id,
+                    }
+                ),
+                404,
+            )
+        return jsonify({"language": lang, "opportunity": opp}), 200
+
+    @app.route("/api/countries", methods=["GET"])
+    def api_list_countries():
+        """Return filtered global country waste-management cards as JSON."""
+        lang = _get_request_i18n()["served_language"]
+        q = request.args.get("q", "").strip()
+        continent = request.args.get("continent", "").strip().lower()
+        featured_raw = request.args.get("featured", "").strip().lower()
+        featured_only = featured_raw in ("1", "true", "yes", "on")
+
+        countries = list_countries(
+            lang=lang,
+            q=q,
+            continent=continent,
+            featured_only=featured_only,
+        )
+        return (
+            jsonify(
+                {
+                    "count": len(countries),
+                    "language": lang,
+                    "continents": list_continent_options(lang=lang),
+                    "countries": countries,
+                }
+            ),
+            200,
+        )
+
+    @app.route("/api/countries/compare", methods=["GET"])
+    def api_compare_countries():
+        """Return a 5-dimension comparison between two selected countries."""
+        lang = _get_request_i18n()["served_language"]
+        code_a = request.args.get("a", "IN").strip()
+        code_b = request.args.get("b", "DE").strip()
+        comparison = compare_countries(code_a, code_b, lang=lang)
+        return jsonify({"language": lang, **comparison}), 200
+
+    @app.route("/api/countries/<string:identifier>", methods=["GET"])
+    def api_get_country_detail(identifier: str):
+        """Return a single compact 6-section country profile as JSON."""
+        lang = _get_request_i18n()["served_language"]
+        country = get_country_detail(identifier, lang=lang)
+        if country is None:
+            return (
+                jsonify(
+                    {
+                        "error": "Country profile not found",
+                        "identifier": identifier,
+                    }
+                ),
+                404,
+            )
+        return jsonify({"language": lang, "country": country}), 200
 
     @app.route("/api/survey/responses", methods=["POST"])
     def api_submit_survey_response():

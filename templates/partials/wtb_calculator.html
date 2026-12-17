@@ -1,0 +1,136 @@
+{#
+  templates/partials/wtb_calculator.html - Reusable Educational Business Estimator.
+  Inputs are strictly blank until entered by the visitor, calculations reflect ONLY
+  user-entered figures, and all UI labels/messages come cleanly from JSON i18n keys.
+#}
+<section id="wtb-calculator" class="wtb-section wtb-calculator-section" aria-labelledby="wtb-calc-title">
+  <div class="container">
+    <div class="wtb-section-header">
+      <h2 id="wtb-calc-title">{{ t.waste_to_business.calc_heading }}</h2>
+      <p class="section-lead">{{ t.waste_to_business.calc_intro }}</p>
+    </div>
+
+    <div class="wtb-calc-card">
+      <div class="wtb-calc-disclaimer" role="note">
+        <p>{{ t.waste_to_business.calc_disclaimer }}</p>
+      </div>
+
+      <form id="wtb-calculator-form" class="wtb-calc-form" novalidate>
+        <div class="wtb-calc-grid">
+          <div class="wtb-calc-field">
+            <label for="wtb-calc-qty">{{ t.waste_to_business.calc_qty_label }}</label>
+            <input
+              type="number"
+              id="wtb-calc-qty"
+              name="material_quantity"
+              min="0"
+              step="any"
+              inputmode="decimal"
+              placeholder="{{ t.waste_to_business.calc_qty_placeholder }}"
+              required
+            >
+          </div>
+
+          <div class="wtb-calc-field">
+            <label for="wtb-calc-mat-cost">{{ t.waste_to_business.calc_mat_cost_label }}</label>
+            <input
+              type="number"
+              id="wtb-calc-mat-cost"
+              name="material_cost"
+              min="0"
+              step="any"
+              inputmode="decimal"
+              placeholder="{{ t.waste_to_business.calc_mat_cost_placeholder }}"
+              required
+            >
+          </div>
+
+          <div class="wtb-calc-field">
+            <label for="wtb-calc-other-cost">{{ t.waste_to_business.calc_other_cost_label }}</label>
+            <input
+              type="number"
+              id="wtb-calc-other-cost"
+              name="other_expenses"
+              min="0"
+              step="any"
+              inputmode="decimal"
+              placeholder="{{ t.waste_to_business.calc_other_cost_placeholder }}"
+              required
+            >
+          </div>
+
+          <div class="wtb-calc-field">
+            <label for="wtb-calc-pack-cost">{{ t.waste_to_business.calc_pack_cost_label }}</label>
+            <input
+              type="number"
+              id="wtb-calc-pack-cost"
+              name="packaging_transport"
+              min="0"
+              step="any"
+              inputmode="decimal"
+              placeholder="{{ t.waste_to_business.calc_pack_cost_placeholder }}"
+              required
+            >
+          </div>
+
+          <div class="wtb-calc-field">
+            <label for="wtb-calc-products">{{ t.waste_to_business.calc_products_label }}</label>
+            <input
+              type="number"
+              id="wtb-calc-products"
+              name="num_products"
+              min="0.01"
+              step="any"
+              inputmode="decimal"
+              placeholder="{{ t.waste_to_business.calc_products_placeholder }}"
+              required
+            >
+          </div>
+
+          <div class="wtb-calc-field">
+            <label for="wtb-calc-price">{{ t.waste_to_business.calc_price_label }}</label>
+            <input
+              type="number"
+              id="wtb-calc-price"
+              name="selling_price"
+              min="0"
+              step="any"
+              inputmode="decimal"
+              placeholder="{{ t.waste_to_business.calc_price_placeholder }}"
+              required
+            >
+          </div>
+        </div>
+
+        <div class="wtb-calc-actions">
+          <button type="submit" class="btn btn-primary">{{ t.waste_to_business.calc_submit_btn }}</button>
+          <button type="reset" id="wtb-calc-reset" class="btn btn-secondary">{{ t.waste_to_business.calc_reset_btn }}</button>
+        </div>
+
+        <div id="wtb-calc-error" class="wtb-calc-error" role="alert" hidden></div>
+
+        <div id="wtb-calc-results" class="wtb-calc-results" aria-live="polite">
+          <div class="wtb-calc-result-grid">
+            <div class="wtb-calc-stat">
+              <span class="wtb-calc-stat-label">{{ t.waste_to_business.calc_out_total_cost }}</span>
+              <strong id="wtb-out-total-cost" class="wtb-calc-stat-value">—</strong>
+            </div>
+            <div class="wtb-calc-stat">
+              <span class="wtb-calc-stat-label">{{ t.waste_to_business.calc_out_revenue }}</span>
+              <strong id="wtb-out-revenue" class="wtb-calc-stat-value">—</strong>
+            </div>
+            <div class="wtb-calc-stat">
+              <span class="wtb-calc-stat-label">{{ t.waste_to_business.calc_out_profit }}</span>
+              <strong id="wtb-out-profit" class="wtb-calc-stat-value">—</strong>
+            </div>
+            <div class="wtb-calc-stat">
+              <span class="wtb-calc-stat-label">{{ t.waste_to_business.calc_out_unit_cost }}</span>
+              <strong id="wtb-out-unit-cost" class="wtb-calc-stat-value">—</strong>
+            </div>
+          </div>
+          <p id="wtb-calc-status" class="wtb-calc-status" hidden></p>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block title %}{{ country.name }} — {{ t.countries_section.heading }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+  <!-- ========================================================================
+       COMPACT 6-SECTION COUNTRY WASTE MANAGEMENT DETAIL PAGE
+       ======================================================================== -->
+  <section class="module-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">{{ t.nav.home }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('countries_directory') }}">{{ t.countries_section.heading }}</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ country.name }}</span>
+      </nav>
+
+      <div class="country-detail-hero-row">
+        <span class="country-detail-flag" aria-hidden="true">{{ country.flag_emoji }}</span>
+        <div>
+          <div class="country-detail-badges">
+            <span class="pill-tag">{{ country.code }}</span>
+            <span class="pill-tag">{{ country.continent_label }} &bull; {{ country.region }}</span>
+            <span class="badge {% if country.profile_status == 'verified' %}badge-live{% else %}badge-planned{% endif %}">
+              {{ t.countries_ui.status_verified if country.profile_status == 'verified' else t.countries_ui.status_partial }}
+            </span>
+          </div>
+          <h1>{{ country.name }}</h1>
+          <p class="hero-subtitle">{{ country.highlight }}</p>
+        </div>
+      </div>
+
+      <p class="country-lang-clarity mt-sm">{{ t.countries_ui.language_vs_country_note }}</p>
+
+      <div class="actions-left mt-sm">
+        <a
+          class="btn btn-dark btn-compact"
+          href="{{ url_for('countries_directory', a=country.code, b=peer_code) }}#country-compare-box"
+        >
+          {{ t.countries_ui.compare_with_another }}
+        </a>
+        <a class="btn btn-outline btn-compact" href="{{ url_for('countries_directory') }}">
+          {{ t.countries_ui.all_countries_btn }}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sticky anchor strip across strictly the 6 compact country sections -->
+  <nav class="country-section-nav" aria-label="{{ t.countries_ui.sections_nav_aria }}">
+    <div class="container country-section-nav-list">
+      <a href="#country-overview">1. {{ t.countries_ui.sec_overview }}</a>
+      <a href="#country-rules">2. {{ t.countries_ui.sec_rules }}</a>
+      <a href="#country-recycling">3. {{ t.countries_ui.sec_recycling }}</a>
+      <a href="#country-policies">4. {{ t.countries_ui.sec_policies }}</a>
+      <a href="#country-business">5. {{ t.countries_ui.sec_business }}</a>
+      <a href="#country-learn-more">6. {{ t.countries_ui.sec_learn_more }}</a>
+    </div>
+  </nav>
+
+  <section class="section">
+    <div class="container country-detail-stack">
+      <!-- 1. OVERVIEW -->
+      <article id="country-overview" class="card country-detail-card">
+        <p class="module-section-kicker">1. {{ t.countries_ui.sec_overview }}</p>
+        <h2>{{ t.countries_ui.sec_overview }}</h2>
+        <p>{{ country.overview.summary }}</p>
+
+        <div class="separation-banner mt-sm" role="note">
+          <strong>{{ t.countries_ui.national_vs_local_label }}</strong>
+          {{ country.overview.national_vs_local }}
+        </div>
+
+        {% if country.overview.details %}
+          <details class="sci-expandable mt-sm">
+            <summary>{{ t.countries_ui.read_more }}</summary>
+            <p class="mt-xs">{{ country.overview.details }}</p>
+          </details>
+        {% endif %}
+      </article>
+
+      <!-- 2. WASTE RULES -->
+      <article id="country-rules" class="card country-detail-card">
+        <p class="module-section-kicker">2. {{ t.countries_ui.sec_rules }}</p>
+        <h2>{{ t.countries_ui.sec_rules }}</h2>
+        <ul class="feature-list">
+          {% for rule in country.waste_rules.bullets %}
+            <li>{{ rule }}</li>
+          {% endfor %}
+        </ul>
+        {% if country.waste_rules.details %}
+          <details class="sci-expandable mt-sm">
+            <summary>{{ t.countries_ui.read_more }}</summary>
+            <p class="mt-xs">{{ country.waste_rules.details }}</p>
+          </details>
+        {% endif %}
+      </article>
+
+      <!-- 3. RECYCLING SYSTEM -->
+      <article id="country-recycling" class="card country-detail-card">
+        <p class="module-section-kicker">3. {{ t.countries_ui.sec_recycling }}</p>
+        <h2>{{ t.countries_ui.sec_recycling }}</h2>
+        <ul class="feature-list">
+          {% for point in country.recycling_system.bullets %}
+            <li>{{ point }}</li>
+          {% endfor %}
+        </ul>
+
+        {% if country.recycling_system.metric %}
+          <div class="sci-info-box mt-sm">
+            <p><strong>{{ t.countries_ui.reporting_metric_label }}</strong> {{ country.recycling_system.metric.value }}</p>
+            <p class="media-meta-line">
+              <span><strong>{{ t.countries_ui.source_label }}</strong> {{ country.recycling_system.metric.source }}</span>
+              <span><strong>{{ t.countries_ui.reported_label }}</strong> {{ country.recycling_system.metric.reporting_date }}</span>
+              {% if country.recycling_system.metric.url %}
+                <span>
+                  <a href="{{ country.recycling_system.metric.url }}" target="_blank" rel="noopener noreferrer">
+                    {{ t.countries_ui.verify_source_link }} &rarr;
+                  </a>
+                </span>
+              {% endif %}
+            </p>
+          </div>
+        {% else %}
+          <div class="media-unavailable-box compact mt-sm" role="status">
+            <span class="badge badge-planned">{{ t.countries_ui.metric_unavailable_badge }}</span>
+            <p class="unavailable-desc">{{ t.countries_ui.metric_unavailable_desc }}</p>
+          </div>
+        {% endif %}
+
+        {% if country.recycling_system.details %}
+          <details class="sci-expandable mt-sm">
+            <summary>{{ t.countries_ui.read_more }}</summary>
+            <p class="mt-xs">{{ country.recycling_system.details }}</p>
+          </details>
+        {% endif %}
+      </article>
+
+      <!-- 4. POLICIES -->
+      <article id="country-policies" class="card country-detail-card">
+        <p class="module-section-kicker">4. {{ t.countries_ui.sec_policies }}</p>
+        <h2>{{ t.countries_ui.sec_policies }}</h2>
+
+        {% if country.policies['items'] %}
+          <div class="country-policy-list">
+            {% for pol in country.policies['items'] %}
+              <div class="country-policy-item">
+                <div class="country-policy-top">
+                  <h3>{{ pol.title }}</h3>
+                  <span class="pill-tag">{{ pol.scope }} &bull; {{ pol.year }}</span>
+                </div>
+                <p>{{ pol.summary }}</p>
+                {% if pol.url %}
+                  <p class="mt-xs">
+                    <a href="{{ pol.url }}" target="_blank" rel="noopener noreferrer">
+                      {{ t.countries_ui.official_policy_link }} &rarr;
+                    </a>
+                  </p>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="media-unavailable-box compact" role="status">
+            <span class="badge badge-planned">{{ t.countries_ui.policies_pending_badge }}</span>
+            <p class="unavailable-desc">{{ t.countries_ui.policies_pending_desc }}</p>
+          </div>
+        {% endif %}
+
+        {% if country.policies.details %}
+          <details class="sci-expandable mt-sm">
+            <summary>{{ t.countries_ui.read_more }}</summary>
+            <p class="mt-xs">{{ country.policies.details }}</p>
+          </details>
+        {% endif %}
+      </article>
+
+      <!-- 5. BUSINESS OPPORTUNITIES -->
+      <article id="country-business" class="card country-detail-card">
+        <p class="module-section-kicker">5. {{ t.countries_ui.sec_business }}</p>
+        <h2>{{ t.countries_ui.sec_business }}</h2>
+        <p class="country-business-intro">{{ t.countries_ui.business_intro }}</p>
+
+        {% if country.business_opportunities %}
+          <div class="country-business-grid mt-sm">
+            {% for opp in country.business_opportunities %}
+              <div class="country-business-item">
+                <span class="pill-tag">{{ opp.category_title }}</span>
+                <h3>{{ opp.title }}</h3>
+                <p>{{ opp.reason }}</p>
+                <a
+                  class="country-explore-link mt-xs"
+                  href="{{ url_for('waste_to_business_detail', opportunity_id=opp.id) }}"
+                >
+                  {{ t.countries_ui.open_wtb_guide }} &rarr;
+                </a>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="callout-note mt-sm">{{ t.countries_ui.no_business_links }}</p>
+        {% endif %}
+      </article>
+
+      <!-- 6. LEARN MORE -->
+      <article id="country-learn-more" class="card country-detail-card">
+        <p class="module-section-kicker">6. {{ t.countries_ui.sec_learn_more }}</p>
+        <h2>{{ t.countries_ui.sec_learn_more }}</h2>
+
+        <div class="country-learn-grid">
+          <div>
+            <h3>{{ t.countries_ui.official_sources_heading }}</h3>
+            {% if country.learn_more.official_links %}
+              <ul class="country-links-list">
+                {% for ref in country.learn_more.official_links %}
+                  <li>
+                    <strong>{{ ref.org }}:</strong>
+                    <a href="{{ ref.url }}" target="_blank" rel="noopener noreferrer">{{ ref.title }}</a>
+                    <span class="media-meta-line">({{ t.countries_ui.verified_date_label }} {{ ref.verified_date }})</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+
+            <p class="mt-sm">
+              <a
+                class="btn btn-outline btn-compact"
+                href="{{ url_for('global_resources', country=country.learn_more.resources_country_code) }}"
+              >
+                {{ t.countries_ui.browse_country_resources }} &rarr;
+              </a>
+            </p>
+          </div>
+
+          <div>
+            <h3>{{ t.countries_ui.educational_videos_heading }}</h3>
+            {% if country.learn_more.videos %}
+              <ul class="country-links-list">
+                {% for vid in country.learn_more.videos %}
+                  <li>
+                    <a href="{{ vid.url }}" target="_blank" rel="noopener noreferrer">
+                      <strong>{{ vid.title }}</strong>
+                    </a>
+                    <p class="mt-xs">{{ vid.note }}</p>
+                    <p class="media-meta-line">
+                      <span>{{ vid.channel }}</span>
+                      <span>{{ t.countries_ui.verified_date_label }} {{ vid.verified_date }}</span>
+                    </p>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <div class="media-unavailable-box compact" role="status">
+                <span class="badge badge-planned">{{ t.countries_ui.video_pending_badge }}</span>
+                <p class="unavailable-desc">{{ t.countries_ui.video_pending_desc }}</p>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+{% endblock %}

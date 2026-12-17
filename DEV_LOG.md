@@ -75,7 +75,7 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
   - Added `tests/test_education_hub_optimization.py`.
 
 ### Google Sheets Survey Integration & Multilingual Survey V2
-- **Status**: Google Sheets API v4 integration released (`41c0ee7` on `master`); Survey V2 ready for release
+- **Status**: Google Sheets API v4 integration (`41c0ee7`) and Survey V2 (`d670585`) released on `master`
 - **Features Implemented**:
   - Implemented server-side Google Sheets API v4 append client in `services/survey_service.py` (`google-auth==2.63.7`, `requests==2.34.2`) with bounded retries, confirmed row-write verification (`updatedRows >= 1`), and thread-safe + remote Column `I` duplicate protection.
   - Created `GOOGLE_SHEETS_SETUP.md`, updated `render.yaml`, `.gitignore`, `.env.example`, `requirements.txt`, `config.py`, and `DEPLOYMENT.md`.
@@ -83,6 +83,42 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
     - Mandatory **Language Selection First** screen (`English (en)`, `हिन्दी (hi)`, `Hinglish (hinglish)`) with live in-modal language switching that preserves selected answers and entered text.
     - Five unbiased waste-awareness questions (`v2_q1_household_segregation` through `v2_q5_reuse_recycle_frequency`), optional **"Your Opinion Matters"** open-ended fields (`<= 500` chars with live counters and privacy reminders), interactive **Review** screen with Edit shortcuts, retry recovery preserving all inputs, and additive Google Sheets Columns `J:Q` preserving legacy V1 Columns `A:I`.
   - Expanded `tests/test_waste_awareness_survey.py` to cover V1 + V2 multilingual parity, validation, character limits, PII rejection, additive `J1:Q1` header extension, duplicates, and retry behavior.
+
+### Waste to Business ("Turn Waste Into Opportunity.") Knowledge Hub & Business Estimator
+- **Status**: Completed locally (pending user review; not committed or pushed)
+- **Features Implemented**:
+  - Created 28 original, SMSI `CC BY 4.0` accessible SVG illustrations in `static/images/waste-to-business/` (`wtb-hero-circular.svg`, 7 `cat-*.svg`, and 20 `opp-*.svg`).
+  - Built structured bilingual (`en` + `hi`) catalog modules `data/wtb_catalog.py`, `data/wtb_opportunities_bio.py`, and `data/wtb_opportunities_dry.py` covering **7 waste categories** (`Organic`, `Paper and Cardboard`, `Textile and Clothing`, `Plastic`, `Glass and Metal`, `Agricultural and Natural`, and `E-waste & Special-care` educational/authorized collection only) and **20 detailed opportunities** with zero fabricated price guarantees or profit claims.
+  - Built `services/waste_to_business_service.py` providing validation (`validate_wtb_catalog`), multi-facet search/filtering (`search_wtb_opportunities`), detail lookup (`get_wtb_opportunity_by_id`), and user-input-only calculation logic (`calculate_business_estimate`).
+  - Added `/waste-to-business`, `/waste-to-business/<opportunity_id>`, `/api/waste-to-business`, and `/api/waste-to-business/<opportunity_id>` in `app.py`, plus header and footer quick-nav links in `templates/base.html`.
+  - Created `templates/waste_to_business.html`, `templates/waste_to_business_detail.html` (16 structured sections with point-first readability and expandable `<details>`), and `templates/partials/wtb_calculator.html`.
+  - Added progressive `AbortController` search filtering (`initWtbDirectoryFilter()`) and accessible estimator validation (`initWtbCalculator()`) in `static/js/main.js` reading translations from `<body data-i18n>` (`tJs`), styled via `.wtb-*` White + Forest Green components in `static/css/styles.css`.
+  - Added `tests/test_waste_to_business.py` covering routes, SVG assets, 7 categories, 20 detail pages (16 sections each), search/filtering, E-Waste CPCB safety & pending-video states, calculator math/errors, and bilingual EN/HI support.
+  - **Direct YouTube Links Audit & UI Upgrade**: Audited all 20 opportunities across 7 categories, expanded oEmbed-verified YouTube coverage from 24 to 30 curated videos (19/20 opportunities with live-verified working URLs; `agri-residue-pressed-boards-briquettes` intentionally kept at honest `"Verified Video Tutorial Pending Curation"` state), updated `templates/waste_to_business_detail.html`, `static/css/styles.css`, and `i18n/en.json` / `i18n/hi.json` so every verified tutorial renders a clickable title link, visible `"Watch on YouTube"` (`"YouTube पर देखें"`) button with external-link SVG icon, `target="_blank" rel="noopener noreferrer"`, screen-reader new-tab notice, keyboard `:focus-visible` styling, and mobile full-width button layout.
+
+### Education Hub Media Completion Project (`2026-12-17`)
+- **Status**: Completed locally (pending user review; not committed or pushed)
+- **Features Implemented**:
+  - Audited all **11 published SMSI Education Hub modules** (`waste-reduction-fundamentals` + 4 core visual + 6 specialized modules) and inspected downloaded open-license assets visually to reject non-photographic graphics and mismatched frames.
+  - Curated **44 unique, locally hosted Wikimedia Commons 960px thumbnails** (`Public domain`, `CC0`, `CC BY`, `CC BY-SA`) under `static/images/education/<module>/` covering all 11 primary module galleries plus **29 verified step-by-step tutorial photos** (`11` genuinely unsourced tutorial steps intentionally preserved as `"Step Photo Pending Verification"`).
+  - Curated and live-verified via YouTube oEmbed & watch metadata **11 unique educational videos** (all `playable=True`, safe `https://www.youtube-nocookie.com/embed/...` embeds, exact durations, language codes, summaries, and `target="_blank" rel="noopener noreferrer"` `"Watch Video"` buttons).
+  - Created `data/education_media_catalog.py` and integrated `_apply_education_media_catalog()` in `services/education_service.py` while keeping Phase 0 raw schema validators and MongoDB Atlas collections untouched.
+  - Updated `templates/education_module.html`, `static/css/styles.css`, `i18n/en.json`, `i18n/hi.json`, `tests/test_phase2_visual_modules.py`, and `tests/test_education_media_completion.py`.
+
+### Compact Global Waste Management Section (`2026-12-17`)
+- **Status**: Completed locally (pending user review; not committed or pushed)
+- **Features Implemented**:
+  - Created bilingual country waste-management knowledge base `data/country_profiles.py` and service `services/country_service.py` covering all **15 catalog countries**, prioritizing **8 featured profiles** (`IN`, `DE`, `JP`, `US`, `GB`, `AU`, `CA`, `FR`) with live-verified official agency portals, reporting dates, national-vs-local distinctions, and transparent pending states for non-verified fields.
+  - Redesigned `#countries` on `/` and added `/countries`, `/countries/<identifier>`, `/api/countries`, `/api/countries/compare`, and `/api/countries/<identifier>` in `app.py` via reusable partials `templates/partials/country_directory.html` and `templates/partials/country_compare.html`.
+  - Built compact 6-section detail pages (`templates/country_detail.html`) featuring `Overview`, `Waste Rules`, `Recycling System`, `Policies`, `Business Opportunities` (linked to verified Waste to Business guides), and `Learn More` with expandable `Read More` `<details>` panels.
+  - Added search, continent filtering, featured toggle, and two-country 5-dimension comparison (`initGlobalCountryDirectory()`, `initGlobalCountryCompare()` in `static/js/main.js` + bilingual EN/HI UI labels).
+  - Created `tests/test_global_countries.py`.
+
+### Homepage Cleanup — Remove Duplicate Multilingual Architecture Section (`2026-12-17`)
+- **Status**: Completed locally (pending user review; not committed or pushed)
+- **Changes**:
+  - Removed the duplicate `#languages` ("Multilingual & Review-First Architecture") language-card section from `templates/index.html` to eliminate redundancy with the header language selector (`#lang-select`), preserving all translation dictionaries (`i18n/en.json`, `i18n/hi.json`, `i18n/loader.py`), `/set-language`, Global Waste Management, Education Hub, Waste to Business, Survey V2, and Phase 0 changes.
+  - Added homepage assertion in `tests/test_i18n_multilingual.py`.
 
 ### Phase 1 Notes (Archived Features Implemented)
   - Modular Flask application factory (`create_app()`) with environment-based configuration (`config.py`, `.env.example`).
@@ -153,6 +189,18 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
 - `tests/test_waste_awareness_survey.py` — Unit and integration tests for the anonymous survey popup and Google Sheets error/success behavior.
 - `templates/partials/education_card.html` — Reusable compact Scientific Journal card partial for `/` and `/education`.
 - `tests/test_education_hub_optimization.py` — Automated tests for compact cards, MongoDB projections, query caching, Section 10 country guides, and 100% content preservation.
+- `data/wtb_catalog.py`, `data/wtb_opportunities_bio.py`, `data/wtb_opportunities_dry.py` — Structured EN/HI Waste to Business catalog (7 categories, 20 opportunities, oEmbed-verified YouTube links, live-verified CPCB/MSME/UNEP/Basel references).
+- `services/waste_to_business_service.py` — Catalog validation, search/filter queries, detail lookup, and educational batch estimator logic.
+- `static/images/waste-to-business/*.svg` — 28 accessible `CC BY 4.0 (SMSI)` hero, category, and opportunity illustrations.
+- `templates/waste_to_business.html`, `templates/waste_to_business_detail.html`, `templates/partials/wtb_calculator.html` — Hub, 16-section opportunity guides, and educational estimator templates.
+- `tests/test_waste_to_business.py` — Automated test suite covering routes, catalog parity, calculator math/validation, CPCB safety notices, and EN/HI translations.
+- `data/education_media_catalog.py` — Verified open-license local photograph catalog (44 local assets across 11 modules) and oEmbed-verified YouTube educational video metadata (11 unique videos) with explicit pending status for unverified tutorial steps.
+- `static/images/education/<module>/` — 44 verified locally hosted Wikimedia Commons 960px JPEG/PNG photographs with zero external image hotlinking.
+- `tests/test_education_media_completion.py` — Automated test suite verifying file existence, dimensions, attribution metadata, YouTube embed/watch links, honest pending step preservation, missing-media fallbacks, EN/HI parity, and CSS guardrails.
+- `data/country_profiles.py` — Bilingual catalog of 15 countries (8 priority verified + 7 baseline/partial) with cited regulations, official portals, and comparison rows.
+- `services/country_service.py` — Search, continent filtering, 6-section country detail hydration, Waste to Business links, and two-country comparison service.
+- `templates/partials/country_directory.html`, `templates/partials/country_compare.html`, `templates/countries.html`, `templates/country_detail.html` — Reusable compact country UI cards, 5-row comparison matrix, and 6-section country guides.
+- `tests/test_global_countries.py` — Automated verification suite covering all 15 country pages, filtering, comparison, bilingual EN/HI rendering, and zero platform regressions.
 - `DEV_LOG.md` — This development log.
 
 ## Files Modified
@@ -160,17 +208,19 @@ Mission: *"One Planet. Shared Responsibility. Cleaner Future."*
 - `.env.example` — Added `SESSION_COOKIE_SECURE=False` local dev setting.
 - `config.py` — Changed `DEBUG` default to `False`, added cookie hardening flags, and added non-secret Google Sheets survey config lookups.
 - `app.py` — Added `ProxyFix` middleware, `/resources`, `/api/resources`, footer routes, `?scope=` support, `RENDER=true` `SECRET_KEY` guard, `POST /api/survey/responses` routed strictly to `services/survey_service.py`, `summary_only=True` card queries on `/` and `/education`, and Section 10 `country_waste_guides` lookups on `/education/<slug>`.
-- `i18n/en.json` & `i18n/hi.json` — Added `nav.visual_modules`, `nav.resources`, multilingual labels, complete bilingual Waste Awareness Survey strings (`survey` + `js` keys), 13–17 word `card_summary` copy for all 11 modules, compact card labels, and bilingual 14-section module headings (`sec_01_kicker`–`sec_14_kicker`, `country_guidance_*`).
+- `i18n/en.json` & `i18n/hi.json` — Added `nav.visual_modules`, `nav.resources`, multilingual labels, complete bilingual Waste Awareness Survey strings (`survey` + `js` keys), 13–17 word `card_summary` copy for all 11 modules, compact card labels, `education.author_label`, and bilingual 14-section module headings (`sec_01_kicker`–`sec_14_kicker`, `country_guidance_*`).
 - `templates/base.html` — Added `Global Resources` nav link, responsive 7-section Professional Global Footer, `#open-waste-survey-btn` trigger, and `partials/waste_survey_modal.html`.
+- `templates/partials/education_card.html` — Added verified `preview_photo` branch (`local_asset or image_url` via `static_asset_url()`, `edu-card-img-photo`, width/height, `decoding="async"`) while preserving SVG diagram and icon fallbacks.
 - `templates/index.html` — Unified Featured Visual Learning & Specialized Waste-Management sections into `.edu-cards-grid` using `partials/education_card.html` with a CTA linking `/education`.
 - `templates/education_hub.html` — Replaced detailed module summaries with `.edu-cards-grid` compact cards via `partials/education_card.html`.
-- `templates/education_module.html` — Reorganized all preserved 21-section content into 14 numbered Scientific Journal sections plus separated Level 2 `country_waste_guides` cards in Section 10 (with honest empty-state resource links when no guide matches).
-- `static/css/styles.css` — Added styling for 7-column global footer, `/resources` filters, 21-section module blocks, White + Forest Green Scientific Journal theme, Waste Awareness Survey modal + mobile responsive layout, and compact `.edu-card` / `.country-guide-detail-card` components.
+- `templates/education_module.html` — Reorganized all preserved 21-section content into 14 numbered Scientific Journal sections plus separated Level 2 `country_waste_guides` cards in Section 10, and updated Section 12 & Section 14 verified photo rendering with dimensions, `author`, clickable `source_name`/`source_url`, and license while keeping SVG diagrams and pending boxes intact.
+- `static/css/styles.css` — Added styling for 7-column global footer, `/resources` filters, 21-section module blocks, White + Forest Green Scientific Journal theme, Waste Awareness Survey modal + mobile responsive layout, compact `.edu-card` / `.country-guide-detail-card` components, and `.edu-card-img-photo { object-fit: cover; }`.
 - `static/js/main.js` — Added `initModuleQuiz()`, `.utc-timestamp` conversion, `initResourceDirectoryFilter()`, and lazy first-visit/footer survey loader.
 - `db/schemas.py` — Extended validator for 14 categories, 21-section modules, and added `GLOBAL_RESOURCES_VALIDATOR` (unchanged for survey; zero MongoDB survey collection).
 - `db/init_db.py` — Added `ensure_additional_educational_modules()` and `ensure_global_resources()` (unchanged for survey).
-- `services/education_service.py` — Extended hydration across all 10+ educational modules, added MongoDB field projections (`CARD_PROJECTION`, `COUNTRY_GUIDE_SUMMARY_PROJECTION`), 300s TTL in-memory caching with `clear_education_caches()`, `summary_only` compact card mode, and `get_country_guides_for_category()` for `IN`, `DE`, `JP`, `KE`.
-- `DEV_LOG.md` — Recorded Phase 2, Render Production Hosting Preparation, Waste Awareness Survey Popup, and Education Hub Optimization progress.
+- `services/education_service.py` — Extended hydration across all 10+ educational modules, added MongoDB field projections (`CARD_PROJECTION` including `"images": {"$slice": 1}`, `COUNTRY_GUIDE_SUMMARY_PROJECTION`), `_resolve_verified_photo()` + `preview_photo` card serialization, 300s TTL in-memory caching with `clear_education_caches()`, `summary_only` compact card mode, and `get_country_guides_for_category()` for `IN`, `DE`, `JP`, `KE`.
+- `tests/test_phase2_visual_modules.py` — Updated `test_04` assertions to verify real Wikimedia Commons attribution and `Watch Video` / `youtube-nocookie.com/embed` playback cleanly.
+- `DEV_LOG.md` — Recorded Phase 2, Render Production Hosting Preparation, Waste Awareness Survey Popup, Education Hub Optimization, Phase 0 Photo Schema Preparation, Waste to Business, and Education Hub Media Completion progress.
 
 ---
 

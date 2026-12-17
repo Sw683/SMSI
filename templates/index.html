@@ -188,7 +188,7 @@
   </section>
 
   <!-- ========================================================================
-       3. COUNTRY-SPECIFIC WASTE SYSTEMS & GLOBAL RESOURCE DIRECTORY CALLOUT
+       3. GLOBAL WASTE MANAGEMENT SECTION (COMPACT DIRECTORY & COMPARISON)
        ======================================================================== -->
   <section id="countries" class="section section-tinted">
     <div class="container">
@@ -197,23 +197,20 @@
         <p>{{ t.countries_section.intro }}</p>
       </header>
 
-      <div class="countries-grid">
-        {% for country in global_countries %}
-          {% set country_i18n = t.catalog.countries.get(country.code, {}) %}
-          <article class="card country-card">
-            <div class="country-top">
-              <span class="country-code">{{ country.code }}</span>
-              <span class="country-region">{{ country_i18n.get('region', country.region) }}</span>
-            </div>
-            <h3>{{ country_i18n.get('name', country.name) }}</h3>
-            <p>{{ country_i18n.get('note', country.note) }}</p>
-          </article>
-        {% endfor %}
+      {% include "partials/country_directory.html" %}
+      {% include "partials/country_compare.html" %}
+
+      <div class="actions-centered mt-md">
+        <a href="{{ url_for('countries_directory') }}" class="btn btn-outline">
+          {{ t.countries_ui.open_full_countries_cta }}
+        </a>
+        <a href="{{ url_for('global_resources') }}" class="btn btn-outline">
+          {{ t.home.open_directory_cta }}
+        </a>
       </div>
 
       <p class="callout-note">
         {{ t.countries_section.disclaimer }}
-        <a href="{{ url_for('global_resources') }}"><strong>{{ t.home.open_directory_cta }}</strong></a>
       </p>
     </div>
   </section>
@@ -244,49 +241,6 @@
           {% endfor %}
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ========================================================================
-       5. MULTILINGUAL & TRANSLATION REVIEW ARCHITECTURE
-       ======================================================================== -->
-  <section id="languages" class="section section-tinted">
-    <div class="container">
-      <header class="section-header">
-        <h2>{{ t.multilingual_section.heading }}</h2>
-        <p>{{ t.multilingual_section.intro }}</p>
-      </header>
-
-      <div class="languages-grid">
-        {% for code, lang in supported_languages.items() %}
-          <form method="post" action="{{ url_for('set_language') }}">
-            <input type="hidden" name="lang" value="{{ code }}" />
-            <input type="hidden" name="next" value="/" />
-            <button type="submit" class="card lang-card lang-card-btn">
-              <div class="lang-card-top">
-                <strong>{{ lang.native_name }}</strong>
-                <span class="badge {% if lang.status == 'live' %}badge-live{% else %}badge-planned{% endif %}">
-                  {{ t.common.status_labels.get(lang.status, lang.status | capitalize) }}
-                </span>
-              </div>
-              <p class="lang-meta">
-                {{ lang.name }} &bull; {{ t.home.code_label }}: <code>{{ lang.code }}</code> &bull; {{ t.home.dir_label }}: <code>{{ lang.dir | upper }}</code>
-              </p>
-              <p class="lang-review">
-                {% if lang.reviewed %}
-                  {{ t.home.reviewed_note }}
-                {% elif lang.status == 'live' %}
-                  {{ t.home.live_open_review_note }}
-                {% else %}
-                  {{ t.home.planned_note }}
-                {% endif %}
-              </p>
-            </button>
-          </form>
-        {% endfor %}
-      </div>
-
-      <p class="callout-note">{{ t.multilingual_section.review_policy }}</p>
     </div>
   </section>
 

@@ -191,8 +191,9 @@ class Phase2VisualWebAndApiIntegrationTests(unittest.TestCase):
             self.assertIn("Important Safety Guidelines", html)
             self.assertIn("Reduce, Reuse, Repair, Recycle", html)
             self.assertIn('id="module-quiz-form"', html)
-            self.assertIn("Verified Photo Pending", html)
-            self.assertIn("Verified Video Pending", html)
+            self.assertIn("Wikimedia Commons", html)
+            self.assertIn("Watch Video", html)
+            self.assertIn("https://www.youtube-nocookie.com/embed/", html)
             self.assertIn("Universal Guidance Only (Separate from Country Rules)", html)
 
             # Verify local SVG asset serves with 200 OK and SVG content

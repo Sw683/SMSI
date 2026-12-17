@@ -1280,6 +1280,10 @@ code {
   object-position: center;
 }
 
+.edu-card-img-photo {
+  object-fit: cover;
+}
+
 .edu-card .edu-card-title {
   margin: 0.1rem 0 0;
   font-size: 1.02rem;
@@ -1613,8 +1617,65 @@ code {
   border: 0;
 }
 
+.media-card .educational-photo {
+  max-height: 360px;
+  object-fit: contain;
+  background-color: var(--color-surface-alt);
+}
+
+.tutorial-card .educational-photo {
+  max-height: 240px;
+  object-fit: contain;
+  background-color: var(--color-surface-alt);
+}
+
 .video-meta {
   margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+.edu-video-title-link {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.edu-video-title-link:hover {
+  color: var(--color-primary);
+}
+
+.edu-video-title-link:focus-visible,
+.video-watch-btn:focus-visible {
+  outline: 3px solid var(--color-primary-dark);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.edu-external-icon {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+}
+
+.edu-video-description {
+  margin-top: 0.45rem;
+  font-size: 0.94rem;
+  color: var(--color-text-muted);
+}
+
+.video-watch-actions {
+  margin-top: auto;
+  padding-top: 0.85rem;
+}
+
+.video-watch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .tutorial-grid {
@@ -2800,6 +2861,856 @@ body.has-survey-open {
   background-color: var(--color-pale-green);
 }
 
+/* --------------------------------------------------------------------------
+   WASTE TO BUSINESS HUB, DETAIL PAGES & EDUCATIONAL CALCULATOR
+   -------------------------------------------------------------------------- */
+.wtb-hero-inner {
+  max-width: var(--container-article);
+}
+
+.wtb-hero-figure,
+.wtb-detail-figure {
+  margin: 1.5rem auto 0.5rem;
+  max-width: 720px;
+}
+
+.wtb-hero-img,
+.wtb-detail-img {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  display: block;
+}
+
+.wtb-img-caption {
+  margin-top: 0.55rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.wtb-charter-section {
+  padding-block: 1.25rem;
+}
+
+.wtb-charter-card {
+  max-width: var(--container-article);
+  margin-inline: auto;
+  text-align: start;
+}
+
+.wtb-charter-card h2 {
+  text-align: center;
+  margin-bottom: 0.85rem;
+}
+
+.wtb-section-header {
+  text-align: center;
+  max-width: var(--container-article);
+  margin: 0 auto 2rem;
+}
+
+.wtb-categories-grid,
+.wtb-opportunities-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+.wtb-category-card,
+.wtb-opp-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: transform var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.wtb-category-card:hover,
+.wtb-opp-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.wtb-category-restricted,
+.wtb-opp-restricted {
+  border-color: var(--color-caution);
+}
+
+.wtb-card-media {
+  background-color: var(--color-pale-green);
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.75rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.wtb-card-media img {
+  width: 100%;
+  height: 150px;
+  object-fit: contain;
+  display: block;
+}
+
+.wtb-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  text-align: start;
+}
+
+.wtb-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.wtb-detail-badges {
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.wtb-badge-caution {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #6b430a;
+  background-color: #fef3dc;
+  border: 1px solid #e7c587;
+}
+
+.wtb-cat-intro,
+.wtb-opp-desc {
+  color: var(--color-text-secondary);
+  font-size: 0.96rem;
+  line-height: 1.6;
+}
+
+.wtb-cat-meta {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+.wtb-cat-meta dt {
+  font-weight: 700;
+  color: var(--color-primary-dark);
+  margin-top: 0.45rem;
+}
+
+.wtb-cat-meta dd {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.wtb-opp-specs {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.wtb-card-footer {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  justify-content: center;
+}
+
+.wtb-results-meta {
+  text-align: center;
+  margin: 1.5rem 0 1.25rem;
+}
+
+.wtb-back-wrap {
+  margin-bottom: 0.85rem;
+}
+
+.wtb-restricted-alert {
+  max-width: var(--container-article);
+  margin: 0 auto 1.25rem;
+  text-align: start;
+}
+
+.wtb-concise-note {
+  margin-top: 0.85rem;
+  font-size: 0.92rem;
+  color: var(--color-text-secondary);
+}
+
+.wtb-detail-container {
+  max-width: var(--container-article);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.wtb-toc-card,
+.wtb-sec-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  text-align: start;
+  box-shadow: var(--shadow-sm);
+}
+
+.wtb-toc-card h2,
+.wtb-sec-card h2 {
+  text-align: start;
+  margin-bottom: 0.85rem;
+}
+
+.wtb-toc-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.45rem 1.25rem;
+  padding-inline-start: 1.25rem;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.wtb-toc-list a {
+  color: var(--color-primary-dark);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.wtb-toc-list a:hover {
+  text-decoration: underline;
+}
+
+.wtb-sec-lead {
+  color: var(--color-text-secondary);
+  margin-bottom: 0.75rem;
+}
+
+.wtb-sub-heading {
+  font-size: 1.05rem;
+  color: var(--color-primary-dark);
+  margin: 1rem 0 0.5rem;
+}
+
+.wtb-ordered-steps {
+  padding-inline-start: 1.35rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  color: var(--color-text-primary);
+}
+
+.wtb-details-box,
+.wtb-faq-item {
+  margin-top: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-pale-green);
+  padding: 0.75rem 1rem;
+}
+
+.wtb-details-box summary,
+.wtb-faq-item summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.wtb-details-box p,
+.wtb-faq-item p {
+  margin: 0.65rem 0 0;
+  color: var(--color-text-secondary);
+  line-height: 1.65;
+}
+
+.wtb-supporting-grid,
+.wtb-videos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.wtb-supporting-figure,
+.wtb-video-card,
+.wtb-ref-item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-alt);
+  padding: 1rem;
+}
+
+.wtb-supporting-figure img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.wtb-video-card h3,
+.wtb-ref-item h3 {
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.wtb-videos-grid .wtb-video-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.wtb-video-title-link {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 700;
+}
+
+.wtb-video-title-link:hover {
+  color: var(--color-primary);
+}
+
+.wtb-video-title-link:focus-visible,
+.wtb-youtube-btn:focus-visible {
+  outline: 3px solid var(--color-primary-dark);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.wtb-external-icon {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+}
+
+.wtb-video-actions {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.wtb-youtube-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  background-color: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+  font-weight: 700;
+}
+
+.wtb-youtube-btn:hover {
+  background-color: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
+  color: #ffffff;
+}
+
+.wtb-video-pending-badge {
+  margin-top: auto;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background-color: #fef3dc;
+  border: 1px solid #e7c587;
+  color: #6b430a;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.wtb-video-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.wtb-video-summary {
+  font-size: 0.92rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.85rem;
+}
+
+.wtb-refs-list,
+.wtb-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.wtb-pending-box {
+  text-align: center;
+}
+
+.wtb-reg-note {
+  margin-top: 0.85rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-soft-green);
+  color: var(--color-primary-dark);
+}
+
+.wtb-calculator-section {
+  padding-block: 3rem;
+}
+
+.wtb-calc-card {
+  max-width: var(--container-article);
+  margin-inline: auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  text-align: start;
+}
+
+.wtb-calc-disclaimer {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  background-color: #fef8eb;
+  border: 1px solid #e7c587;
+  color: #5a3c0c;
+  font-size: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+.wtb-calc-disclaimer p {
+  margin: 0;
+}
+
+.wtb-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.wtb-calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.wtb-calc-field label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.wtb-calc-field input {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--color-text-primary);
+  background-color: var(--color-surface);
+}
+
+.wtb-calc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.85rem;
+  margin-top: 1.25rem;
+}
+
+.wtb-calc-error {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-error);
+  background-color: #fdf2f2;
+  color: #7d1e1e;
+  font-weight: 600;
+}
+
+.wtb-calc-results {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.wtb-calc-result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+}
+
+.wtb-calc-stat {
+  background-color: var(--color-pale-green);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.wtb-calc-stat-label {
+  font-size: 0.84rem;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.wtb-calc-stat-value {
+  font-size: 1.25rem;
+  color: var(--color-primary-dark);
+}
+
+.wtb-calc-status {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-align: center;
+  background-color: var(--color-soft-green);
+  color: var(--color-primary-dark);
+}
+
+.wtb-calc-status.is-loss {
+  background-color: #fdf2f2;
+  color: #7d1e1e;
+  border: 1px solid #e7b5b5;
+}
+
+.mt-xs {
+  margin-top: 0.45rem;
+}
+
+.actions-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.btn-compact {
+  padding: 0.48rem 0.9rem;
+  font-size: 0.88rem;
+}
+
+.country-toolbar {
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.25rem;
+}
+
+.country-toolbar-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.3fr) minmax(170px, 1fr) auto auto;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.country-featured-field {
+  display: flex;
+  align-items: center;
+  padding-bottom: 0.4rem;
+}
+
+.country-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--color-primary-dark);
+  cursor: pointer;
+}
+
+.country-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.country-toolbar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.country-lang-clarity {
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+}
+
+.countries-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  grid-auto-rows: 1fr;
+}
+
+.country-compact-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.05rem 1.15rem;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.country-compact-card[hidden] {
+  display: none;
+}
+
+.country-compact-card:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-2px);
+}
+
+.country-compact-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.country-flag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.country-flag {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.country-compact-title {
+  font-size: 1.08rem;
+  margin: 0.45rem 0 0.25rem;
+}
+
+.country-compact-highlight {
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+
+.country-compact-footer {
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.country-explore-link {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.country-explore-link:hover {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+}
+
+.country-compare-panel {
+  padding: 1.25rem;
+}
+
+.country-compare-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.country-compare-form {
+  flex: 1 1 360px;
+}
+
+.country-compare-selects {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.country-compare-table th a {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.country-detail-hero-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.country-detail-flag {
+  font-size: 2.5rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.country-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.country-section-nav {
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.country-section-nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.05rem;
+  padding-block: 0.65rem;
+  font-size: 0.88rem;
+}
+
+.country-section-nav-list a {
+  color: var(--color-primary-dark);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.country-section-nav-list a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.country-detail-stack {
+  display: grid;
+  gap: 1.25rem;
+  max-width: var(--container-article);
+  margin-inline: auto;
+}
+
+.country-detail-card {
+  padding: 1.35rem;
+}
+
+.sci-expandable {
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.65rem;
+}
+
+.sci-expandable summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--color-primary);
+}
+
+.country-policy-list {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.65rem;
+}
+
+.country-policy-item {
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+}
+
+.country-policy-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.country-policy-top h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.country-business-intro {
+  color: var(--color-text-secondary);
+}
+
+.country-business-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.country-business-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-pale-green);
+}
+
+.country-business-item h3 {
+  font-size: 0.98rem;
+  margin: 0.45rem 0 0.35rem;
+}
+
+.country-business-item p {
+  font-size: 0.88rem;
+  margin-bottom: 0.5rem;
+}
+
+.country-learn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.15rem;
+  margin-top: 0.65rem;
+}
+
+.country-links-list {
+  padding-inline-start: 1.15rem;
+  display: grid;
+  gap: 0.65rem;
+  font-size: 0.93rem;
+}
+
 @media (max-width: 860px) {
   .survey-dialog {
     grid-template-columns: 1fr;
@@ -2890,7 +3801,12 @@ body.has-survey-open {
   .two-col-grid,
   .levels-grid,
   .resources-grid,
-  .edu-cards-grid {
+  .edu-cards-grid,
+  .wtb-categories-grid,
+  .wtb-opportunities-grid,
+  .wtb-supporting-grid,
+  .wtb-videos-grid,
+  .wtb-toc-list {
     grid-template-columns: 1fr;
     grid-auto-rows: auto;
   }
@@ -2898,6 +3814,18 @@ body.has-survey-open {
   .edu-card .edu-card-title,
   .edu-card .edu-card-desc {
     min-height: 0;
+  }
+
+  .video-watch-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .country-toolbar-grid,
+  .country-compare-selects,
+  .country-business-grid,
+  .country-learn-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -2927,8 +3855,21 @@ body.has-survey-open {
   }
 
   .actions-centered .btn,
-  .quiz-actions .btn {
+  .quiz-actions .btn,
+  .wtb-calc-actions .btn,
+  .wtb-youtube-btn {
     width: 100%;
+  }
+
+  .wtb-toc-card,
+  .wtb-sec-card,
+  .wtb-calc-card {
+    padding: 1.1rem;
+  }
+
+  .wtb-calc-grid,
+  .wtb-calc-result-grid {
+    grid-template-columns: 1fr;
   }
 
   .survey-modal {
@@ -2948,6 +3889,15 @@ body.has-survey-open {
   .survey-skip-btn {
     flex: 1 1 auto;
     text-align: center;
+  }
+
+  .country-section-nav {
+    position: static;
+  }
+
+  .country-toolbar-actions .btn,
+  .actions-left .btn {
+    width: 100%;
   }
 }
 
