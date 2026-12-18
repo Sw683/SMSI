@@ -190,14 +190,28 @@ class _FakeCollection:
     def index_information(self):
         return copy.deepcopy(self._indexes)
 
+    def _matches_partial(doc: dict, partial_expr: dict | None) -> bool:
+        if not partial_expr:
+            return True
+        for field, cond in partial_expr.items():
+            if isinstance(cond, dict) and cond.get("$type") == "string":
+                if not isinstance(doc.get(field), str):
+                    return False
+        return True
+
     def _check_unique(self, candidate: dict, ignore_id=None):
         for idx in self._indexes.values():
             if not idx.get("unique"):
+                continue
+            partial_expr = idx.get("partialFilterExpression")
+            if not _FakeCollection._matches_partial(candidate, partial_expr):
                 continue
             key_fields = [k for k, _ in idx["keys"]]
             cand_tuple = tuple(candidate.get(f) for f in key_fields)
             for existing in self._docs:
                 if ignore_id is not None and existing["_id"] == ignore_id:
+                    continue
+                if not _FakeCollection._matches_partial(existing, partial_expr):
                     continue
                 if tuple(existing.get(f) for f in key_fields) == cand_tuple:
                     raise DuplicateKeyError("Duplicate key error in fake collection")

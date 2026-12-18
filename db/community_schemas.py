@@ -51,6 +51,8 @@ COMMUNITY_WASTE_CATEGORIES: tuple[str, ...] = (
 
 COMMUNITY_USER_ROLES: tuple[str, ...] = ("member", "admin")
 COMMUNITY_USER_STATUSES: tuple[str, ...] = ("active", "suspended")
+COMMUNITY_AUTH_PROVIDERS: tuple[str, ...] = ("password", "google", "linkedin")
+OAUTH_SUBJECT_MAX_LEN = 255
 COMMUNITY_POST_STATUSES: tuple[str, ...] = (
     "pending_review",
     "approved",
@@ -187,9 +189,49 @@ def build_community_user_document(data: dict[str, Any]) -> dict[str, Any]:
     if not re.fullmatch(EMAIL_REGEX, email_lower):
         raise ValueError("Please provide a valid email address.")
 
-    password_hash = clean_plain_text(
-        data.get("password_hash"), "password_hash", min_len=20, max_len=512
+    raw_providers = data.get("auth_providers")
+    if raw_providers is None:
+        auth_providers = ["password"]
+    else:
+        if not isinstance(raw_providers, (list, tuple, set)):
+            raise ValueError("auth_providers must be a list of allowed providers.")
+        auth_providers = []
+        for item in raw_providers:
+            cleaned_p = str(item or "").strip().lower()
+            if cleaned_p not in COMMUNITY_AUTH_PROVIDERS:
+                raise ValueError(f"Unsupported auth provider '{cleaned_p}'.")
+            if cleaned_p not in auth_providers:
+                auth_providers.append(cleaned_p)
+        if not auth_providers:
+            raise ValueError("At least one auth provider is required.")
+
+    raw_google_sub = data.get("google_sub")
+    google_sub = (
+        clean_plain_text(raw_google_sub, "google_sub", min_len=1, max_len=OAUTH_SUBJECT_MAX_LEN)
+        if raw_google_sub is not None and str(raw_google_sub).strip()
+        else None
     )
+    raw_linkedin_sub = data.get("linkedin_sub")
+    linkedin_sub = (
+        clean_plain_text(raw_linkedin_sub, "linkedin_sub", min_len=1, max_len=OAUTH_SUBJECT_MAX_LEN)
+        if raw_linkedin_sub is not None and str(raw_linkedin_sub).strip()
+        else None
+    )
+
+    raw_password_hash = data.get("password_hash")
+    if raw_password_hash is None:
+        has_social_identity = bool(
+            ("google" in auth_providers and google_sub)
+            or ("linkedin" in auth_providers and linkedin_sub)
+        )
+        if not has_social_identity or "password" in auth_providers:
+            raise ValueError("Field 'password_hash' is required for password accounts.")
+        password_hash = None
+    else:
+        password_hash = clean_plain_text(
+            raw_password_hash, "password_hash", min_len=20, max_len=512
+        )
+
     role = str(data.get("role", "member")).strip().lower()
     if role not in COMMUNITY_USER_ROLES:
         raise ValueError("Invalid community user role.")
@@ -199,17 +241,25 @@ def build_community_user_document(data: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Invalid community user status.")
 
     now = utc_now()
-    return {
+    doc = {
         "username": username,
         "username_lower": username.lower(),
         "email_lower": email_lower,
         "password_hash": password_hash,
+        "auth_providers": auth_providers,
+        "google_sub": google_sub,
+        "linkedin_sub": linkedin_sub,
+        "email_verified": bool(data.get("email_verified", False)),
+        "instagram_professional_connected": bool(
+            data.get("instagram_professional_connected", False)
+        ),
         "role": role,
         "status": status,
         "country_code": normalize_optional_country_code(data.get("country_code")),
         "created_at": data.get("created_at") or now,
         "updated_at": data.get("updated_at") or now,
     }
+    return doc
 
 
 def build_community_post_document(data: dict[str, Any]) -> dict[str, Any]:
@@ -403,7 +453,28 @@ COMMUNITY_USERS_VALIDATOR: dict[str, Any] = {
             "username": {"bsonType": "string", "pattern": USERNAME_REGEX},
             "username_lower": {"bsonType": "string", "pattern": USERNAME_LOWER_REGEX},
             "email_lower": {"bsonType": "string", "minLength": 5, "maxLength": 254},
-            "password_hash": {"bsonType": "string", "minLength": 20},
+            "password_hash": {
+                "oneOf": [
+                    {"bsonType": "string", "minLength": 20, "maxLength": 512},
+                    {"bsonType": "null"},
+                ]
+            },
+            "auth_providers": {
+                "bsonType": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": {"enum": list(COMMUNITY_AUTH_PROVIDERS)},
+            },
+            "google_sub": {
+                "bsonType": ["string", "null"],
+                "maxLength": OAUTH_SUBJECT_MAX_LEN,
+            },
+            "linkedin_sub": {
+                "bsonType": ["string", "null"],
+                "maxLength": OAUTH_SUBJECT_MAX_LEN,
+            },
+            "email_verified": {"bsonType": ["bool", "null"]},
+            "instagram_professional_connected": {"bsonType": ["bool", "null"]},
             "role": {"enum": list(COMMUNITY_USER_ROLES)},
             "status": {"enum": list(COMMUNITY_USER_STATUSES)},
             "country_code": {
@@ -614,6 +685,18 @@ COMMUNITY_USERS_INDEXES = [
     {"keys": [("email_lower", ASCENDING)], "name": "uq_community_user_email_lower", "unique": True},
     {"keys": [("username_lower", ASCENDING)], "name": "uq_community_user_username_lower", "unique": True},
     {"keys": [("role", ASCENDING), ("status", ASCENDING)], "name": "idx_community_user_role_status", "unique": False},
+    {
+        "keys": [("google_sub", ASCENDING)],
+        "name": "uq_community_user_google_sub",
+        "unique": True,
+        "partialFilterExpression": {"google_sub": {"$type": "string"}},
+    },
+    {
+        "keys": [("linkedin_sub", ASCENDING)],
+        "name": "uq_community_user_linkedin_sub",
+        "unique": True,
+        "partialFilterExpression": {"linkedin_sub": {"$type": "string"}},
+    },
 ]
 
 COMMUNITY_POSTS_INDEXES = [

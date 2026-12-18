@@ -123,21 +123,19 @@ def ensure_indexes(
     """Create each configured index idempotently."""
     created_or_verified = []
     for spec in index_specs:
-        # Preserve the 2-keyword signature (name, unique) unless TTL options exist
+        # Preserve the 2-keyword signature (name, unique) unless TTL or partial options exist
         # so existing mock-based tests stay compatible.
+        extra_kwargs: dict[str, Any] = {}
         if "expireAfterSeconds" in spec:
-            index_name = collection.create_index(
-                spec["keys"],
-                name=spec["name"],
-                unique=spec["unique"],
-                expireAfterSeconds=spec["expireAfterSeconds"],
-            )
-        else:
-            index_name = collection.create_index(
-                spec["keys"],
-                name=spec["name"],
-                unique=spec["unique"],
-            )
+            extra_kwargs["expireAfterSeconds"] = spec["expireAfterSeconds"]
+        if "partialFilterExpression" in spec:
+            extra_kwargs["partialFilterExpression"] = spec["partialFilterExpression"]
+        index_name = collection.create_index(
+            spec["keys"],
+            name=spec["name"],
+            unique=spec["unique"],
+            **extra_kwargs,
+        )
         created_or_verified.append(index_name)
     return created_or_verified
 

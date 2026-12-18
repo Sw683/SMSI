@@ -19,27 +19,40 @@ import hmac
 import os
 import re
 import secrets
+import time
 from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
+from google.auth.transport import requests as google_auth_requests
+from google.oauth2 import id_token as google_id_token
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
 from db.community_schemas import (
+    COMMUNITY_AUTH_PROVIDERS,
     COMMUNITY_RATE_LIMITS_COLLECTION,
     COMMUNITY_USERS_COLLECTION,
+    EMAIL_REGEX,
     ISO_COUNTRY_CODE_REGEX,
+    OAUTH_SUBJECT_MAX_LEN,
     USERNAME_REGEX,
     build_community_user_document,
+    clean_plain_text,
     coerce_object_id,
     utc_now,
 )
 
 CSRF_SESSION_KEY = "_community_csrf_token"
 USER_SESSION_KEY = "community_user_id"
+GOOGLE_NONCE_SESSION_KEY = "_community_google_nonce"
+PENDING_OAUTH_LINK_KEY = "_community_pending_oauth_identity"
+
+GOOGLE_ISSUERS: tuple[str, ...] = ("accounts.google.com", "https://accounts.google.com")
+_OAUTH_FLOW_TTL_SECONDS = 600
+_PENDING_OAUTH_TTL_SECONDS = 900
 
 # Precomputed dummy hash mitigates timing differences when verifying unknown emails.
 _DUMMY_PASSWORD_HASH = generate_password_hash("Dummy!Timing#Mitigation99")
@@ -243,14 +256,24 @@ def validate_password_strength(password: Any, *, min_length: int = 8) -> str:
 def serialize_public_user(user_doc: Mapping[str, Any]) -> dict[str, Any]:
     """
     Serialize user fields safe for templates and APIs.
-    Strictly omits 'email_lower' and 'password_hash' so emails stay private.
+    Strictly omits 'email_lower', 'password_hash', and provider subject IDs so private identity fields never leak.
     """
+    raw_providers = user_doc.get("auth_providers")
+    if isinstance(raw_providers, (list, tuple, set)):
+        providers = [str(p) for p in raw_providers if str(p) in COMMUNITY_AUTH_PROVIDERS]
+    else:
+        providers = ["password"] if user_doc.get("password_hash") else []
+    if not providers:
+        providers = ["password"]
+
     return {
         "id": str(user_doc["_id"]),
         "username": user_doc["username"],
         "role": user_doc["role"],
         "status": user_doc["status"],
         "country_code": user_doc.get("country_code"),
+        "auth_providers": providers,
+        "has_password": bool(user_doc.get("password_hash")),
         "created_at": user_doc["created_at"],
     }
 
@@ -338,7 +361,12 @@ def authenticate_community_user(
         check_password_hash(_DUMMY_PASSWORD_HASH, password)
         raise AuthenticationFailedError("Invalid email or password.")
 
-    if not check_password_hash(user_doc["password_hash"], password):
+    stored_hash = user_doc.get("password_hash")
+    if not stored_hash or not isinstance(stored_hash, str):
+        check_password_hash(_DUMMY_PASSWORD_HASH, password)
+        raise AuthenticationFailedError("Invalid email or password.")
+
+    if not check_password_hash(stored_hash, password):
         raise AuthenticationFailedError("Invalid email or password.")
 
     if user_doc.get("status") != "active":
@@ -525,12 +553,20 @@ def validate_csrf_token(session_obj: Mapping[str, Any], submitted_token: Any) ->
         raise CsrfValidationError("Invalid or missing security token (CSRF).")
 
 
-def login_user_session(session_obj: dict[str, Any], user_summary: Mapping[str, Any]) -> None:
+def login_user_session(
+    session_obj: dict[str, Any],
+    user_summary: Mapping[str, Any],
+    *,
+    preserve_pending_oauth: bool = False,
+) -> None:
     """Bind authenticated user ID to session while preserving non-auth language preference."""
     lang = session_obj.get("lang")
+    pending = session_obj.get(PENDING_OAUTH_LINK_KEY) if preserve_pending_oauth else None
     session_obj.clear()
     if lang:
         session_obj["lang"] = lang
+    if isinstance(pending, dict):
+        session_obj[PENDING_OAUTH_LINK_KEY] = pending
     session_obj[USER_SESSION_KEY] = str(user_summary["id"])
     rotate_csrf_token(session_obj)
 
@@ -542,3 +578,337 @@ def logout_user_session(session_obj: dict[str, Any]) -> None:
     if lang:
         session_obj["lang"] = lang
     rotate_csrf_token(session_obj)
+
+
+# ------------------------------------------------------------------------------
+# OAUTH & EXPLICIT SOCIAL ACCOUNT LINKING
+# ------------------------------------------------------------------------------
+def get_oauth_provider_status(app_config: Any = None) -> dict[str, Any]:
+    """
+    Determine which Community identity providers are cleanly configured via env vars.
+    Returns only public status flags (plus public Google client_id); never returns secrets.
+    """
+    google_client_id = str(_cfg_get(app_config, "GOOGLE_OAUTH_CLIENT_ID", "")).strip()
+    google_enabled = bool(google_client_id) and not _is_placeholder_secret(google_client_id)
+
+    meta_id = str(_cfg_get(app_config, "META_APP_ID", "")).strip()
+    meta_secret = str(_cfg_get(app_config, "META_APP_SECRET", "")).strip()
+    instagram_professional_enabled = (
+        bool(meta_id and meta_secret)
+        and not _is_placeholder_secret(meta_id)
+        and not _is_placeholder_secret(meta_secret)
+    )
+
+    return {
+        "google_enabled": google_enabled,
+        "google_client_id": google_client_id if google_enabled else "",
+        "instagram_professional_enabled": instagram_professional_enabled,
+    }
+
+
+def issue_google_oauth_nonce(session_obj: dict[str, Any]) -> str:
+    """Issue or reuse an active short-lived session nonce for Google Identity Services."""
+    now_ts = int(time.time())
+    existing = session_obj.get(GOOGLE_NONCE_SESSION_KEY)
+    if (
+        isinstance(existing, dict)
+        and isinstance(existing.get("nonce"), str)
+        and len(existing["nonce"]) >= 24
+        and int(existing.get("expires_at", 0)) > now_ts + 60
+    ):
+        return existing["nonce"]
+
+    nonce = secrets.token_urlsafe(32)
+    session_obj[GOOGLE_NONCE_SESSION_KEY] = {
+        "nonce": nonce,
+        "expires_at": now_ts + _OAUTH_FLOW_TTL_SECONDS,
+    }
+    return nonce
+
+
+def consume_google_oauth_nonce(session_obj: dict[str, Any]) -> str:
+    """Pop and validate the active session nonce (single-use against ID token replay)."""
+    raw = session_obj.pop(GOOGLE_NONCE_SESSION_KEY, None)
+    now_ts = int(time.time())
+    if (
+        not isinstance(raw, dict)
+        or not isinstance(raw.get("nonce"), str)
+        or int(raw.get("expires_at", 0)) <= now_ts
+    ):
+        raise AuthValidationError("Your Google sign-in session expired. Please try again.")
+    return raw["nonce"]
+
+
+def verify_google_id_token(
+    credential: str,
+    *,
+    expected_nonce: str,
+    app_config: Any = None,
+    verifier_fn: Any = None,
+) -> dict[str, Any]:
+    """
+    Verify a Google Identity Services ID token cryptographically on the backend.
+    Validates signature, issuer, audience, expiry, single-use nonce, and email_verified.
+    """
+    status = get_oauth_provider_status(app_config)
+    if not status["google_enabled"]:
+        raise AuthValidationError("Google Sign-In is not configured on this server.")
+
+    raw_token = (credential or "").strip() if isinstance(credential, str) else ""
+    if not raw_token or len(raw_token) > 8192:
+        raise AuthValidationError("Invalid Google authentication credential.")
+
+    client_id = status["google_client_id"]
+    verifier = verifier_fn or google_id_token.verify_oauth2_token
+    try:
+        claims = verifier(raw_token, google_auth_requests.Request(), client_id)
+    except Exception as exc:
+        raise AuthenticationFailedError("Could not verify Google authentication token.") from exc
+
+    if not isinstance(claims, Mapping):
+        raise AuthenticationFailedError("Invalid Google authentication payload.")
+
+    if str(claims.get("iss") or "").strip() not in GOOGLE_ISSUERS:
+        raise AuthenticationFailedError("Invalid Google token issuer.")
+    if str(claims.get("aud") or "").strip() != client_id:
+        raise AuthenticationFailedError("Invalid Google token audience.")
+
+    now_ts = int(time.time())
+    try:
+        exp_ts = int(claims.get("exp") or 0)
+    except (TypeError, ValueError) as exc:
+        raise AuthenticationFailedError("Invalid Google token expiration.") from exc
+    if exp_ts <= now_ts:
+        raise AuthenticationFailedError("Google authentication token has expired.")
+
+    token_nonce = claims.get("nonce")
+    if (
+        not isinstance(token_nonce, str)
+        or not isinstance(expected_nonce, str)
+        or not hmac.compare_digest(token_nonce, expected_nonce)
+    ):
+        raise AuthenticationFailedError("Invalid Google authentication nonce.")
+
+    if claims.get("email_verified") is not True:
+        raise AuthenticationFailedError(
+            "A verified Google email address is required to continue."
+        )
+
+    sub = str(claims.get("sub") or "").strip()
+    if not sub or len(sub) > OAUTH_SUBJECT_MAX_LEN:
+        raise AuthenticationFailedError("Missing Google account subject identifier.")
+
+    email_lower = str(claims.get("email") or "").strip().lower()
+    if not email_lower or len(email_lower) > 254 or not re.fullmatch(EMAIL_REGEX, email_lower):
+        raise AuthenticationFailedError("Google account did not return a valid verified email.")
+
+    return {
+        "provider": "google",
+        "sub": sub,
+        "email_lower": email_lower,
+        "email_verified": True,
+    }
+
+
+def resolve_oauth_identity(
+    database: Database,
+    *,
+    provider: str,
+    sub: str,
+    email_lower: str,
+) -> dict[str, Any]:
+    """
+    Resolve a verified OAuth identity without permitting email-based account takeover:
+    1. Match strictly by immutable provider subject ID ('google_sub').
+    2. If subject unseen and email_lower exists: block admin auto-linking and require
+       explicit authenticated ownership verification for existing member accounts.
+    3. Otherwise return 'needs_username' for privacy-safe profile completion.
+    """
+    clean_provider = (provider or "").strip().lower()
+    if clean_provider != "google":
+        raise AuthValidationError("Unsupported social identity provider.")
+
+    sub_field = f"{clean_provider}_sub"
+    users_col = database[COMMUNITY_USERS_COLLECTION]
+
+    linked_doc = users_col.find_one({sub_field: sub})
+    if linked_doc is not None:
+        if linked_doc.get("status") != "active":
+            raise AuthenticationFailedError("This account is currently suspended.")
+        return {
+            "outcome": "authenticated",
+            "user": serialize_public_user(linked_doc),
+        }
+
+    existing_email_doc = users_col.find_one({"email_lower": email_lower.lower()})
+    if existing_email_doc is not None:
+        if existing_email_doc.get("role") == "admin":
+            raise AuthorizationError(
+                "Administrator accounts cannot be linked to social logins."
+            )
+        return {
+            "outcome": "link_requires_auth",
+            "provider": clean_provider,
+            "sub": sub,
+            "email_lower": email_lower.lower(),
+        }
+
+    return {
+        "outcome": "needs_username",
+        "provider": clean_provider,
+        "sub": sub,
+        "email_lower": email_lower.lower(),
+    }
+
+
+def store_pending_oauth_identity(
+    session_obj: dict[str, Any],
+    *,
+    provider: str,
+    sub: str,
+    email_lower: str,
+    outcome: str,
+    next_url: str = "/community",
+) -> None:
+    """Persist a verified temporary OAuth claim in signed server session memory."""
+    session_obj[PENDING_OAUTH_LINK_KEY] = {
+        "provider": provider,
+        "sub": sub,
+        "email_lower": email_lower.lower(),
+        "outcome": outcome,
+        "next_url": next_url,
+        "expires_at": int(time.time()) + _PENDING_OAUTH_TTL_SECONDS,
+    }
+
+
+def get_pending_oauth_identity(
+    session_obj: Mapping[str, Any],
+    *,
+    expected_outcome: str | None = None,
+) -> dict[str, Any] | None:
+    """Retrieve a non-expired verified OAuth claim from signed Flask session."""
+    raw = session_obj.get(PENDING_OAUTH_LINK_KEY)
+    if not isinstance(raw, dict):
+        return None
+    if int(raw.get("expires_at", 0)) <= int(time.time()):
+        return None
+    if expected_outcome and raw.get("outcome") != expected_outcome:
+        return None
+    if raw.get("provider") != "google":
+        return None
+    return dict(raw)
+
+
+def clear_pending_oauth_identity(session_obj: dict[str, Any]) -> None:
+    """Remove any pending OAuth onboarding or linking claim from session."""
+    session_obj.pop(PENDING_OAUTH_LINK_KEY, None)
+
+
+def complete_oauth_registration(
+    database: Database,
+    *,
+    provider: str,
+    sub: str,
+    email_lower: str,
+    username: str,
+    country_code: str | None = None,
+) -> dict[str, Any]:
+    """Finalize a verified passwordless OAuth account after explicit public username selection."""
+    clean_provider = (provider or "").strip().lower()
+    if clean_provider != "google":
+        raise AuthValidationError("Unsupported social identity provider.")
+
+    sub_field = f"{clean_provider}_sub"
+    users_col = database[COMMUNITY_USERS_COLLECTION]
+    if users_col.find_one({sub_field: sub}, {"_id": 1}):
+        raise AuthValidationError("This social identity is already registered.")
+    if users_col.find_one({"email_lower": email_lower.lower()}, {"_id": 1}):
+        raise AuthValidationError("An account with this email already exists.")
+
+    try:
+        user_doc = build_community_user_document(
+            {
+                "username": username,
+                "email": email_lower.lower(),
+                "password_hash": None,
+                "auth_providers": [clean_provider],
+                sub_field: sub,
+                "email_verified": True,
+                "role": "member",
+                "status": "active",
+                "country_code": country_code,
+            }
+        )
+    except ValueError as exc:
+        raise AuthValidationError(str(exc)) from exc
+
+    if users_col.find_one({"username_lower": user_doc["username_lower"]}, {"_id": 1}):
+        raise AuthValidationError("This username is already taken.")
+
+    try:
+        result = users_col.insert_one(user_doc)
+    except DuplicateKeyError as exc:
+        raise AuthValidationError("That account or username is already registered.") from exc
+
+    user_doc["_id"] = result.inserted_id
+    return serialize_public_user(user_doc)
+
+
+def link_oauth_identity_to_member(
+    database: Database,
+    *,
+    authenticated_user_id: str,
+    provider: str,
+    sub: str,
+    provider_email_lower: str,
+) -> dict[str, Any]:
+    """
+    Explicitly link a verified OAuth identity to an already-authenticated non-admin member.
+    Enforces matching verified email ownership and forbids linking admin accounts.
+    """
+    clean_provider = (provider or "").strip().lower()
+    if clean_provider != "google":
+        raise AuthValidationError("Unsupported social identity provider.")
+
+    user_oid = coerce_object_id(authenticated_user_id, "user_id")
+    users_col = database[COMMUNITY_USERS_COLLECTION]
+    user_doc = users_col.find_one({"_id": user_oid})
+    if not user_doc or user_doc.get("status") != "active":
+        raise AuthorizationError("An active authenticated account is required to link logins.")
+    if user_doc.get("role") == "admin":
+        raise AuthorizationError("Administrator accounts cannot be linked to social logins.")
+
+    if user_doc["email_lower"] != provider_email_lower.strip().lower():
+        raise AuthValidationError(
+            "The authenticated account email must match the verified social account email."
+        )
+
+    sub_field = f"{clean_provider}_sub"
+    existing_sub_owner = users_col.find_one(
+        {sub_field: sub, "_id": {"$ne": user_oid}},
+        {"_id": 1},
+    )
+    if existing_sub_owner is not None:
+        raise AuthValidationError(
+            "This social account is already linked to a different SMSI member."
+        )
+
+    current_providers = list(user_doc.get("auth_providers") or [])
+    if not current_providers and user_doc.get("password_hash"):
+        current_providers.append("password")
+    if clean_provider not in current_providers:
+        current_providers.append(clean_provider)
+
+    users_col.update_one(
+        {"_id": user_oid},
+        {
+            "$set": {
+                sub_field: sub,
+                "auth_providers": current_providers,
+                "email_verified": True,
+                "updated_at": utc_now(),
+            }
+        },
+    )
+    updated_doc = users_col.find_one({"_id": user_oid})
+    return serialize_public_user(updated_doc)

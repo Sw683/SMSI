@@ -37,14 +37,24 @@ from services.auth_service import (
     CsrfValidationError,
     RateLimitExceededError,
     authenticate_community_user,
+    clear_pending_oauth_identity,
+    complete_oauth_registration,
+    consume_google_oauth_nonce,
     get_current_community_user,
+    get_oauth_provider_status,
     get_or_create_csrf_token,
+    get_pending_oauth_identity,
+    issue_google_oauth_nonce,
+    link_oauth_identity_to_member,
     login_user_session,
     logout_user_session,
     register_community_user,
     require_community_admin,
     require_community_member,
+    resolve_oauth_identity,
+    store_pending_oauth_identity,
     validate_csrf_token,
+    verify_google_id_token,
 )
 from services.community_service import (
     CommunityConflictError,
@@ -206,6 +216,42 @@ def feed():
     )
 
 
+def _build_auth_template_context(
+    next_url: str,
+    *,
+    auth_stage: str = "standard",
+) -> dict:
+    """Build shared non-secret OAuth status, nonce, and pending state for community_auth.html."""
+    oauth_status = get_oauth_provider_status(current_app.config)
+    google_nonce = (
+        issue_google_oauth_nonce(session) if oauth_status["google_enabled"] else ""
+    )
+    pending_oauth = get_pending_oauth_identity(session)
+    return {
+        "oauth_status": oauth_status,
+        "google_nonce": google_nonce,
+        "pending_oauth": pending_oauth,
+        "auth_stage": auth_stage,
+        "next_url": next_url,
+    }
+
+
+def _oauth_rate_limit_check(db, tag: str) -> None:
+    """Apply privacy-safe HMAC rate limiting to OAuth verification endpoints."""
+    from services.auth_service import check_and_increment_rate_limit
+
+    max_attempts = int(current_app.config.get("COMMUNITY_LOGIN_MAX_ATTEMPTS", 5) or 5) * 3
+    window_seconds = int(current_app.config.get("COMMUNITY_LOGIN_WINDOW_SECONDS", 900) or 900)
+    check_and_increment_rate_limit(
+        db,
+        action="community_oauth",
+        raw_identifier=f"{tag}:{_get_client_ip()}",
+        max_attempts=max_attempts,
+        window_seconds=window_seconds,
+        secret_key=current_app.config.get("SECRET_KEY"),
+    )
+
+
 @community_bp.route("/auth/register", methods=["GET", "POST"])
 def register():
     """Register a standard Community member (private email, public username)."""
@@ -219,9 +265,9 @@ def register():
         return render_template(
             "community_auth.html",
             active_tab="register",
-            next_url=next_url,
             form_error=None,
             form_values={},
+            **_build_auth_template_context(next_url),
         )
 
     _verify_csrf_or_403()
@@ -247,13 +293,13 @@ def register():
             render_template(
                 "community_auth.html",
                 active_tab="register",
-                next_url=next_url,
                 form_error=str(exc),
                 form_values={
                     "username": username,
                     "email": email,
                     "country_code": country_code or "",
                 },
+                **_build_auth_template_context(next_url),
             ),
             400,
         )
@@ -262,9 +308,9 @@ def register():
             render_template(
                 "community_auth.html",
                 active_tab="register",
-                next_url=next_url,
                 form_error=c_i18n["errors"]["db_unavailable"],
                 form_values={"username": username, "email": email},
+                **_build_auth_template_context(next_url),
             ),
             503,
         )
@@ -283,9 +329,9 @@ def login():
         return render_template(
             "community_auth.html",
             active_tab="login",
-            next_url=next_url,
             form_error=None,
             form_values={},
+            **_build_auth_template_context(next_url),
         )
 
     _verify_csrf_or_403()
@@ -300,7 +346,14 @@ def login():
             client_ip=_get_client_ip(),
             app_config=current_app.config,
         )
-        login_user_session(session, user)
+        pending = get_pending_oauth_identity(session, expected_outcome="link_requires_auth")
+        should_offer_link = bool(
+            pending and user.get("role") != "admin"
+        )
+        login_user_session(session, user, preserve_pending_oauth=should_offer_link)
+        if should_offer_link:
+            return redirect(url_for("community.confirm_oauth_link", next=next_url), code=302)
+
         flash(c_i18n["flash"]["logged_in"].format(username=user["username"]), "success")
         return redirect(next_url, code=302)
     except RateLimitExceededError as exc:
@@ -308,9 +361,9 @@ def login():
             render_template(
                 "community_auth.html",
                 active_tab="login",
-                next_url=next_url,
                 form_error=str(exc),
                 form_values={"email": email},
+                **_build_auth_template_context(next_url),
             ),
             429,
         )
@@ -319,9 +372,9 @@ def login():
             render_template(
                 "community_auth.html",
                 active_tab="login",
-                next_url=next_url,
                 form_error=str(exc),
                 form_values={"email": email},
+                **_build_auth_template_context(next_url),
             ),
             401,
         )
@@ -330,12 +383,267 @@ def login():
             render_template(
                 "community_auth.html",
                 active_tab="login",
-                next_url=next_url,
                 form_error=c_i18n["errors"]["db_unavailable"],
                 form_values={"email": email},
+                **_build_auth_template_context(next_url),
             ),
             503,
         )
+
+
+def _handle_verified_oauth_result(verified: dict, next_url: str, c_i18n: dict):
+    """Route verified Google identity safely through onboarding, login, or explicit linking."""
+    provider = verified["provider"]
+    sub = verified["sub"]
+    email_lower = verified["email_lower"]
+    mode = verified.get("mode", "login")
+    db = get_database()
+
+    if mode == "link":
+        current_user = get_current_community_user(db, session)
+        if current_user is None:
+            flash(c_i18n["auth"]["oauth_link_login_required"], "warning")
+            return redirect(url_for("community.login", next=next_url), code=302)
+        if current_user.get("role") == "admin":
+            flash(c_i18n["auth"]["oauth_admin_blocked"], "error")
+            return redirect(url_for("community.login", next=next_url), code=302)
+        store_pending_oauth_identity(
+            session,
+            provider=provider,
+            sub=sub,
+            email_lower=email_lower,
+            outcome="link_requires_confirm",
+            next_url=next_url,
+        )
+        return redirect(url_for("community.confirm_oauth_link", next=next_url), code=302)
+
+    outcome = resolve_oauth_identity(
+        db,
+        provider=provider,
+        sub=sub,
+        email_lower=email_lower,
+    )
+    if outcome["outcome"] == "authenticated":
+        user = outcome["user"]
+        login_user_session(session, user)
+        flash(c_i18n["flash"]["logged_in"].format(username=user["username"]), "success")
+        return redirect(next_url, code=302)
+
+    if outcome["outcome"] == "link_requires_auth":
+        store_pending_oauth_identity(
+            session,
+            provider=provider,
+            sub=sub,
+            email_lower=email_lower,
+            outcome="link_requires_auth",
+            next_url=next_url,
+        )
+        flash(c_i18n["auth"]["oauth_link_requires_password"], "warning")
+        return redirect(url_for("community.login", next=next_url), code=302)
+
+    store_pending_oauth_identity(
+        session,
+        provider=provider,
+        sub=sub,
+        email_lower=email_lower,
+        outcome="needs_username",
+        next_url=next_url,
+    )
+    return redirect(url_for("community.complete_oauth_profile", next=next_url), code=302)
+
+
+@community_bp.route("/auth/google", methods=["POST"])
+def google_auth():
+    """Verify Google Identity Services ID token on backend and establish or guide user session."""
+    _verify_csrf_or_403()
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+    next_url = _safe_next_url(
+        request.form.get("next"), fallback=url_for("community.feed")
+    )
+    mode = (request.form.get("mode") or "login").strip().lower()
+    if mode not in ("login", "link"):
+        mode = "login"
+    credential = request.form.get("credential", "")
+
+    try:
+        db = get_database()
+        _oauth_rate_limit_check(db, "google")
+        expected_nonce = consume_google_oauth_nonce(session)
+        verified = verify_google_id_token(
+            credential,
+            expected_nonce=expected_nonce,
+            app_config=current_app.config,
+        )
+        verified["mode"] = mode
+        return _handle_verified_oauth_result(verified, next_url, c_i18n)
+    except RateLimitExceededError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("community.login", next=next_url), code=302)
+    except (AuthValidationError, AuthenticationFailedError, AuthorizationError) as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("community.login", next=next_url), code=302)
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+        return redirect(url_for("community.login", next=next_url), code=302)
+
+
+@community_bp.route("/auth/oauth/complete", methods=["GET", "POST"])
+def complete_oauth_profile():
+    """Complete privacy-safe username selection for newly verified OAuth users."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+    pending = get_pending_oauth_identity(session, expected_outcome="needs_username")
+    if pending is None:
+        flash(c_i18n["auth"]["oauth_session_expired"], "warning")
+        return redirect(url_for("community.login"), code=302)
+
+    next_url = _safe_next_url(
+        request.values.get("next") or pending.get("next_url"),
+        fallback=url_for("community.feed"),
+    )
+
+    if request.method == "GET":
+        return render_template(
+            "community_auth.html",
+            active_tab="register",
+            form_error=None,
+            form_values={},
+            **_build_auth_template_context(next_url, auth_stage="oauth_username"),
+        )
+
+    _verify_csrf_or_403()
+    username = request.form.get("username", "").strip()
+    country_code = request.form.get("country_code", "").strip() or None
+
+    try:
+        user = complete_oauth_registration(
+            get_database(),
+            provider=pending["provider"],
+            sub=pending["sub"],
+            email_lower=pending["email_lower"],
+            username=username,
+            country_code=country_code,
+        )
+        clear_pending_oauth_identity(session)
+        login_user_session(session, user)
+        flash(c_i18n["flash"]["registered"].format(username=user["username"]), "success")
+        return redirect(next_url, code=302)
+    except AuthValidationError as exc:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="register",
+                form_error=str(exc),
+                form_values={"username": username, "country_code": country_code or ""},
+                **_build_auth_template_context(next_url, auth_stage="oauth_username"),
+            ),
+            400,
+        )
+    except (PyMongoError, ValueError):
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="register",
+                form_error=c_i18n["errors"]["db_unavailable"],
+                form_values={"username": username, "country_code": country_code or ""},
+                **_build_auth_template_context(next_url, auth_stage="oauth_username"),
+            ),
+            503,
+        )
+
+
+@community_bp.route("/auth/link/confirm", methods=["GET", "POST"])
+def confirm_oauth_link():
+    """Require explicit authenticated CSRF confirmation before linking an OAuth provider."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+    next_url = _safe_next_url(
+        request.values.get("next"), fallback=url_for("community.feed")
+    )
+
+    try:
+        db = get_database()
+        member = require_community_member(db, session)
+    except AuthorizationError:
+        flash(c_i18n["auth"]["oauth_link_login_required"], "warning")
+        return redirect(url_for("community.login", next=next_url), code=302)
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+        return redirect(url_for("community.login", next=next_url), code=302)
+
+    if member.get("role") == "admin":
+        clear_pending_oauth_identity(session)
+        flash(c_i18n["auth"]["oauth_admin_blocked"], "error")
+        return redirect(url_for("community.feed"), code=302)
+
+    pending = get_pending_oauth_identity(session)
+    if pending is None or pending.get("outcome") not in ("link_requires_auth", "link_requires_confirm"):
+        flash(c_i18n["auth"]["oauth_session_expired"], "warning")
+        return redirect(url_for("community.login", next=next_url), code=302)
+
+    next_url = _safe_next_url(
+        request.values.get("next") or pending.get("next_url"),
+        fallback=url_for("community.feed"),
+    )
+
+    if request.method == "GET":
+        return render_template(
+            "community_auth.html",
+            active_tab="login",
+            form_error=None,
+            form_values={},
+            **_build_auth_template_context(next_url, auth_stage="link_confirm"),
+        )
+
+    _verify_csrf_or_403()
+    try:
+        updated = link_oauth_identity_to_member(
+            db,
+            authenticated_user_id=member["id"],
+            provider=pending["provider"],
+            sub=pending["sub"],
+            provider_email_lower=pending["email_lower"],
+        )
+        clear_pending_oauth_identity(session)
+        flash(
+            c_i18n["auth"]["oauth_link_success"].format(username=updated["username"]),
+            "success",
+        )
+        return redirect(next_url, code=302)
+    except (AuthValidationError, AuthorizationError) as exc:
+        clear_pending_oauth_identity(session)
+        flash(str(exc), "error")
+        return redirect(url_for("community.login", next=next_url), code=302)
+    except (PyMongoError, ValueError):
+        flash(c_i18n["errors"]["db_unavailable"], "error")
+        return redirect(url_for("community.login", next=next_url), code=302)
+
+
+@community_bp.route("/auth/link/cancel", methods=["POST"])
+def cancel_oauth_link():
+    """Discard any pending OAuth linking or onboarding flow cleanly."""
+    _verify_csrf_or_403()
+    clear_pending_oauth_identity(session)
+    next_url = _safe_next_url(
+        request.form.get("next"), fallback=url_for("community.login")
+    )
+    return redirect(next_url, code=302)
+
+
+@community_bp.route("/auth/forgot-password", methods=["GET"])
+def forgot_password():
+    """Render honest password recovery guidance without fake email reset claims."""
+    next_url = _safe_next_url(
+        request.args.get("next"), fallback=url_for("community.feed")
+    )
+    return render_template(
+        "community_auth.html",
+        active_tab="login",
+        form_error=None,
+        form_values={},
+        **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+    )
 
 
 @community_bp.route("/auth/logout", methods=["POST"])

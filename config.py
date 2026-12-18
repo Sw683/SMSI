@@ -94,6 +94,12 @@ class Config:
     COMMUNITY_ADMIN_PASSWORD_HASH = os.environ.get("COMMUNITY_ADMIN_PASSWORD_HASH", "").strip()
     COMMUNITY_ADMIN_PASSWORD = os.environ.get("COMMUNITY_ADMIN_PASSWORD", "").strip()
 
+    # SMSI Community OAuth providers (server-side configuration; never commit secrets)
+    GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+    # Optional future Instagram Professional Account linking (never consumer login)
+    META_APP_ID = os.environ.get("META_APP_ID", "").strip()
+    META_APP_SECRET = os.environ.get("META_APP_SECRET", "").strip()
+
     # Default language at launch
     DEFAULT_LANGUAGE = "en"
 
