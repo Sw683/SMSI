@@ -15,7 +15,12 @@
 
   <title>{% block title %}{{ app_name }} | {{ t.brand.tagline }}{% endblock %}</title>
 
+  <link rel="icon" type="image/x-icon" href="{{ static_asset_url('images/favicon.ico') }}" />
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ static_asset_url('images/favicon-32x32.png') }}" />
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ static_asset_url('images/favicon-16x16.png') }}" />
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ static_asset_url('images/apple-touch-icon.png') }}" />
   <link rel="stylesheet" href="{{ static_asset_url('css/styles.css') }}" />
+  {% block extra_styles %}{% endblock %}
   <!-- Defer executes main.js after HTML parsing without blocking initial render -->
   <script src="{{ static_asset_url('js/main.js') }}" defer></script>
 
@@ -44,10 +49,23 @@
     <aside id="site-sidebar" class="site-sidebar" aria-label="{{ t.common.primary_nav_aria }}">
       <div class="sidebar-brand">
         <a href="{{ url_for('home') }}" class="brand-mark" aria-label="{{ t.common.home_aria }}">
-          <span class="brand-badge" aria-hidden="true">{{ app_name }}</span>
+          <img
+            src="{{ static_asset_url('images/smsi-logo.webp') }}"
+            alt="SMSI - Smart Waste Management &amp; Sustainability Initiative"
+            class="brand-logo brand-logo-full"
+            width="214"
+            height="86"
+          />
+          <img
+            src="{{ static_asset_url('images/smsi-symbol.webp') }}"
+            alt=""
+            class="brand-logo brand-logo-compact"
+            width="40"
+            height="40"
+            aria-hidden="true"
+          />
           <span class="brand-text">
-            <strong class="brand-title">{{ app_name }}</strong>
-            <small>{{ t.brand.foundation_name }}</small>
+            <small class="brand-title brand-foundation-note">{{ t.brand.foundation_name }}</small>
           </span>
         </a>
       </div>
@@ -200,7 +218,13 @@
             </button>
 
             <a href="{{ url_for('home') }}" class="toolbar-mobile-brand" aria-label="{{ t.common.home_aria }}">
-              <span class="brand-badge">{{ app_name }}</span>
+              <img
+                src="{{ static_asset_url('images/smsi-logo.webp') }}"
+                alt="SMSI - Smart Waste Management &amp; Sustainability Initiative"
+                class="brand-logo toolbar-logo-img"
+                width="96"
+                height="39"
+              />
             </a>
 
             <form
@@ -297,6 +321,16 @@
   <footer class="site-footer" aria-label="{{ t.footer.aria_label }}">
     <div class="container">
       <div class="footer-brand-bar">
+        <a href="{{ url_for('home') }}" class="footer-logo-link" aria-label="{{ t.common.home_aria }}">
+          <img
+            src="{{ static_asset_url('images/smsi-logo.webp') }}"
+            alt="SMSI - Smart Waste Management &amp; Sustainability Initiative"
+            class="brand-logo footer-logo-img"
+            width="196"
+            height="79"
+            loading="lazy"
+          />
+        </a>
         <p class="footer-kicker">{{ t.footer.mission_kicker }}</p>
         <p class="footer-brand">{{ app_name }} &mdash; {{ t.brand.vision }}</p>
         <p class="footer-mission">{{ t.brand.mission }}</p>

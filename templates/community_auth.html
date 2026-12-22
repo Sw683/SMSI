@@ -25,6 +25,17 @@
 
       <div class="community-auth-shell">
         <div class="card community-auth-card">
+          <div class="auth-brand-lockup">
+            <a href="{{ url_for('home') }}" class="auth-brand-link" aria-label="{{ t.common.home_aria }}">
+              <img
+                src="{{ static_asset_url('images/smsi-logo.webp') }}"
+                alt="SMSI - Smart Waste Management &amp; Sustainability Initiative"
+                class="brand-logo auth-logo-img"
+                width="180"
+                height="72"
+              />
+            </a>
+          </div>
           {% if form_error %}
             <div class="error-card card mb-sm" role="alert">
               <p>{{ form_error }}</p>

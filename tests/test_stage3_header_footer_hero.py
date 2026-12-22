@@ -234,6 +234,68 @@ class Stage3HeaderFooterHeroTests(unittest.TestCase):
         self.assertIn("smsi_sidebar_collapsed_v1", js_text)
         self.assertIn('event.key === "Escape"', js_text)
 
+    def test_hero_story_background_animation_structure_and_reduced_motion(self):
+        with (
+            patch("app.list_visual_modules", return_value=_mock_visuals()),
+            patch("app.list_additional_modules", return_value=_mock_additional()),
+        ):
+            resp = self.client.get("/")
+
+        html = resp.get_data(as_text=True)
+        self.assertEqual(resp.status_code, 200)
+        hero_section = html.split('<section class="hero-section">')[1].split("</section>")[0]
+        backdrop_pos = hero_section.find('class="hero-story-backdrop"')
+        journal_pos = hero_section.find('class="container article-container hero-journal"')
+        self.assertNotEqual(backdrop_pos, -1)
+        self.assertNotEqual(journal_pos, -1)
+        self.assertLess(backdrop_pos, journal_pos)
+        self.assertIn('class="hero-story-backdrop" aria-hidden="true"', hero_section)
+        self.assertIn('class="hero-story-svg"', hero_section)
+        self.assertIn('class="hero-story-mobile-svg"', hero_section)
+        self.assertIn('viewBox="0 0 560 165"', hero_section)
+        for stage_marker in (
+            "hero-waste-drift",
+            "hero-segregate-drop",
+            "hero-recycle-spin",
+            "hero-product-rise",
+            "hero-turbine-spin",
+            "hero-leaf-drift-a",
+        ):
+            self.assertGreaterEqual(hero_section.count(stage_marker), 2)
+
+        # Ensure CSS-animated <g class="hero-story-anim..."> nodes never carry conflicting inline transform= attributes.
+        self.assertNotRegex(hero_section, r'<g[^>]*class="[^"]*hero-story-anim[^"]*"[^>]*transform=')
+        self.assertNotRegex(hero_section, r'<g[^>]*transform="[^"]*"[^>]*class="[^"]*hero-story-anim')
+
+        css = STYLES_PATH.read_text(encoding="utf-8")
+        hero_css_path = STYLES_PATH.parent / "hero_story.css"
+        self.assertTrue(hero_css_path.is_file())
+        self.assertIn("css/hero_story.css", html)
+        hero_css = hero_css_path.read_text(encoding="utf-8")
+
+        self.assertIn("z-index: 1;", css.split(".hero-journal {")[1].split("}")[0])
+        self.assertIn("overflow: hidden;", css.split(".hero-section {")[1].split("}")[0])
+        self.assertIn("pointer-events: none;", hero_css.split(".hero-story-backdrop {")[1].split("}")[0])
+        for keyframe in (
+            "@keyframes heroStoryStream",
+            "@keyframes heroStorySpin",
+            "@keyframes heroWasteDrift",
+            "@keyframes heroSegregateDrop",
+            "@keyframes heroProductRise",
+            "@keyframes heroSunBreath",
+            "@keyframes heroLeafDriftA",
+            "@keyframes heroLeafDriftB",
+        ):
+            self.assertIn(keyframe, hero_css)
+        reduced_css = hero_css.split("@media (prefers-reduced-motion: reduce)")[1]
+        self.assertIn(".hero-story-anim", reduced_css)
+        for bp in ("@media (max-width: 860px)", "@media (max-width: 600px)", "@media (max-width: 480px)", "@media (max-width: 360px)"):
+            self.assertIn(bp, hero_css)
+            self.assertIn("padding-bottom:", hero_css.split(bp)[1].split("}")[0])
+        self.assertIn(".hero-story-mobile-svg", hero_css.split("@media (max-width: 860px)")[1])
+        self.assertIn("display: block;", hero_css.split("@media (max-width: 860px)")[1])
+        self.assertIn(".hero-story-mobile-svg", hero_css.split("@media (max-width: 600px)")[1])
+
 
 if __name__ == "__main__":
     unittest.main()
