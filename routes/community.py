@@ -68,6 +68,7 @@ from services.auth_service import (
 from services.email_service import (
     EmailDeliveryError,
     EmailNotConfiguredError,
+    format_email_configuration_warning,
     get_email_configuration_diagnostics,
     get_email_configuration_status,
 )
@@ -858,18 +859,10 @@ def forgot_password():
     except EmailNotConfiguredError:
         diag = get_email_configuration_diagnostics(current_app.config)
         logger.warning(
-            "Password reset unavailable: SMTP not configured "
-            "(category=email_not_configured, provider_smtp=%s, host_valid=%s, "
-            "from_valid=%s, auth_consistent=%s, username_set=%s, password_set=%s, "
-            "port=%s, tls_mode=%s).",
-            diag["provider_smtp"],
-            diag["host_valid"],
-            diag["from_valid"],
-            diag["auth_consistent"],
-            diag["username_set"],
-            diag["password_set"],
-            diag["port"],
-            diag["tls_mode"],
+            "%s",
+            format_email_configuration_warning(
+                diag, prefix="Password reset unavailable: email not configured"
+            ),
         )
         return (
             render_template(

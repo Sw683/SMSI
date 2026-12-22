@@ -94,6 +94,14 @@ If you prefer creating a Web Service manually instead of Blueprint:
    - `SECRET_KEY` = *(click Generate or paste a 64-character hex string)*
    - `MONGO_URI` = *(your private MongoDB Atlas connection string)*
    - `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SHEETS_SHEET_NAME`, `GOOGLE_SERVICE_ACCOUNT_JSON` = *(optional until ready; see [GOOGLE_SHEETS_SETUP.md](GOOGLE_SHEETS_SETUP.md) to enable anonymous survey writes to Google Sheets)*
+   - Password Reset Email (Render Free uses HTTPS port `443` via Brevo API because Render Free blocks outbound SMTP ports `465` and `587`):
+     - `EMAIL_PROVIDER` = `brevo_api`
+     - `BREVO_API_KEY` = *(your server-side Brevo transactional API key)*
+     - `SMTP_FROM_EMAIL` = *(verified sender email address, bare email without `<...>`)*
+     - `SMTP_FROM_NAME` = `SMSI Community`
+     - `PUBLIC_BASE_URL` = `https://smsi.onrender.com`
+     - `EMAIL_HTTP_TIMEOUT_SECONDS` = `10`
+     - *(If running on a paid tier or local network where SMTP ports are open, set `EMAIL_PROVIDER=smtp` alongside `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS=true`, `SMTP_USE_SSL=false`.)*
 6. Under **Health Check Path**, enter `/api/health` and click **Deploy Web Service**.
 
 ---

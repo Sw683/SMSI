@@ -2,11 +2,12 @@
 services/email_service.py - Provider-agnostic transactional email delivery for SMSI.
 
 Security & reliability guarantees:
-- Credentials and SMTP settings stay strictly server-side (never exposed in
-  templates, logs, exceptions, or JSON responses).
-- Prevents SMTP header injection by rejecting CR/LF/NUL characters in header fields.
-- Uses bounded network timeouts and TLS certificate validation (STARTTLS or SSL).
-- Fails closed with EmailNotConfiguredError when SMTP settings are incomplete,
+- Credentials, API keys, and SMTP settings stay strictly server-side (never exposed
+  in templates, logs, exceptions, or JSON responses).
+- Prevents header injection by rejecting CR/LF/NUL characters in header fields.
+- Uses bounded network timeouts and verified HTTPS / TLS connections (STARTTLS, SSL,
+  or Brevo HTTPS API over port 443).
+- Fails closed with EmailNotConfiguredError when provider settings are incomplete,
   and wraps transport failures into EmailDeliveryError without leaking secrets.
 """
 
@@ -21,8 +22,13 @@ from email.message import EmailMessage
 from email.utils import formataddr, formatdate
 from typing import Any, Callable
 
+import requests
+
 from config import Config
 from db.community_schemas import EMAIL_REGEX, UNSAFE_CONTROL_CHARS_RE
+
+BREVO_API_ENDPOINT = "https://api.brevo.com/v3/smtp/email"
+SUPPORTED_EMAIL_PROVIDERS = ("smtp", "brevo_api")
 
 _PLACEHOLDER_SECRET_PREFIXES = (
     "replace-with",
@@ -150,22 +156,45 @@ def _classify_smtp_exception(exc: BaseException) -> tuple[str, str, int | None]:
     return category, type(exc).__name__, smtp_code
 
 
+def _has_config_key(config: Any, key: str) -> bool:
+    if config is None:
+        return False
+    if isinstance(config, dict):
+        return key in config
+    return hasattr(config, key)
+
+
+def _resolve_bounded_timeout(config: Any, *keys: str, default: float = 10.0) -> float:
+    for key in keys:
+        if _has_config_key(config, key):
+            raw = _cfg_get(config, key, None)
+            if raw is not None and str(raw).strip() != "":
+                try:
+                    return max(2.0, min(20.0, float(raw)))
+                except (TypeError, ValueError):
+                    break
+    for key in keys:
+        raw = getattr(Config, key, None)
+        if raw is not None and str(raw).strip() != "":
+            try:
+                return max(2.0, min(20.0, float(raw)))
+            except (TypeError, ValueError):
+                break
+    return max(2.0, min(20.0, float(default)))
+
+
 def _evaluate_email_configuration(config: Any = None) -> dict[str, Any]:
-    """Compute non-secret SMTP readiness flags and transport mode once."""
+    """Compute non-secret provider readiness flags and transport mode once."""
     provider = str(_cfg_get(config, "EMAIL_PROVIDER", "smtp") or "smtp").strip().lower()
     host = str(_cfg_get(config, "SMTP_HOST", "") or "").strip()
     from_email = str(_cfg_get(config, "SMTP_FROM_EMAIL", "") or "").strip()
     username = str(_cfg_get(config, "SMTP_USERNAME", "") or "").strip()
     password = str(_cfg_get(config, "SMTP_PASSWORD", "") or "")
+    brevo_api_key = str(_cfg_get(config, "BREVO_API_KEY", "") or "").strip()
     port = max(1, min(65535, _cfg_int(config, "SMTP_PORT", 587)))
     use_ssl = _cfg_bool(config, "SMTP_USE_SSL", False)
     use_tls = _cfg_bool(config, "SMTP_USE_TLS", True)
 
-    host_valid = (
-        not _is_placeholder(host, check_domain=True)
-        and not _has_header_controls(host)
-        and " " not in host
-    )
     from_valid = (
         bool(from_email)
         and not _is_placeholder(from_email, check_domain=True)
@@ -173,6 +202,11 @@ def _evaluate_email_configuration(config: Any = None) -> dict[str, Any]:
         and bool(re.fullmatch(EMAIL_REGEX, from_email))
     )
 
+    host_valid = (
+        not _is_placeholder(host, check_domain=True)
+        and not _has_header_controls(host)
+        and " " not in host
+    )
     auth_consistent = True
     if username or password:
         # If either credential is supplied, require both non-empty non-placeholder values.
@@ -184,41 +218,84 @@ def _evaluate_email_configuration(config: Any = None) -> dict[str, Any]:
             and not _is_placeholder(password)
         )
 
-    configured = (
-        provider == "smtp"
-        and host_valid
-        and from_valid
-        and auth_consistent
+    api_key_valid = (
+        not _is_placeholder(brevo_api_key)
+        and not _has_header_controls(brevo_api_key)
+        and not any(ch.isspace() for ch in brevo_api_key)
     )
-    tls_mode = "ssl" if use_ssl else ("starttls" if use_tls else "plain")
+
+    if provider == "brevo_api":
+        configured = from_valid and api_key_valid
+        tls_mode = "https"
+    elif provider == "smtp":
+        configured = host_valid and from_valid and auth_consistent
+        tls_mode = "ssl" if use_ssl else ("starttls" if use_tls else "plain")
+    else:
+        configured = False
+        tls_mode = "none"
+
     return {
         "configured": bool(configured),
         "provider": provider or "smtp",
+        "provider_supported": provider in SUPPORTED_EMAIL_PROVIDERS,
         "provider_smtp": provider == "smtp",
+        "provider_brevo_api": provider == "brevo_api",
         "host_valid": bool(host_valid),
         "from_email_configured": bool(from_valid),
         "auth_consistent": bool(auth_consistent),
         "username_set": bool(username),
         "password_set": bool(password),
+        "api_key_set": bool(brevo_api_key),
+        "api_key_valid": bool(api_key_valid),
         "port": port,
         "tls_mode": tls_mode,
     }
 
 
 def get_email_configuration_diagnostics(config: Any = None) -> dict[str, Any]:
-    """Return non-secret boolean SMTP configuration diagnostics for safe logging."""
+    """Return non-secret boolean provider configuration diagnostics for safe logging."""
     diag = _evaluate_email_configuration(config)
     return {
         "configured": diag["configured"],
+        "provider": diag["provider"],
+        "provider_supported": diag["provider_supported"],
         "provider_smtp": diag["provider_smtp"],
+        "provider_brevo_api": diag["provider_brevo_api"],
         "host_valid": diag["host_valid"],
         "from_valid": diag["from_email_configured"],
         "auth_consistent": diag["auth_consistent"],
         "username_set": diag["username_set"],
         "password_set": diag["password_set"],
+        "api_key_set": diag["api_key_set"],
+        "api_key_valid": diag["api_key_valid"],
         "port": diag["port"],
         "tls_mode": diag["tls_mode"],
     }
+
+
+def format_email_configuration_warning(
+    diag: dict[str, Any],
+    *,
+    prefix: str = "Email configuration unavailable",
+) -> str:
+    """Format a non-secret configuration warning across SMTP and Brevo API modes."""
+    if diag.get("provider_brevo_api"):
+        return (
+            f"{prefix} (category=email_not_configured, provider=brevo_api, "
+            f"from_valid={diag['from_valid']}, api_key_set={diag['api_key_set']}, "
+            f"api_key_valid={diag['api_key_valid']}, tls_mode={diag['tls_mode']})."
+        )
+    if diag.get("provider_smtp"):
+        return (
+            f"{prefix} (category=email_not_configured, provider_smtp={diag['provider_smtp']}, "
+            f"host_valid={diag['host_valid']}, from_valid={diag['from_valid']}, "
+            f"auth_consistent={diag['auth_consistent']}, username_set={diag['username_set']}, "
+            f"password_set={diag['password_set']}, port={diag['port']}, tls_mode={diag['tls_mode']})."
+        )
+    return (
+        f"{prefix} (category=email_not_configured, provider_supported=False, "
+        f"provider_smtp=False, provider_brevo_api=False, from_valid={diag['from_valid']})."
+    )
 
 
 def get_email_configuration_status(config: Any = None) -> dict[str, Any]:
@@ -236,15 +313,13 @@ def get_email_configuration_status(config: Any = None) -> dict[str, Any]:
     }
 
 
-def _build_email_message(
+def _validate_email_fields(
     *,
     from_email: str,
     from_name: str,
     to_email: str,
     subject: str,
-    text_body: str,
-    html_body: str | None = None,
-) -> EmailMessage:
+) -> tuple[str, str, str, str]:
     try:
         safe_from_email = _sanitize_header_value(from_email, "sender email")
         if not re.fullmatch(EMAIL_REGEX, safe_from_email):
@@ -266,6 +341,24 @@ def _build_email_message(
             type(exc).__name__,
         )
         raise
+    return safe_from_email, safe_from_name, safe_to_email, safe_subject
+
+
+def _build_email_message(
+    *,
+    from_email: str,
+    from_name: str,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None = None,
+) -> EmailMessage:
+    safe_from_email, safe_from_name, safe_to_email, safe_subject = _validate_email_fields(
+        from_email=from_email,
+        from_name=from_name,
+        to_email=to_email,
+        subject=subject,
+    )
 
     msg = EmailMessage()
     msg["Subject"] = safe_subject
@@ -279,51 +372,58 @@ def _build_email_message(
     return msg
 
 
-def send_email(
+def _build_brevo_payload(
     *,
+    from_email: str,
+    from_name: str,
     to_email: str,
     subject: str,
     text_body: str,
     html_body: str | None = None,
-    config: Any = None,
-    smtp_factory: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    safe_from_email, safe_from_name, safe_to_email, safe_subject = _validate_email_fields(
+        from_email=from_email,
+        from_name=from_name,
+        to_email=to_email,
+        subject=subject,
+    )
+    payload: dict[str, Any] = {
+        "sender": {
+            "name": safe_from_name,
+            "email": safe_from_email,
+        },
+        "to": [
+            {
+                "email": safe_to_email,
+            }
+        ],
+        "subject": safe_subject,
+        "textContent": text_body,
+    }
+    if html_body:
+        payload["htmlContent"] = html_body
+    return payload
+
+
+def _send_via_smtp(
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None,
+    from_email: str,
+    from_name: str,
+    config: Any,
+    diag: dict[str, Any],
+    smtp_factory: Callable[..., Any] | None,
 ) -> None:
-    """
-    Send a transactional email using server-side SMTP configuration.
-
-    Raises:
-    - EmailNotConfiguredError when SMTP configuration is absent or invalid.
-    - EmailDeliveryError when headers are unsafe or SMTP transport fails.
-    """
-    diag = get_email_configuration_diagnostics(config)
-    if not diag["configured"]:
-        logger.warning(
-            "SMTP configuration unavailable "
-            "(category=email_not_configured, provider_smtp=%s, host_valid=%s, "
-            "from_valid=%s, auth_consistent=%s, username_set=%s, password_set=%s, "
-            "port=%s, tls_mode=%s).",
-            diag["provider_smtp"],
-            diag["host_valid"],
-            diag["from_valid"],
-            diag["auth_consistent"],
-            diag["username_set"],
-            diag["password_set"],
-            diag["port"],
-            diag["tls_mode"],
-        )
-        raise EmailNotConfiguredError(
-            "Transactional email service is not configured on the server."
-        )
-
     host = str(_cfg_get(config, "SMTP_HOST", "") or "").strip()
     port = diag["port"]
     username = str(_cfg_get(config, "SMTP_USERNAME", "") or "").strip()
     password = str(_cfg_get(config, "SMTP_PASSWORD", "") or "")
-    from_email = str(_cfg_get(config, "SMTP_FROM_EMAIL", "") or "").strip()
-    from_name = str(_cfg_get(config, "SMTP_FROM_NAME", "SMSI Community") or "SMSI Community").strip()
     use_ssl = _cfg_bool(config, "SMTP_USE_SSL", False)
     use_tls = _cfg_bool(config, "SMTP_USE_TLS", True)
-    timeout = max(2.0, min(20.0, _cfg_float(config, "SMTP_TIMEOUT_SECONDS", 10.0)))
+    timeout = _resolve_bounded_timeout(config, "SMTP_TIMEOUT_SECONDS", default=10.0)
 
     msg = _build_email_message(
         from_email=from_email,
@@ -335,6 +435,7 @@ def send_email(
     )
 
     tls_context = ssl.create_default_context()
+    stage = "tcp_connect"
     try:
         if smtp_factory is not None:
             client = smtp_factory(host, port, timeout=timeout)
@@ -344,24 +445,180 @@ def send_email(
             client = smtplib.SMTP(host, port, timeout=timeout)
 
         with client as smtp:
+            stage = "ehlo"
             smtp.ehlo()
             if not use_ssl and use_tls and hasattr(smtp, "starttls"):
+                stage = "starttls"
                 smtp.starttls(context=tls_context)
+                stage = "ehlo_post_tls"
                 smtp.ehlo()
             if username and password:
+                stage = "smtp_auth"
                 smtp.login(username, password)
+            stage = "send_message"
             smtp.send_message(msg)
     except (smtplib.SMTPException, OSError, TimeoutError) as exc:
         category, exc_class, smtp_code = _classify_smtp_exception(exc)
         logger.warning(
-            "SMTP email delivery failed (category=%s, exc=%s, code=%s).",
+            "SMTP email delivery failed "
+            "(category=%s, exc=%s, code=%s, stage=%s, port=%s, tls_mode=%s).",
             category,
             exc_class,
             smtp_code if smtp_code is not None else "none",
+            stage,
+            port,
+            diag["tls_mode"],
         )
         raise EmailDeliveryError(
             "Unable to deliver transactional email right now."
         ) from exc
+
+
+def _send_via_brevo_api(
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None,
+    from_email: str,
+    from_name: str,
+    config: Any,
+    http_post: Callable[..., Any] | None,
+) -> None:
+    api_key = str(_cfg_get(config, "BREVO_API_KEY", "") or "").strip()
+    timeout = _resolve_bounded_timeout(
+        config,
+        "EMAIL_HTTP_TIMEOUT_SECONDS",
+        "SMTP_TIMEOUT_SECONDS",
+        default=10.0,
+    )
+    payload = _build_brevo_payload(
+        from_email=from_email,
+        from_name=from_name,
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+    )
+    headers = {
+        "accept": "application/json",
+        "api-key": api_key,
+        "content-type": "application/json",
+    }
+    poster = http_post or requests.post
+
+    try:
+        response = poster(
+            BREVO_API_ENDPOINT,
+            headers=headers,
+            json=payload,
+            timeout=timeout,
+        )
+    except (requests.Timeout, TimeoutError) as exc:
+        logger.warning(
+            "Brevo API email delivery failed "
+            "(category=http_timeout, exc=%s, status=none).",
+            type(exc).__name__,
+        )
+        raise EmailDeliveryError(
+            "Unable to deliver transactional email right now."
+        ) from exc
+    except requests.RequestException as exc:
+        logger.warning(
+            "Brevo API email delivery failed "
+            "(category=http_network_error, exc=%s, status=none).",
+            type(exc).__name__,
+        )
+        raise EmailDeliveryError(
+            "Unable to deliver transactional email right now."
+        ) from exc
+
+    raw_status = getattr(response, "status_code", None)
+    status_code = (
+        raw_status
+        if isinstance(raw_status, int) and not isinstance(raw_status, bool)
+        else None
+    )
+    if status_code is not None and 200 <= status_code < 300:
+        return
+
+    if status_code in (401, 403):
+        category = "brevo_api_auth_error"
+    elif status_code is not None and 400 <= status_code < 500:
+        category = "brevo_api_client_error"
+    elif status_code is not None and 500 <= status_code < 600:
+        category = "brevo_api_server_error"
+    else:
+        category = "brevo_api_unexpected_status"
+
+    logger.warning(
+        "Brevo API email delivery failed "
+        "(category=%s, exc=EmailDeliveryError, status=%s).",
+        category,
+        status_code if status_code is not None else "none",
+    )
+    raise EmailDeliveryError("Unable to deliver transactional email right now.")
+
+
+def send_email(
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None = None,
+    config: Any = None,
+    smtp_factory: Callable[..., Any] | None = None,
+    http_post: Callable[..., Any] | None = None,
+) -> None:
+    """
+    Send a transactional email via configured provider (smtp or brevo_api).
+
+    Raises:
+    - EmailNotConfiguredError when email configuration is absent or invalid.
+    - EmailDeliveryError when headers are unsafe or provider delivery fails.
+    """
+    diag = get_email_configuration_diagnostics(config)
+    if not diag["configured"]:
+        logger.warning(
+            "%s",
+            format_email_configuration_warning(
+                diag, prefix="Email configuration unavailable"
+            ),
+        )
+        raise EmailNotConfiguredError(
+            "Transactional email service is not configured on the server."
+        )
+
+    from_email = str(_cfg_get(config, "SMTP_FROM_EMAIL", "") or "").strip()
+    from_name = (
+        str(_cfg_get(config, "SMTP_FROM_NAME", "SMSI Community") or "SMSI Community").strip()
+        or "SMSI Community"
+    )
+
+    if diag["provider_brevo_api"]:
+        _send_via_brevo_api(
+            to_email=to_email,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+            from_email=from_email,
+            from_name=from_name,
+            config=config,
+            http_post=http_post,
+        )
+        return
+
+    _send_via_smtp(
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+        from_email=from_email,
+        from_name=from_name,
+        config=config,
+        diag=diag,
+        smtp_factory=smtp_factory,
+    )
 
 
 def build_password_reset_email_content(

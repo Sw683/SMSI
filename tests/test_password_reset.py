@@ -20,6 +20,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
+import requests
 from pymongo.errors import OperationFailure
 from werkzeug.security import generate_password_hash
 
@@ -42,6 +43,7 @@ from services.auth_service import (
     validate_password_reset_token,
 )
 from services.email_service import (
+    BREVO_API_ENDPOINT,
     EmailDeliveryError,
     EmailNotConfiguredError,
     build_oauth_guidance_email_content,
@@ -359,6 +361,225 @@ class EmailServiceUnitTests(unittest.TestCase):
                     "victim@example.org",
                 ):
                     self.assertNotIn(sensitive, joined)
+
+    def test_04_brevo_api_configuration_and_delivery(self):
+        # 1. Incomplete or placeholder Brevo configs fail closed
+        for bad_cfg in (
+            {
+                "EMAIL_PROVIDER": "brevo_api",
+                "BREVO_API_KEY": "",
+                "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            },
+            {
+                "EMAIL_PROVIDER": "brevo_api",
+                "BREVO_API_KEY": "replace-with-brevo-transactional-api-key",
+                "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            },
+            {
+                "EMAIL_PROVIDER": "brevo_api",
+                "BREVO_API_KEY": "<your-brevo-key>",
+                "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            },
+            {
+                "EMAIL_PROVIDER": "brevo_api",
+                "BREVO_API_KEY": "brevo key with spaces",
+                "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            },
+            {
+                "EMAIL_PROVIDER": "brevo_api",
+                "BREVO_API_KEY": "brevo-real-test-key-value",
+                "SMTP_FROM_EMAIL": "",
+            },
+            {
+                "EMAIL_PROVIDER": "unsupported_mailer_secret_string",
+                "BREVO_API_KEY": "brevo-real-test-key-value",
+                "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            },
+        ):
+            status = get_email_configuration_status(bad_cfg)
+            self.assertFalse(status["configured"])
+            with self.assertLogs("services.email_service", level="WARNING") as cm:
+                with self.assertRaises(EmailNotConfiguredError):
+                    send_email(
+                        to_email="victim@example.org",
+                        subject="Reset Password",
+                        text_body="Body",
+                        config=bad_cfg,
+                    )
+            logs = "\n".join(cm.output)
+            self.assertIn("category=email_not_configured", logs)
+            self.assertNotIn("brevo-real-test-key-value", logs)
+            self.assertNotIn("unsupported_mailer_secret_string", logs)
+            self.assertNotIn("noreply@smsi-foundation.org", logs)
+            self.assertNotIn("victim@example.org", logs)
+
+        # 2. Valid Brevo API config requires only BREVO_API_KEY + bare SMTP_FROM_EMAIL
+        brevo_cfg = {
+            "EMAIL_PROVIDER": "brevo_api",
+            "BREVO_API_KEY": "xkeysib-test-brevo-api-key-value",
+            "SMTP_HOST": "",
+            "SMTP_USERNAME": "",
+            "SMTP_PASSWORD": "",
+            "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            "SMTP_FROM_NAME": "SMSI Community",
+            "EMAIL_HTTP_TIMEOUT_SECONDS": 45,  # Clamped down to 20.0
+        }
+        status = get_email_configuration_status(brevo_cfg)
+        self.assertTrue(status["configured"])
+        self.assertEqual(status["provider"], "brevo_api")
+        self.assertEqual(status["tls_mode"], "https")
+        self.assertTrue(status["from_email_configured"])
+
+        captured_requests: list[dict] = []
+
+        class _FakeResp:
+            def __init__(self, code=201, text='{"messageId":"<123>"}'):
+                self.status_code = code
+                self.text = text
+
+        def _fake_post(url, *, headers=None, json=None, timeout=None):
+            captured_requests.append(
+                {
+                    "url": url,
+                    "headers": dict(headers or {}),
+                    "json": dict(json or {}),
+                    "timeout": timeout,
+                }
+            )
+            return _FakeResp(201)
+
+        # Header injection blocked BEFORE any HTTP POST occurs
+        with self.assertLogs("services.email_service", level="WARNING"):
+            with self.assertRaises(EmailDeliveryError):
+                send_email(
+                    to_email="victim@example.org\r\nBcc: attacker@evil.test",
+                    subject="Reset",
+                    text_body="Hi",
+                    config=brevo_cfg,
+                    http_post=_fake_post,
+                )
+        self.assertEqual(len(captured_requests), 0)
+
+        # Successful delivery verifies HTTPS endpoint, api-key header, sender/recipient & timeout clamp
+        send_email(
+            to_email="victim@example.org",
+            subject="Password Reset",
+            text_body="Reset text body",
+            html_body="<p>Reset HTML body</p>",
+            config=brevo_cfg,
+            http_post=_fake_post,
+        )
+        self.assertEqual(len(captured_requests), 1)
+        req = captured_requests[0]
+        self.assertEqual(req["url"], BREVO_API_ENDPOINT)
+        self.assertTrue(req["url"].startswith("https://api.brevo.com/v3/smtp/email"))
+        self.assertEqual(req["headers"]["api-key"], "xkeysib-test-brevo-api-key-value")
+        self.assertEqual(req["headers"]["accept"], "application/json")
+        self.assertEqual(req["headers"]["content-type"], "application/json")
+        self.assertEqual(req["timeout"], 20.0)
+        self.assertEqual(
+            req["json"]["sender"],
+            {"name": "SMSI Community", "email": "noreply@smsi-foundation.org"},
+        )
+        self.assertEqual(req["json"]["to"], [{"email": "victim@example.org"}])
+        self.assertEqual(req["json"]["subject"], "Password Reset")
+        self.assertEqual(req["json"]["textContent"], "Reset text body")
+        self.assertEqual(req["json"]["htmlContent"], "<p>Reset HTML body</p>")
+
+        # Lower timeout clamp verified cleanly (0.5 -> 2.0)
+        low_timeout_cfg = {**brevo_cfg, "EMAIL_HTTP_TIMEOUT_SECONDS": 0.5}
+        send_email(
+            to_email="victim@example.org",
+            subject="Password Reset",
+            text_body="Reset text body",
+            config=low_timeout_cfg,
+            http_post=_fake_post,
+        )
+        self.assertEqual(captured_requests[-1]["timeout"], 2.0)
+
+    def test_05_brevo_api_errors_timeouts_and_secret_safety(self):
+        brevo_cfg = {
+            "EMAIL_PROVIDER": "brevo_api",
+            "BREVO_API_KEY": "xkeysib-secret-key-must-never-leak",
+            "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            "SMTP_FROM_NAME": "SMSI Community",
+            "EMAIL_HTTP_TIMEOUT_SECONDS": 8,
+        }
+
+        class _ErrResp:
+            def __init__(self, status_code, body_text):
+                self.status_code = status_code
+                self.text = body_text
+
+        status_cases = [
+            (401, "brevo_api_auth_error", "401"),
+            (403, "brevo_api_auth_error", "403"),
+            (400, "brevo_api_client_error", "400"),
+            (429, "brevo_api_client_error", "429"),
+            (500, "brevo_api_server_error", "500"),
+            (502, "brevo_api_server_error", "502"),
+            (503, "brevo_api_server_error", "503"),
+        ]
+        for code, expected_category, expected_status in status_cases:
+            with self.subTest(http_status=code):
+                def _post_err(url, *, headers=None, json=None, timeout=None, _c=code):
+                    return _ErrResp(
+                        _c,
+                        "Echo xkeysib-secret-key-must-never-leak victim@example.org noreply@smsi-foundation.org",
+                    )
+
+                with self.assertLogs("services.email_service", level="WARNING") as cm:
+                    with self.assertRaises(EmailDeliveryError) as ctx:
+                        send_email(
+                            to_email="victim@example.org",
+                            subject="Password Reset",
+                            text_body="https://smsi.onrender.com/community/auth/reset-password?token=tok123",
+                            config=brevo_cfg,
+                            http_post=_post_err,
+                        )
+                logs = "\n".join(cm.output)
+                self.assertIn(f"category={expected_category}", logs)
+                self.assertIn(f"status={expected_status}", logs)
+                for sensitive in (
+                    "xkeysib-secret-key-must-never-leak",
+                    "noreply@smsi-foundation.org",
+                    "victim@example.org",
+                    "tok123",
+                    "reset-password?token=",
+                ):
+                    self.assertNotIn(sensitive, logs)
+                    self.assertNotIn(sensitive, str(ctx.exception))
+
+        exc_cases = [
+            (requests.ReadTimeout("timed out xkeysib-secret-key-must-never-leak"), "http_timeout", "ReadTimeout"),
+            (requests.ConnectTimeout("connect timed out"), "http_timeout", "ConnectTimeout"),
+            (requests.ConnectionError("dns fail api.brevo.com"), "http_network_error", "ConnectionError"),
+        ]
+        for raised_exc, expected_category, expected_exc_name in exc_cases:
+            with self.subTest(exc=expected_exc_name):
+                def _post_exc(url, *, headers=None, json=None, timeout=None, _e=raised_exc):
+                    raise _e
+
+                with self.assertLogs("services.email_service", level="WARNING") as cm:
+                    with self.assertRaises(EmailDeliveryError):
+                        send_email(
+                            to_email="victim@example.org",
+                            subject="Password Reset",
+                            text_body="https://smsi.onrender.com/community/auth/reset-password?token=tok456",
+                            config=brevo_cfg,
+                            http_post=_post_exc,
+                        )
+                logs = "\n".join(cm.output)
+                self.assertIn(f"category={expected_category}", logs)
+                self.assertIn(f"exc={expected_exc_name}", logs)
+                self.assertIn("status=none", logs)
+                for sensitive in (
+                    "xkeysib-secret-key-must-never-leak",
+                    "noreply@smsi-foundation.org",
+                    "victim@example.org",
+                    "tok456",
+                ):
+                    self.assertNotIn(sensitive, logs)
 
 
 class PasswordResetWebFlowTests(unittest.TestCase):
@@ -1097,6 +1318,171 @@ class PasswordResetWebFlowTests(unittest.TestCase):
             csrf_4,
         ):
             self.assertNotIn(sensitive, val_logs)
+
+    def test_11_brevo_api_end_to_end_reset_flow_and_error_handling(self):
+        self.app.config["EMAIL_PROVIDER"] = "brevo_api"
+        self.app.config["BREVO_API_KEY"] = "xkeysib-web-flow-secret-key"
+        self.app.config["EMAIL_HTTP_TIMEOUT_SECONDS"] = 9.0
+        self.app.config["SMTP_HOST"] = ""
+        self.app.config["SMTP_USERNAME"] = ""
+        self.app.config["SMTP_PASSWORD"] = ""
+        self.app.config["SMTP_FROM_EMAIL"] = "noreply@smsi-foundation.org"
+        self.app.config["PUBLIC_BASE_URL"] = "https://smsi.onrender.com"
+
+        sent_calls: list[dict] = []
+
+        class _OkResp:
+            status_code = 201
+            text = '{"messageId":"<brevo-ok-1>"}'
+
+        def _fake_brevo_post(url, *, headers=None, json=None, timeout=None):
+            sent_calls.append(
+                {
+                    "url": url,
+                    "headers": dict(headers or {}),
+                    "json": dict(json or {}),
+                    "timeout": timeout,
+                }
+            )
+            return _OkResp()
+
+        # 1. End-to-end Forgot Password + Reset Password over Brevo HTTP API (EN)
+        with patch("services.email_service.requests.post", side_effect=_fake_brevo_post):
+            csrf_req = self._get_forgot_csrf()
+            resp = self.client.post(
+                "/community/auth/forgot-password",
+                data={"csrf_token": csrf_req, "email": self.member_email},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(sent_calls), 1)
+        call = sent_calls[0]
+        self.assertEqual(call["url"], BREVO_API_ENDPOINT)
+        self.assertEqual(call["headers"]["api-key"], "xkeysib-web-flow-secret-key")
+        self.assertEqual(call["timeout"], 9.0)
+        self.assertEqual(call["json"]["to"], [{"email": self.member_email}])
+        self.assertEqual(
+            call["json"]["sender"],
+            {"name": "SMSI Community", "email": "noreply@smsi-foundation.org"},
+        )
+        self.assertIn("15 minutes", call["json"]["textContent"])
+        self.assertIn("Reset Password", call["json"]["htmlContent"])
+
+        reset_url, raw_token = _extract_reset_url(call["json"]["textContent"])
+        self.assertTrue(reset_url.startswith("https://smsi.onrender.com/community/auth/reset-password?token="))
+        stored_token = self.db[COMMUNITY_PASSWORD_RESETS_COLLECTION].find_one(
+            {"token_hash": hash_password_reset_token(raw_token)}
+        )
+        self.assertIsNotNone(stored_token)
+
+        # Complete password reset & verify single-use + login with new password
+        reset_get = self.client.get(f"/community/auth/reset-password?token={raw_token}")
+        self.assertEqual(reset_get.status_code, 200)
+        reset_csrf = _extract_csrf_token(reset_get.get_data(as_text=True))
+        reset_post = self.client.post(
+            "/community/auth/reset-password",
+            data={
+                "csrf_token": reset_csrf,
+                "token": raw_token,
+                "new_password": "BrevoResetPassword2026!",
+                "confirm_password": "BrevoResetPassword2026!",
+            },
+        )
+        self.assertEqual(reset_post.status_code, 302)
+        self.assertEqual(
+            self.client.get(f"/community/auth/reset-password?token={raw_token}").status_code,
+            400,
+        )
+
+        # 1b. Bilingual Hindi email delivery over Brevo API preserves Hindi template content
+        with patch("services.email_service.requests.post", side_effect=_fake_brevo_post):
+            csrf_hi = self._get_forgot_csrf(lang="hi")
+            resp_hi = self.client.post(
+                "/community/auth/forgot-password?lang=hi",
+                data={"csrf_token": csrf_hi, "email": self.member_email},
+            )
+        self.assertEqual(resp_hi.status_code, 200)
+        self.assertEqual(len(sent_calls), 2)
+        hi_call = sent_calls[-1]
+        self.assertIn("15 मिनट", hi_call["json"]["textContent"])
+        self.assertIn("पासवर्ड रीसेट करें", hi_call["json"]["htmlContent"])
+
+        # 2. Missing BREVO_API_KEY fails closed with 503 and non-secret log
+        csrf_missing = self._get_forgot_csrf()
+        self.app.config["BREVO_API_KEY"] = ""
+        with self.assertLogs("routes.community", level="WARNING") as cm_missing:
+            resp_missing = self.client.post(
+                "/community/auth/forgot-password",
+                data={"csrf_token": csrf_missing, "email": self.member_email},
+            )
+        self.assertEqual(resp_missing.status_code, 503)
+        missing_logs = "\n".join(cm_missing.output)
+        self.assertIn("provider=brevo_api", missing_logs)
+        self.assertIn("api_key_set=False", missing_logs)
+        self.assertNotIn(self.member_email, missing_logs)
+        self.assertNotIn(csrf_missing, missing_logs)
+
+        # 3. Brevo HTTP 401 and Timeout invalidate token immediately, return 503, and never leak secrets
+        self.app.config["BREVO_API_KEY"] = "xkeysib-web-flow-secret-key"
+
+        class _UnauthResp:
+            status_code = 401
+            text = '{"message":"Key not found xkeysib-web-flow-secret-key"}'
+
+        csrf_unauth = self._get_forgot_csrf()
+        session_cookie = self.client.get_cookie("session")
+        session_val = session_cookie.value if session_cookie and session_cookie.value else None
+        self.assertTrue(session_val)
+        before_docs = list(self.db[COMMUNITY_PASSWORD_RESETS_COLLECTION].find({}))
+        before_ids = {doc["_id"] for doc in before_docs}
+        before_active = self.db[COMMUNITY_PASSWORD_RESETS_COLLECTION].count_documents(
+            {"used_at": None, "invalidated_at": None}
+        )
+
+        with patch("services.email_service.requests.post", return_value=_UnauthResp()):
+            with self.assertLogs("services.email_service", level="WARNING") as cm_401:
+                resp_401 = self.client.post(
+                    "/community/auth/forgot-password",
+                    data={"csrf_token": csrf_unauth, "email": self.member_email},
+                )
+        self.assertEqual(resp_401.status_code, 503)
+        self.assertIn("Unable to send the reset email right now", resp_401.get_data(as_text=True))
+        logs_401 = "\n".join(cm_401.output)
+        self.assertIn("category=brevo_api_auth_error", logs_401)
+        self.assertIn("status=401", logs_401)
+        for sensitive in (
+            "xkeysib-web-flow-secret-key",
+            self.member_email,
+            "noreply@smsi-foundation.org",
+            csrf_unauth,
+            session_val,
+        ):
+            self.assertNotIn(sensitive, logs_401)
+
+        after_docs = list(self.db[COMMUNITY_PASSWORD_RESETS_COLLECTION].find({}))
+        new_failed_docs = [doc for doc in after_docs if doc["_id"] not in before_ids]
+        self.assertEqual(len(new_failed_docs), 1)
+        self.assertIsNotNone(new_failed_docs[0]["invalidated_at"])
+        after_active = self.db[COMMUNITY_PASSWORD_RESETS_COLLECTION].count_documents(
+            {"used_at": None, "invalidated_at": None}
+        )
+        self.assertEqual(after_active, before_active)
+
+        csrf_timeout = self._get_forgot_csrf()
+        with patch(
+            "services.email_service.requests.post",
+            side_effect=requests.Timeout("Brevo HTTP timeout"),
+        ):
+            with self.assertLogs("services.email_service", level="WARNING") as cm_to:
+                resp_to = self.client.post(
+                    "/community/auth/forgot-password",
+                    data={"csrf_token": csrf_timeout, "email": self.member_email},
+                )
+        self.assertEqual(resp_to.status_code, 503)
+        logs_to = "\n".join(cm_to.output)
+        self.assertIn("category=http_timeout", logs_to)
+        self.assertIn("exc=Timeout", logs_to)
+        self.assertNotIn("xkeysib-web-flow-secret-key", logs_to)
+        self.assertNotIn(self.member_email, logs_to)
 
 
 if __name__ == "__main__":

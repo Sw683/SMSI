@@ -114,6 +114,18 @@ class Config:
         60, int(os.environ.get("PASSWORD_RESET_WINDOW_SECONDS", "900") or "900")
     )
     EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "smtp").strip().lower() or "smtp"
+    BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
+    EMAIL_HTTP_TIMEOUT_SECONDS = max(
+        2.0,
+        min(
+            20.0,
+            float(
+                os.environ.get("EMAIL_HTTP_TIMEOUT_SECONDS", "").strip()
+                or os.environ.get("SMTP_TIMEOUT_SECONDS", "10.0").strip()
+                or "10.0"
+            ),
+        ),
+    )
     SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
     SMTP_PORT = max(1, min(65535, int(os.environ.get("SMTP_PORT", "587") or "587")))
     SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "").strip()
