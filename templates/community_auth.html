@@ -37,20 +37,135 @@
               <p class="community-auth-subtitle">{{ t.community.auth.forgot_password_body }}</p>
             </div>
 
-            <ol class="community-recovery-steps">
-              {% for step in t.community.auth.forgot_password_steps %}
-                <li>{{ step }}</li>
-              {% endfor %}
-            </ol>
+            {% if reset_request_sent %}
+              <div class="community-flash-stack" role="status" aria-live="polite">
+                <div class="community-flash">
+                  <p><strong>{{ t.community.auth.forgot_password_sent_heading }}</strong></p>
+                  <p>{{ t.community.auth.forgot_password_sent_body }}</p>
+                </div>
+              </div>
 
-            <div class="community-auth-actions mt-md">
-              <a href="{{ url_for('contact_page') }}" class="btn btn-dark">
-                {{ t.community.auth.contact_support_btn }}
-              </a>
-              <a href="{{ url_for('community.login', next=next_url) }}" class="btn btn-outline">
-                {{ t.community.auth.back_to_login }}
-              </a>
-            </div>
+              <div class="community-auth-actions mt-md">
+                <a href="{{ url_for('community.login', next=next_url) }}" class="btn btn-dark">
+                  {{ t.community.auth.back_to_login }}
+                </a>
+                <a href="{{ url_for('community.forgot_password', next=next_url) }}" class="btn btn-outline">
+                  {{ t.community.auth.forgot_password_try_another }}
+                </a>
+              </div>
+            {% else %}
+              {% if not email_configured and not form_error %}
+                <div class="community-flash-stack">
+                  <div class="community-flash is-warning" role="status">
+                    <p>{{ t.community.auth.reset_email_unconfigured }}</p>
+                  </div>
+                </div>
+              {% endif %}
+
+              <form method="post" action="{{ url_for('community.forgot_password') }}" class="community-form">
+                <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+                <input type="hidden" name="next" value="{{ next_url }}" />
+
+                <div class="filter-field">
+                  <label for="forgot-email">{{ t.community.auth.forgot_password_email_label }}</label>
+                  <input
+                    type="email"
+                    id="forgot-email"
+                    name="email"
+                    value="{{ form_values.get('email', '') }}"
+                    autocomplete="email"
+                    placeholder="{{ t.community.auth.forgot_password_email_placeholder }}"
+                    required
+                  />
+                </div>
+
+                <button type="submit" class="btn btn-dark auth-submit-btn">
+                  {{ t.community.auth.forgot_password_submit }}
+                </button>
+              </form>
+
+              <div class="community-flash-stack mt-md">
+                <div class="community-flash">
+                  <p>{{ t.community.auth.forgot_password_oauth_note }}</p>
+                </div>
+              </div>
+
+              <div class="community-auth-actions mt-md">
+                <a href="{{ url_for('community.login', next=next_url) }}" class="btn btn-outline">
+                  {{ t.community.auth.back_to_login }}
+                </a>
+                <a href="{{ url_for('contact_page') }}" class="btn btn-outline">
+                  {{ t.community.auth.contact_support_btn }}
+                </a>
+              </div>
+            {% endif %}
+
+          {% elif auth_stage == 'reset_password' %}
+            {% if reset_token_invalid %}
+              <div class="community-auth-header">
+                <h2>{{ t.community.auth.reset_token_invalid_heading }}</h2>
+                {% if not form_error %}
+                  <p class="community-auth-subtitle">{{ t.community.auth.reset_token_invalid_msg }}</p>
+                {% endif %}
+              </div>
+
+              <div class="community-auth-actions mt-md">
+                <a href="{{ url_for('community.forgot_password', next=next_url) }}" class="btn btn-dark">
+                  {{ t.community.auth.reset_request_new_link_btn }}
+                </a>
+                <a href="{{ url_for('community.login', next=next_url) }}" class="btn btn-outline">
+                  {{ t.community.auth.back_to_login }}
+                </a>
+              </div>
+            {% else %}
+              <div class="community-auth-header">
+                <h2>{{ t.community.auth.reset_password_heading }}</h2>
+                <p class="community-auth-subtitle">{{ t.community.auth.reset_password_subtitle }}</p>
+              </div>
+
+              <form method="post" action="{{ url_for('community.reset_password') }}" class="community-form">
+                <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
+                <input type="hidden" name="token" value="{{ reset_token }}" />
+                <input type="hidden" name="next" value="{{ next_url }}" />
+
+                <div class="filter-field">
+                  <label for="reset-new-password">{{ t.community.auth.reset_new_password_label }}</label>
+                  <input
+                    type="password"
+                    id="reset-new-password"
+                    name="new_password"
+                    minlength="8"
+                    maxlength="128"
+                    autocomplete="new-password"
+                    required
+                  />
+                  <small class="community-field-hint">{{ t.community.auth.password_hint }}</small>
+                </div>
+
+                <div class="filter-field">
+                  <label for="reset-confirm-password">{{ t.community.auth.reset_confirm_password_label }}</label>
+                  <input
+                    type="password"
+                    id="reset-confirm-password"
+                    name="confirm_password"
+                    minlength="8"
+                    maxlength="128"
+                    autocomplete="new-password"
+                    required
+                  />
+                </div>
+
+                <button type="submit" class="btn btn-dark auth-submit-btn">
+                  {{ t.community.auth.reset_password_submit }}
+                </button>
+              </form>
+
+              <div class="community-auth-actions mt-md">
+                <a href="{{ url_for('community.login', next=next_url) }}" class="btn btn-outline">
+                  {{ t.community.auth.back_to_login }}
+                </a>
+              </div>
+            {% endif %}
 
           {% elif auth_stage == 'oauth_username' %}
             <div class="community-auth-header">

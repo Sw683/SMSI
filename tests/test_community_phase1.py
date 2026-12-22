@@ -20,13 +20,14 @@ from unittest.mock import MagicMock, patch
 from bson import ObjectId
 from gridfs.errors import NoFile
 from PIL import Image
-from pymongo import DESCENDING
+from pymongo import DESCENDING, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import generate_password_hash
 
 from db.community_schemas import (
     COMMUNITY_COMMENTS_COLLECTION,
     COMMUNITY_IMAGES_BUCKET,
+    COMMUNITY_PASSWORD_RESETS_COLLECTION,
     COMMUNITY_POSTS_COLLECTION,
     COMMUNITY_RATE_LIMITS_COLLECTION,
     COMMUNITY_REPORTS_COLLECTION,
@@ -111,6 +112,9 @@ def _matches_filter(doc: dict, filt: dict) -> bool:
                         return False
                 elif op == "$gt":
                     if actual is None or not (actual > val):
+                        return False
+                elif op == "$ne":
+                    if actual == val:
                         return False
                 elif op == "$regex":
                     flags = re.IGNORECASE if "i" in expected.get("$options", "") else 0
@@ -268,6 +272,22 @@ class _FakeCollection:
                 modified += 1
         return _FakeUpdateResult(modified, modified)
 
+    def find_one_and_update(
+        self,
+        filt: dict,
+        update: dict,
+        return_document=ReturnDocument.BEFORE,
+        projection: dict | None = None,
+    ):
+        for doc in self._docs:
+            if _matches_filter(doc, filt):
+                before = copy.deepcopy(doc)
+                self._apply_update(doc, update)
+                self._check_unique(doc, ignore_id=doc["_id"])
+                target = doc if return_document == ReturnDocument.AFTER else before
+                return _apply_projection(target, projection)
+        return None
+
     def delete_one(self, filt: dict):
         for idx, doc in enumerate(self._docs):
             if _matches_filter(doc, filt):
@@ -393,6 +413,7 @@ class CommunityPhase1Tests(unittest.TestCase):
             COMMUNITY_VOTES_COLLECTION,
             COMMUNITY_REPORTS_COLLECTION,
             COMMUNITY_RATE_LIMITS_COLLECTION,
+            COMMUNITY_PASSWORD_RESETS_COLLECTION,
         }
         self.assertEqual(set(summary["collections"].keys()), expected_cols)
         for col_name in expected_cols:
@@ -403,6 +424,10 @@ class CommunityPhase1Tests(unittest.TestCase):
         rate_indexes = self.db[COMMUNITY_RATE_LIMITS_COLLECTION].index_information()
         self.assertIn("ttl_community_rate_limit_expires", rate_indexes)
         self.assertEqual(rate_indexes["ttl_community_rate_limit_expires"]["expireAfterSeconds"], 0)
+        reset_indexes = self.db[COMMUNITY_PASSWORD_RESETS_COLLECTION].index_information()
+        self.assertIn("uq_community_pw_reset_token_hash", reset_indexes)
+        self.assertIn("ttl_community_pw_reset_expires", reset_indexes)
+        self.assertEqual(reset_indexes["ttl_community_pw_reset_expires"]["expireAfterSeconds"], 0)
         self.assertIn("uq_community_vote_post_user", self.db[COMMUNITY_VOTES_COLLECTION].index_information())
         self.assertIn(
             "uq_community_report_target_reporter",

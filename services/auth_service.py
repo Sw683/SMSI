@@ -19,13 +19,15 @@ import hmac
 import os
 import re
 import secrets
+import threading
 import time
 from collections.abc import Mapping
-from datetime import timedelta
-from typing import Any
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable
 
 from google.auth.transport import requests as google_auth_requests
 from google.oauth2 import id_token as google_id_token
+from pymongo import ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -33,6 +35,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from config import Config
 from db.community_schemas import (
     COMMUNITY_AUTH_PROVIDERS,
+    COMMUNITY_PASSWORD_RESETS_COLLECTION,
+    COMMUNITY_PASSWORD_RESETS_INDEXES,
+    COMMUNITY_PASSWORD_RESETS_VALIDATOR,
     COMMUNITY_RATE_LIMITS_COLLECTION,
     COMMUNITY_USERS_COLLECTION,
     EMAIL_REGEX,
@@ -40,13 +45,20 @@ from db.community_schemas import (
     OAUTH_SUBJECT_MAX_LEN,
     USERNAME_REGEX,
     build_community_user_document,
+    build_password_reset_document,
     clean_plain_text,
     coerce_object_id,
     utc_now,
 )
+from services.email_service import (
+    get_email_configuration_status,
+    send_oauth_only_guidance_email,
+    send_password_reset_email,
+)
 
 CSRF_SESSION_KEY = "_community_csrf_token"
 USER_SESSION_KEY = "community_user_id"
+SESSION_AUTH_AT_KEY = "_community_session_auth_at"
 GOOGLE_NONCE_SESSION_KEY = "_community_google_nonce"
 PENDING_OAUTH_LINK_KEY = "_community_pending_oauth_identity"
 
@@ -65,6 +77,10 @@ class AuthError(Exception):
 
 class AuthValidationError(AuthError):
     """Raised when registration, login, or bootstrap input fails validation."""
+
+
+class InvalidResetTokenError(AuthValidationError):
+    """Raised when a password reset token is malformed, expired, used, or invalidated."""
 
 
 class AuthenticationFailedError(AuthError):
@@ -400,6 +416,17 @@ def get_current_community_user(
     )
     if not user_doc or user_doc.get("status") != "active":
         return None
+
+    raw_auth_at = session_obj.get(SESSION_AUTH_AT_KEY)
+    user_updated_at = _as_utc_datetime(user_doc.get("updated_at"))
+    if isinstance(raw_auth_at, str) and raw_auth_at and user_updated_at is not None:
+        try:
+            session_auth_at = _as_utc_datetime(datetime.fromisoformat(raw_auth_at))
+        except ValueError:
+            return None
+        if session_auth_at is None or session_auth_at < user_updated_at:
+            return None
+
     return serialize_public_user(user_doc)
 
 
@@ -553,6 +580,11 @@ def validate_csrf_token(session_obj: Mapping[str, Any], submitted_token: Any) ->
         raise CsrfValidationError("Invalid or missing security token (CSRF).")
 
 
+def refresh_session_auth_timestamp(session_obj: dict[str, Any]) -> None:
+    """Record current UTC auth timestamp cleanly in Flask's signed session."""
+    session_obj[SESSION_AUTH_AT_KEY] = utc_now().isoformat()
+
+
 def login_user_session(
     session_obj: dict[str, Any],
     user_summary: Mapping[str, Any],
@@ -568,6 +600,7 @@ def login_user_session(
     if isinstance(pending, dict):
         session_obj[PENDING_OAUTH_LINK_KEY] = pending
     session_obj[USER_SESSION_KEY] = str(user_summary["id"])
+    refresh_session_auth_timestamp(session_obj)
     rotate_csrf_token(session_obj)
 
 
@@ -912,3 +945,376 @@ def link_oauth_identity_to_member(
     )
     updated_doc = users_col.find_one({"_id": user_oid})
     return serialize_public_user(updated_doc)
+
+
+_PASSWORD_RESET_COL_LOCK = threading.RLock()
+_RESET_TOKEN_FORMAT_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
+
+
+def _as_utc_datetime(value: Any) -> datetime | None:
+    """Normalize naive or aware datetimes from MongoDB/test mocks to UTC-aware."""
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def hash_password_reset_token(raw_token: str) -> str:
+    """Return lowercase SHA-256 hex digest of a password reset token."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def _next_monotonic_utc(prior_dt: Any) -> datetime:
+    """Advance past prior_dt (and 1ms BSON date boundary) so post-reset timestamps invalidate old sessions."""
+    now = utc_now()
+    prior = _as_utc_datetime(prior_dt)
+    if prior is None:
+        return now
+    deadline = time.monotonic() + 0.05
+    while (
+        now <= prior
+        or now.strftime("%Y-%m-%dT%H:%M:%S.%f")[:23]
+        <= prior.strftime("%Y-%m-%dT%H:%M:%S.%f")[:23]
+    ) and time.monotonic() < deadline:
+        time.sleep(0.002)
+        now = utc_now()
+    if now <= prior:
+        return prior + timedelta(milliseconds=2)
+    return now
+
+
+def _is_valid_reset_token_format(raw_token: Any) -> bool:
+    if not isinstance(raw_token, str):
+        return False
+    return bool(_RESET_TOKEN_FORMAT_RE.fullmatch(raw_token.strip()))
+
+
+def _user_has_password_login(user_doc: Mapping[str, Any]) -> bool:
+    stored = user_doc.get("password_hash")
+    return isinstance(stored, str) and bool(stored.strip())
+
+
+def _user_uses_google_oauth_only(user_doc: Mapping[str, Any]) -> bool:
+    if _user_has_password_login(user_doc):
+        return False
+    providers = list(user_doc.get("auth_providers") or [])
+    return "google" in providers
+
+
+def ensure_password_reset_collection(database: Database) -> None:
+    """
+    Idempotently create community_password_resets with strict schema validation and TTL index.
+    Never issues collMod on an existing collection so readWrite roles work safely.
+    """
+    from db.init_db import ensure_collection_with_validator, ensure_indexes
+
+    with _PASSWORD_RESET_COL_LOCK:
+        existing = set(database.list_collection_names())
+        if COMMUNITY_PASSWORD_RESETS_COLLECTION not in existing:
+            ensure_collection_with_validator(
+                database,
+                COMMUNITY_PASSWORD_RESETS_COLLECTION,
+                COMMUNITY_PASSWORD_RESETS_VALIDATOR,
+            )
+            ensure_indexes(
+                database[COMMUNITY_PASSWORD_RESETS_COLLECTION],
+                COMMUNITY_PASSWORD_RESETS_INDEXES,
+            )
+
+
+def request_password_reset(
+    database: Database,
+    *,
+    email: str,
+    reset_url_builder: Callable[[str], str],
+    login_url: str,
+    lang: str = "en",
+    client_ip: str | None = None,
+    config: Any = None,
+    smtp_factory: Callable[..., Any] | None = None,
+) -> dict[str, bool]:
+    """
+    Process a password reset request safely without exposing account existence or role.
+
+    - Checks email service configuration before user lookup (prevents unconfigured enumeration).
+    - Applies privacy-safe HMAC rate limiting by client IP and normalized email.
+    - For active password-enabled users (member or admin), stores only a SHA-256 hash of a
+      256-bit random token with a 15-minute expiry, sends the reset link, and invalidates
+      prior unused tokens only after email delivery succeeds.
+    - For Google OAuth-only users without a password, generates zero reset tokens and sends
+      sign-in guidance pointing to Continue with Google.
+    - For unknown or inactive emails, returns the exact same {"accepted": True} result.
+    """
+    from services.email_service import EmailNotConfiguredError
+
+    email_status = get_email_configuration_status(config)
+    if not email_status["configured"]:
+        raise EmailNotConfiguredError(
+            "Password reset email delivery is not configured on the server."
+        )
+
+    secret_key = str(_cfg_get(config, "SECRET_KEY", Config.SECRET_KEY))
+    max_attempts = _cfg_int(config, "PASSWORD_RESET_REQUEST_MAX_ATTEMPTS", 5)
+    window_seconds = _cfg_int(config, "PASSWORD_RESET_WINDOW_SECONDS", 900)
+    ttl_seconds = max(
+        60, min(3600, _cfg_int(config, "PASSWORD_RESET_TOKEN_TTL_SECONDS", 900))
+    )
+
+    check_and_increment_rate_limit(
+        database,
+        action="community_pw_reset_ip",
+        raw_identifier=client_ip or "unknown",
+        max_attempts=max_attempts,
+        window_seconds=window_seconds,
+        secret_key=secret_key,
+    )
+
+    clean_email = email.strip().lower() if isinstance(email, str) else ""
+    if (
+        not clean_email
+        or any(ch in clean_email for ch in ("\r", "\n", "\x00"))
+        or not re.fullmatch(EMAIL_REGEX, clean_email)
+    ):
+        raise AuthValidationError("Please enter a valid email address.")
+
+    check_and_increment_rate_limit(
+        database,
+        action="community_pw_reset_email",
+        raw_identifier=clean_email,
+        max_attempts=max_attempts,
+        window_seconds=window_seconds,
+        secret_key=secret_key,
+    )
+
+    ensure_password_reset_collection(database)
+    users_col = database[COMMUNITY_USERS_COLLECTION]
+    user_doc = users_col.find_one({"email_lower": clean_email})
+
+    if not user_doc or user_doc.get("status") != "active":
+        return {"accepted": True}
+
+    resets_col = database[COMMUNITY_PASSWORD_RESETS_COLLECTION]
+
+    if _user_uses_google_oauth_only(user_doc):
+        # Never store reset tokens for Google OAuth-only accounts without a password.
+        now = utc_now()
+        resets_col.update_many(
+            {
+                "user_id": user_doc["_id"],
+                "used_at": None,
+                "invalidated_at": None,
+            },
+            {"$set": {"invalidated_at": now}},
+        )
+        send_oauth_only_guidance_email(
+            to_email=clean_email,
+            login_url=login_url,
+            lang=lang,
+            config=config,
+            smtp_factory=smtp_factory,
+        )
+        return {"accepted": True}
+
+    if not _user_has_password_login(user_doc):
+        return {"accepted": True}
+
+    now = utc_now()
+    expires_at = now + timedelta(seconds=ttl_seconds)
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hash_password_reset_token(raw_token)
+    reset_url = reset_url_builder(raw_token)
+    reset_doc = build_password_reset_document(
+        user_id=user_doc["_id"],
+        token_hash=token_hash,
+        expires_at=expires_at,
+        created_at=now,
+    )
+    inserted = resets_col.insert_one(reset_doc)
+
+    try:
+        send_password_reset_email(
+            to_email=clean_email,
+            reset_url=reset_url,
+            expires_minutes=max(1, ttl_seconds // 60),
+            lang=lang,
+            config=config,
+            smtp_factory=smtp_factory,
+        )
+    except Exception:
+        # Invalidate undelivered token immediately so failed emails never leave dangling tokens.
+        resets_col.update_one(
+            {"_id": inserted.inserted_id, "used_at": None},
+            {"$set": {"invalidated_at": utc_now()}},
+        )
+        raise
+
+    # Single active link policy: invalidate older unused tokens once replacement email succeeded.
+    resets_col.update_many(
+        {
+            "user_id": user_doc["_id"],
+            "_id": {"$ne": inserted.inserted_id},
+            "used_at": None,
+            "invalidated_at": None,
+        },
+        {"$set": {"invalidated_at": utc_now()}},
+    )
+    return {"accepted": True}
+
+
+def validate_password_reset_token(
+    database: Database,
+    *,
+    raw_token: Any,
+    client_ip: str | None = None,
+    config: Any = None,
+    consume_rate_limit: bool = True,
+) -> dict[str, Any]:
+    """
+    Validate a password reset token without consuming it.
+    Returns non-secret token metadata {'reset_id', 'user_id', 'expires_at'} when valid.
+    """
+    if consume_rate_limit:
+        secret_key = str(_cfg_get(config, "SECRET_KEY", Config.SECRET_KEY))
+        max_attempts = _cfg_int(config, "PASSWORD_RESET_VERIFY_MAX_ATTEMPTS", 10)
+        window_seconds = _cfg_int(config, "PASSWORD_RESET_WINDOW_SECONDS", 900)
+        check_and_increment_rate_limit(
+            database,
+            action="community_pw_reset_verify_ip",
+            raw_identifier=client_ip or "unknown",
+            max_attempts=max_attempts,
+            window_seconds=window_seconds,
+            secret_key=secret_key,
+        )
+
+    cleaned = raw_token.strip() if isinstance(raw_token, str) else ""
+    if not _is_valid_reset_token_format(cleaned):
+        raise InvalidResetTokenError("This password reset link is invalid or has expired.")
+
+    ensure_password_reset_collection(database)
+    token_hash = hash_password_reset_token(cleaned)
+    reset_doc = database[COMMUNITY_PASSWORD_RESETS_COLLECTION].find_one(
+        {"token_hash": token_hash}
+    )
+    if not reset_doc:
+        raise InvalidResetTokenError("This password reset link is invalid or has expired.")
+    if reset_doc.get("used_at") is not None or reset_doc.get("invalidated_at") is not None:
+        raise InvalidResetTokenError("This password reset link has already been used or expired.")
+
+    expires_at = _as_utc_datetime(reset_doc.get("expires_at"))
+    if expires_at is None or expires_at <= utc_now():
+        raise InvalidResetTokenError("This password reset link is invalid or has expired.")
+
+    user_doc = database[COMMUNITY_USERS_COLLECTION].find_one({"_id": reset_doc["user_id"]})
+    if (
+        not user_doc
+        or user_doc.get("status") != "active"
+        or not _user_has_password_login(user_doc)
+    ):
+        raise InvalidResetTokenError("This password reset link is invalid or has expired.")
+
+    return {
+        "reset_id": reset_doc["_id"],
+        "user_id": user_doc["_id"],
+        "expires_at": expires_at,
+    }
+
+
+def reset_password_with_token(
+    database: Database,
+    *,
+    raw_token: Any,
+    new_password: str,
+    confirm_password: str,
+    client_ip: str | None = None,
+    config: Any = None,
+) -> dict[str, Any]:
+    """
+    Validate token and new password, atomically consume single-use token, update password_hash
+    with Werkzeug scrypt without modifying role/status, and invalidate remaining user tokens.
+    """
+    secret_key = str(_cfg_get(config, "SECRET_KEY", Config.SECRET_KEY))
+    max_attempts = _cfg_int(config, "PASSWORD_RESET_VERIFY_MAX_ATTEMPTS", 10)
+    window_seconds = _cfg_int(config, "PASSWORD_RESET_WINDOW_SECONDS", 900)
+    check_and_increment_rate_limit(
+        database,
+        action="community_pw_reset_verify_ip",
+        raw_identifier=client_ip or "unknown",
+        max_attempts=max_attempts,
+        window_seconds=window_seconds,
+        secret_key=secret_key,
+    )
+
+    verified = validate_password_reset_token(
+        database,
+        raw_token=raw_token,
+        client_ip=client_ip,
+        config=config,
+        consume_rate_limit=False,
+    )
+
+    if not isinstance(new_password, str) or not isinstance(confirm_password, str):
+        raise AuthValidationError("Password must be text.")
+    if new_password != confirm_password:
+        raise AuthValidationError("New password and confirmation password do not match.")
+
+    validated_password = validate_password_strength(new_password, min_length=8)
+    new_hash = generate_password_hash(validated_password, method="scrypt")
+
+    resets_col = database[COMMUNITY_PASSWORD_RESETS_COLLECTION]
+    now = utc_now()
+    claimed = resets_col.find_one_and_update(
+        {
+            "_id": verified["reset_id"],
+            "used_at": None,
+            "invalidated_at": None,
+            "expires_at": {"$gt": now},
+        },
+        {"$set": {"used_at": now}},
+        return_document=ReturnDocument.BEFORE,
+    )
+    if not claimed:
+        raise InvalidResetTokenError("This password reset link has already been used or expired.")
+
+    users_col = database[COMMUNITY_USERS_COLLECTION]
+    prior_doc = users_col.find_one(
+        {"_id": verified["user_id"], "status": "active"},
+        {"updated_at": 1},
+    )
+    if not prior_doc:
+        raise InvalidResetTokenError("This password reset link is invalid or has expired.")
+
+    reset_at = _next_monotonic_utc(prior_doc.get("updated_at"))
+    updated_user = users_col.find_one_and_update(
+        {
+            "_id": verified["user_id"],
+            "status": "active",
+        },
+        {
+            "$set": {
+                "password_hash": new_hash,
+                "updated_at": reset_at,
+            }
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    if not updated_user:
+        raise InvalidResetTokenError("This password reset link is invalid or has expired.")
+
+    resets_col.update_many(
+        {
+            "user_id": verified["user_id"],
+            "used_at": None,
+            "invalidated_at": None,
+        },
+        {"$set": {"invalidated_at": reset_at}},
+    )
+
+    # Clear lockouts for this legitimate password owner from the same IP after verified reset.
+    reset_rate_limit(
+        database,
+        action="community_login",
+        raw_identifier=f"{updated_user['email_lower']}:{client_ip or 'unknown'}",
+        secret_key=secret_key,
+    )
+    return serialize_public_user(updated_user)

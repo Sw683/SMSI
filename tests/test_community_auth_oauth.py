@@ -323,12 +323,13 @@ class CommunityOAuthWebTests(unittest.TestCase):
         self.assertIn('id="site-sidebar"', html)
         self.assertIn("G-R0Y240JLXX", html)
 
-        # Forgot password route gives honest guidance without fake email-sent claim
+        # Forgot password route now renders the real CSRF-protected reset form & OAuth guidance
         fp_resp = self.client.get("/community/auth/forgot-password")
         fp_html = fp_resp.get_data(as_text=True)
         self.assertEqual(fp_resp.status_code, 200)
-        self.assertIn("Password Recovery Guidance", fp_html)
-        self.assertIn("does not send automated password reset emails", fp_html)
+        self.assertIn("Reset Your Password", fp_html)
+        self.assertIn("Send Password Reset Link", fp_html)
+        self.assertIn("Continue with Google", fp_html)
         self.assertNotIn("LinkedIn", fp_html)
         self.assertIn('href="/contact"', fp_html)
 

@@ -8,6 +8,7 @@ mandatory explanations, comments/replies, and admin moderation workflows.
 
 from __future__ import annotations
 
+import os
 from urllib.parse import urlsplit
 
 from flask import (
@@ -16,6 +17,7 @@ from flask import (
     abort,
     current_app,
     flash,
+    make_response,
     redirect,
     render_template,
     request,
@@ -27,6 +29,7 @@ from pymongo.errors import PyMongoError
 from db.community_schemas import (
     COMMUNITY_REPORT_REASONS,
     COMMUNITY_WASTE_CATEGORIES,
+    UNSAFE_CONTROL_CHARS_RE,
 )
 from db.connection import get_database
 from i18n.loader import get_translations
@@ -35,6 +38,7 @@ from services.auth_service import (
     AuthenticationFailedError,
     AuthorizationError,
     CsrfValidationError,
+    InvalidResetTokenError,
     RateLimitExceededError,
     authenticate_community_user,
     clear_pending_oauth_identity,
@@ -48,13 +52,22 @@ from services.auth_service import (
     link_oauth_identity_to_member,
     login_user_session,
     logout_user_session,
+    refresh_session_auth_timestamp,
     register_community_user,
+    request_password_reset,
     require_community_admin,
     require_community_member,
+    reset_password_with_token,
     resolve_oauth_identity,
     store_pending_oauth_identity,
     validate_csrf_token,
+    validate_password_reset_token,
     verify_google_id_token,
+)
+from services.email_service import (
+    EmailDeliveryError,
+    EmailNotConfiguredError,
+    get_email_configuration_status,
 )
 from services.community_service import (
     CommunityConflictError,
@@ -80,15 +93,21 @@ from services.community_service import (
 community_bp = Blueprint("community", __name__, url_prefix="/community")
 
 
-def _community_i18n_strings() -> dict:
-    """Resolve current request's i18n dictionary cleanly without duplicating app logic."""
+def _resolved_lang() -> str:
+    """Resolve active UI language code cleanly for Community pages and transactional emails."""
     supported = current_app.config["SUPPORTED_LANGUAGES"]
     default_lang = current_app.config["DEFAULT_LANGUAGE"]
     q_lang = request.args.get("lang", "").strip().lower()
     s_lang = str(session.get("lang", "")).strip().lower()
-    chosen = q_lang if q_lang in supported else (s_lang if s_lang in supported else default_lang)
+    return q_lang if q_lang in supported else (s_lang if s_lang in supported else default_lang)
+
+
+def _community_i18n_strings() -> dict:
+    """Resolve current request's i18n dictionary cleanly without duplicating app logic."""
+    supported = current_app.config["SUPPORTED_LANGUAGES"]
+    default_lang = current_app.config["DEFAULT_LANGUAGE"]
     return get_translations(
-        requested_lang=chosen,
+        requested_lang=_resolved_lang(),
         supported_languages=supported,
         default_lang=default_lang,
     )["strings"]
@@ -100,7 +119,12 @@ def _get_client_ip() -> str:
 
 def _safe_next_url(raw_next: str | None, fallback: str) -> str:
     cleaned = (raw_next or "").strip()
-    if not cleaned.startswith("/") or cleaned.startswith("//"):
+    if (
+        not cleaned.startswith("/")
+        or cleaned.startswith("//")
+        or "\\" in cleaned
+        or UNSAFE_CONTROL_CHARS_RE.search(cleaned)
+    ):
         return fallback
     parsed = urlsplit(cleaned)
     if parsed.scheme or parsed.netloc:
@@ -220,6 +244,10 @@ def _build_auth_template_context(
     next_url: str,
     *,
     auth_stage: str = "standard",
+    reset_request_sent: bool = False,
+    reset_token: str = "",
+    reset_token_invalid: bool = False,
+    email_configured: bool | None = None,
 ) -> dict:
     """Build shared non-secret OAuth status, nonce, and pending state for community_auth.html."""
     oauth_status = get_oauth_provider_status(current_app.config)
@@ -227,13 +255,125 @@ def _build_auth_template_context(
         issue_google_oauth_nonce(session) if oauth_status["google_enabled"] else ""
     )
     pending_oauth = get_pending_oauth_identity(session)
+    if email_configured is None:
+        email_configured = get_email_configuration_status(current_app.config)["configured"]
     return {
         "oauth_status": oauth_status,
         "google_nonce": google_nonce,
         "pending_oauth": pending_oauth,
         "auth_stage": auth_stage,
         "next_url": next_url,
+        "reset_request_sent": bool(reset_request_sent),
+        "reset_token": reset_token,
+        "reset_token_invalid": bool(reset_token_invalid),
+        "email_configured": bool(email_configured),
     }
+
+
+def _should_use_https_external_urls() -> bool:
+    public_base = str(current_app.config.get("PUBLIC_BASE_URL", "") or "").strip().lower()
+    if public_base.startswith("https://"):
+        return True
+    if str(current_app.config.get("PREFERRED_URL_SCHEME", "")).lower() == "https":
+        return True
+    if bool(current_app.config.get("SESSION_COOKIE_SECURE", False)):
+        return True
+    if os.environ.get("RENDER", "").strip().lower() == "true":
+        return True
+    forwarded_proto = (
+        request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+    )
+    if forwarded_proto == "https":
+        return True
+    return bool(request.is_secure)
+
+
+class _UnsafeResetOriginError(AuthValidationError):
+    """Raised when the request host or PUBLIC_BASE_URL cannot safely generate reset links."""
+
+
+def _is_loopback_host(raw_host: str) -> bool:
+    """Return True strictly for safe local loopback hosts with an optional port."""
+    cleaned = (raw_host or "").strip().lower()
+    if (
+        not cleaned
+        or any(ch in cleaned for ch in ("/", "\\", "@", " ", "?", "#"))
+        or UNSAFE_CONTROL_CHARS_RE.search(cleaned)
+    ):
+        return False
+    if cleaned.startswith("["):
+        if "]" not in cleaned:
+            return False
+        bracketed, remainder = cleaned.split("]", 1)
+        if bracketed != "[::1]":
+            return False
+        if not remainder:
+            return True
+        return remainder.startswith(":") and remainder[1:].isdigit()
+    if ":" in cleaned:
+        host_part, port_part = cleaned.split(":", 1)
+        if not port_part.isdigit():
+            return False
+    else:
+        host_part = cleaned
+    return host_part in ("localhost", "127.0.0.1")
+
+
+def _resolve_trusted_external_origin() -> str:
+    """
+    Resolve a verified base origin for email reset links without trusting forged Host headers.
+    Prefers validated PUBLIC_BASE_URL; falls back strictly to loopback hosts locally.
+    """
+    configured_base = str(current_app.config.get("PUBLIC_BASE_URL", "") or "").strip().rstrip("/")
+    require_https = _should_use_https_external_urls()
+
+    if configured_base:
+        if (
+            "\\" in configured_base
+            or " " in configured_base
+            or UNSAFE_CONTROL_CHARS_RE.search(configured_base)
+        ):
+            raise _UnsafeResetOriginError("Configured PUBLIC_BASE_URL contains unsafe characters.")
+        parsed = urlsplit(configured_base)
+        scheme = parsed.scheme.lower()
+        if (
+            scheme not in ("http", "https")
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise _UnsafeResetOriginError("PUBLIC_BASE_URL must be an origin without path or credentials.")
+        if require_https and scheme == "http" and not _is_loopback_host(parsed.netloc):
+            scheme = "https"
+        return f"{scheme}://{parsed.netloc}"
+
+    on_render = (
+        bool(current_app.config.get("RENDER", False))
+        or os.environ.get("RENDER", "").strip().lower() == "true"
+    )
+    if on_render or not _is_loopback_host(request.host or ""):
+        raise _UnsafeResetOriginError("Untrusted request host for password reset link generation.")
+
+    scheme = "https" if require_https else (request.scheme or "http")
+    return f"{scheme}://{request.host}"
+
+
+def _build_external_community_url(endpoint: str, *, origin: str | None = None, **values) -> str:
+    """Build external URL for transactional emails from a verified origin only."""
+    trusted_origin = origin or _resolve_trusted_external_origin()
+    relative = url_for(endpoint, _external=False, **values)
+    return f"{trusted_origin}{relative}"
+
+
+def _attach_sensitive_reset_headers(resp_or_tuple):
+    resp = make_response(resp_or_tuple)
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
 
 
 def _oauth_rate_limit_check(db, tag: str) -> None:
@@ -605,6 +745,7 @@ def confirm_oauth_link():
             sub=pending["sub"],
             provider_email_lower=pending["email_lower"],
         )
+        refresh_session_auth_timestamp(session)
         clear_pending_oauth_identity(session)
         flash(
             c_i18n["auth"]["oauth_link_success"].format(username=updated["username"]),
@@ -631,19 +772,303 @@ def cancel_oauth_link():
     return redirect(next_url, code=302)
 
 
-@community_bp.route("/auth/forgot-password", methods=["GET"])
+@community_bp.route("/auth/forgot-password", methods=["GET", "POST"])
 def forgot_password():
-    """Render honest password recovery guidance without fake email reset claims."""
+    """Render and handle password reset requests without enumerating user accounts."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
     next_url = _safe_next_url(
-        request.args.get("next"), fallback=url_for("community.feed")
+        request.values.get("next"), fallback=url_for("community.feed")
     )
-    return render_template(
-        "community_auth.html",
-        active_tab="login",
-        form_error=None,
-        form_values={},
-        **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+
+    if request.method == "GET":
+        return render_template(
+            "community_auth.html",
+            active_tab="login",
+            form_error=None,
+            form_values={},
+            **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+        )
+
+    _verify_csrf_or_403()
+    email = request.form.get("email", "").strip()
+
+    try:
+        trusted_origin = _resolve_trusted_external_origin()
+        request_password_reset(
+            get_database(),
+            email=email,
+            reset_url_builder=lambda raw_tok: _build_external_community_url(
+                "community.reset_password", origin=trusted_origin, token=raw_tok
+            ),
+            login_url=_build_external_community_url(
+                "community.login", origin=trusted_origin, next=next_url
+            ),
+            lang=_resolved_lang(),
+            client_ip=_get_client_ip(),
+            config=current_app.config,
+        )
+        return render_template(
+            "community_auth.html",
+            active_tab="login",
+            form_error=None,
+            form_values={},
+            **_build_auth_template_context(
+                next_url,
+                auth_stage="forgot_password",
+                reset_request_sent=True,
+            ),
+        )
+    except _UnsafeResetOriginError:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                form_error=c_i18n["auth"]["reset_unsafe_host"],
+                form_values={"email": email},
+                **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+            ),
+            400,
+        )
+    except RateLimitExceededError as exc:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                form_error=str(exc),
+                form_values={"email": email},
+                **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+            ),
+            429,
+        )
+    except AuthValidationError:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                form_error=c_i18n["auth"]["reset_invalid_email"],
+                form_values={"email": email},
+                **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+            ),
+            400,
+        )
+    except EmailNotConfiguredError:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                form_error=c_i18n["auth"]["reset_email_unconfigured"],
+                form_values={"email": email},
+                **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+            ),
+            503,
+        )
+    except EmailDeliveryError:
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                form_error=c_i18n["auth"]["reset_email_failed"],
+                form_values={"email": email},
+                **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+            ),
+            503,
+        )
+    except (PyMongoError, ValueError):
+        return (
+            render_template(
+                "community_auth.html",
+                active_tab="login",
+                form_error=c_i18n["errors"]["db_unavailable"],
+                form_values={"email": email},
+                **_build_auth_template_context(next_url, auth_stage="forgot_password"),
+            ),
+            503,
+        )
+
+
+@community_bp.route("/auth/reset-password", methods=["GET", "POST"])
+def reset_password():
+    """Verify a single-use reset link and set a new password securely."""
+    t_strings = _community_i18n_strings()
+    c_i18n = t_strings["community"]
+    next_url = _safe_next_url(
+        request.values.get("next"), fallback=url_for("community.feed")
     )
+
+    if request.method == "GET":
+        raw_token = request.args.get("token", "").strip()
+        try:
+            validate_password_reset_token(
+                get_database(),
+                raw_token=raw_token,
+                client_ip=_get_client_ip(),
+                config=current_app.config,
+                consume_rate_limit=True,
+            )
+            return _attach_sensitive_reset_headers(
+                render_template(
+                    "community_auth.html",
+                    active_tab="login",
+                    form_error=None,
+                    form_values={},
+                    suppress_analytics=True,
+                    **_build_auth_template_context(
+                        next_url,
+                        auth_stage="reset_password",
+                        reset_token=raw_token,
+                        reset_token_invalid=False,
+                    ),
+                )
+            )
+        except RateLimitExceededError as exc:
+            return _attach_sensitive_reset_headers(
+                (
+                    render_template(
+                        "community_auth.html",
+                        active_tab="login",
+                        form_error=str(exc),
+                        form_values={},
+                        suppress_analytics=True,
+                        **_build_auth_template_context(
+                            next_url,
+                            auth_stage="reset_password",
+                            reset_token_invalid=True,
+                        ),
+                    ),
+                    429,
+                )
+            )
+        except InvalidResetTokenError:
+            return _attach_sensitive_reset_headers(
+                (
+                    render_template(
+                        "community_auth.html",
+                        active_tab="login",
+                        form_error=c_i18n["auth"]["reset_token_invalid_msg"],
+                        form_values={},
+                        suppress_analytics=True,
+                        **_build_auth_template_context(
+                            next_url,
+                            auth_stage="reset_password",
+                            reset_token_invalid=True,
+                        ),
+                    ),
+                    400,
+                )
+            )
+        except (PyMongoError, ValueError):
+            return _attach_sensitive_reset_headers(
+                (
+                    render_template(
+                        "community_auth.html",
+                        active_tab="login",
+                        form_error=c_i18n["errors"]["db_unavailable"],
+                        form_values={},
+                        suppress_analytics=True,
+                        **_build_auth_template_context(
+                            next_url,
+                            auth_stage="reset_password",
+                            reset_token_invalid=True,
+                        ),
+                    ),
+                    503,
+                )
+            )
+
+    _verify_csrf_or_403()
+    raw_token = request.form.get("token", "").strip()
+    new_password = request.form.get("new_password", "")
+    confirm_password = request.form.get("confirm_password", "")
+
+    try:
+        reset_password_with_token(
+            get_database(),
+            raw_token=raw_token,
+            new_password=new_password,
+            confirm_password=confirm_password,
+            client_ip=_get_client_ip(),
+            config=current_app.config,
+        )
+        logout_user_session(session)
+        flash(c_i18n["flash"]["password_reset_success"], "success")
+        return _attach_sensitive_reset_headers(
+            redirect(url_for("community.login", next=next_url), code=302)
+        )
+    except RateLimitExceededError as exc:
+        return _attach_sensitive_reset_headers(
+            (
+                render_template(
+                    "community_auth.html",
+                    active_tab="login",
+                    form_error=str(exc),
+                    form_values={},
+                    suppress_analytics=True,
+                    **_build_auth_template_context(
+                        next_url,
+                        auth_stage="reset_password",
+                        reset_token_invalid=True,
+                    ),
+                ),
+                429,
+            )
+        )
+    except InvalidResetTokenError:
+        return _attach_sensitive_reset_headers(
+            (
+                render_template(
+                    "community_auth.html",
+                    active_tab="login",
+                    form_error=c_i18n["auth"]["reset_token_invalid_msg"],
+                    form_values={},
+                    suppress_analytics=True,
+                    **_build_auth_template_context(
+                        next_url,
+                        auth_stage="reset_password",
+                        reset_token_invalid=True,
+                    ),
+                ),
+                400,
+            )
+        )
+    except AuthValidationError as exc:
+        return _attach_sensitive_reset_headers(
+            (
+                render_template(
+                    "community_auth.html",
+                    active_tab="login",
+                    form_error=str(exc),
+                    form_values={},
+                    suppress_analytics=True,
+                    **_build_auth_template_context(
+                        next_url,
+                        auth_stage="reset_password",
+                        reset_token=raw_token,
+                        reset_token_invalid=False,
+                    ),
+                ),
+                400,
+            )
+        )
+    except (PyMongoError, ValueError):
+        return _attach_sensitive_reset_headers(
+            (
+                render_template(
+                    "community_auth.html",
+                    active_tab="login",
+                    form_error=c_i18n["errors"]["db_unavailable"],
+                    form_values={},
+                    suppress_analytics=True,
+                    **_build_auth_template_context(
+                        next_url,
+                        auth_stage="reset_password",
+                        reset_token=raw_token,
+                        reset_token_invalid=False,
+                    ),
+                ),
+                503,
+            )
+        )
 
 
 @community_bp.route("/auth/logout", methods=["POST"])

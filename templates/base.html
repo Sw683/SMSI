@@ -19,6 +19,7 @@
   <!-- Defer executes main.js after HTML parsing without blocking initial render -->
   <script src="{{ static_asset_url('js/main.js') }}" defer></script>
 
+  {% if not suppress_analytics %}
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-R0Y240JLXX"></script>
   <script>
@@ -28,6 +29,7 @@
 
     gtag('config', 'G-R0Y240JLXX');
   </script>
+  {% endif %}
 </head>
 <body class="has-app-shell" data-i18n="{{ js_i18n | tojson | forceescape }}">
   <a class="skip-link" href="#main-content">{{ t.common.skip_to_content }}</a>

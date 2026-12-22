@@ -30,6 +30,7 @@ COMMUNITY_COMMENTS_COLLECTION = "community_comments"
 COMMUNITY_VOTES_COLLECTION = "community_votes"
 COMMUNITY_REPORTS_COLLECTION = "community_reports"
 COMMUNITY_RATE_LIMITS_COLLECTION = "community_rate_limits"
+COMMUNITY_PASSWORD_RESETS_COLLECTION = "community_password_resets"
 COMMUNITY_IMAGES_BUCKET = "community_images"
 
 # ------------------------------------------------------------------------------
@@ -431,6 +432,34 @@ def build_community_report_document(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def build_password_reset_document(
+    *,
+    user_id: ObjectId,
+    token_hash: str,
+    expires_at: datetime,
+    created_at: datetime | None = None,
+    used_at: datetime | None = None,
+    invalidated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Validate and assemble a MongoDB password-reset token document (SHA-256 hash only)."""
+    if not isinstance(user_id, ObjectId):
+        raise ValueError("Invalid password reset user reference.")
+    if not isinstance(token_hash, str) or not re.fullmatch(SHA256_HEX_REGEX, token_hash):
+        raise ValueError("Invalid password reset token digest.")
+    if not isinstance(expires_at, datetime):
+        raise ValueError("Password reset expiry timestamp must be a datetime.")
+
+    now = created_at or utc_now()
+    return {
+        "user_id": user_id,
+        "token_hash": token_hash,
+        "expires_at": expires_at,
+        "used_at": used_at,
+        "invalidated_at": invalidated_at,
+        "created_at": now,
+    }
+
+
 # ------------------------------------------------------------------------------
 # MONGODB SERVER-SIDE $jsonSchema VALIDATORS
 # ------------------------------------------------------------------------------
@@ -677,6 +706,30 @@ COMMUNITY_RATE_LIMITS_VALIDATOR: dict[str, Any] = {
     }
 }
 
+COMMUNITY_PASSWORD_RESETS_VALIDATOR: dict[str, Any] = {
+    "$jsonSchema": {
+        "bsonType": "object",
+        "additionalProperties": False,
+        "required": [
+            "user_id",
+            "token_hash",
+            "expires_at",
+            "used_at",
+            "invalidated_at",
+            "created_at",
+        ],
+        "properties": {
+            "_id": {"bsonType": "objectId"},
+            "user_id": {"bsonType": "objectId"},
+            "token_hash": {"bsonType": "string", "pattern": SHA256_HEX_REGEX},
+            "expires_at": {"bsonType": "date"},
+            "used_at": {"bsonType": ["date", "null"]},
+            "invalidated_at": {"bsonType": ["date", "null"]},
+            "created_at": {"bsonType": "date"},
+        },
+    }
+}
+
 
 # ------------------------------------------------------------------------------
 # INDEX SPECIFICATIONS
@@ -725,6 +778,12 @@ COMMUNITY_RATE_LIMITS_INDEXES = [
     {"keys": [("expires_at", ASCENDING)], "name": "ttl_community_rate_limit_expires", "unique": False, "expireAfterSeconds": 0},
 ]
 
+COMMUNITY_PASSWORD_RESETS_INDEXES = [
+    {"keys": [("token_hash", ASCENDING)], "name": "uq_community_pw_reset_token_hash", "unique": True},
+    {"keys": [("user_id", ASCENDING), ("used_at", ASCENDING), ("invalidated_at", ASCENDING), ("expires_at", DESCENDING)], "name": "idx_community_pw_reset_user_active", "unique": False},
+    {"keys": [("expires_at", ASCENDING)], "name": "ttl_community_pw_reset_expires", "unique": False, "expireAfterSeconds": 0},
+]
+
 COMMUNITY_COLLECTION_SPECS: tuple[tuple[str, dict[str, Any], list[dict[str, Any]]], ...] = (
     (COMMUNITY_USERS_COLLECTION, COMMUNITY_USERS_VALIDATOR, COMMUNITY_USERS_INDEXES),
     (COMMUNITY_POSTS_COLLECTION, COMMUNITY_POSTS_VALIDATOR, COMMUNITY_POSTS_INDEXES),
@@ -732,4 +791,9 @@ COMMUNITY_COLLECTION_SPECS: tuple[tuple[str, dict[str, Any], list[dict[str, Any]
     (COMMUNITY_VOTES_COLLECTION, COMMUNITY_VOTES_VALIDATOR, COMMUNITY_VOTES_INDEXES),
     (COMMUNITY_REPORTS_COLLECTION, COMMUNITY_REPORTS_VALIDATOR, COMMUNITY_REPORTS_INDEXES),
     (COMMUNITY_RATE_LIMITS_COLLECTION, COMMUNITY_RATE_LIMITS_VALIDATOR, COMMUNITY_RATE_LIMITS_INDEXES),
+    (
+        COMMUNITY_PASSWORD_RESETS_COLLECTION,
+        COMMUNITY_PASSWORD_RESETS_VALIDATOR,
+        COMMUNITY_PASSWORD_RESETS_INDEXES,
+    ),
 )

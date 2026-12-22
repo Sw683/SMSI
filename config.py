@@ -100,6 +100,33 @@ class Config:
     META_APP_ID = os.environ.get("META_APP_ID", "").strip()
     META_APP_SECRET = os.environ.get("META_APP_SECRET", "").strip()
 
+    # Password reset token & email delivery configuration (server-side only)
+    PASSWORD_RESET_TOKEN_TTL_SECONDS = max(
+        60, min(3600, int(os.environ.get("PASSWORD_RESET_TOKEN_TTL_SECONDS", "900") or "900"))
+    )
+    PASSWORD_RESET_REQUEST_MAX_ATTEMPTS = max(
+        1, int(os.environ.get("PASSWORD_RESET_REQUEST_MAX_ATTEMPTS", "5") or "5")
+    )
+    PASSWORD_RESET_VERIFY_MAX_ATTEMPTS = max(
+        1, int(os.environ.get("PASSWORD_RESET_VERIFY_MAX_ATTEMPTS", "10") or "10")
+    )
+    PASSWORD_RESET_WINDOW_SECONDS = max(
+        60, int(os.environ.get("PASSWORD_RESET_WINDOW_SECONDS", "900") or "900")
+    )
+    EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "smtp").strip().lower() or "smtp"
+    SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
+    SMTP_PORT = max(1, min(65535, int(os.environ.get("SMTP_PORT", "587") or "587")))
+    SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "").strip()
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    SMTP_FROM_EMAIL = os.environ.get("SMTP_FROM_EMAIL", "").strip()
+    SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "SMSI Community").strip() or "SMSI Community"
+    SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "true").strip().lower() == "true"
+    SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "false").strip().lower() == "true"
+    SMTP_TIMEOUT_SECONDS = max(
+        2.0, min(20.0, float(os.environ.get("SMTP_TIMEOUT_SECONDS", "10.0") or "10.0"))
+    )
+    PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+
     # Default language at launch
     DEFAULT_LANGUAGE = "en"
 
