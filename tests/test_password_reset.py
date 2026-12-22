@@ -14,11 +14,13 @@ from __future__ import annotations
 import os
 import re
 import smtplib
+import ssl
 import unittest
 from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
+from pymongo.errors import OperationFailure
 from werkzeug.security import generate_password_hash
 
 from app import create_app
@@ -44,6 +46,7 @@ from services.email_service import (
     EmailNotConfiguredError,
     build_oauth_guidance_email_content,
     build_password_reset_email_content,
+    get_email_configuration_diagnostics,
     get_email_configuration_status,
     send_email,
 )
@@ -213,6 +216,149 @@ class EmailServiceUnitTests(unittest.TestCase):
             "SMTP_PASSWORD": "my-real-example-pass-42!",
         }
         self.assertTrue(get_email_configuration_status(pw_example_cfg)["configured"])
+
+    def test_03_smtp_diagnostic_logging_distinguishes_causes_without_leaking_secrets(self):
+        unconfigured_cfg = {
+            "EMAIL_PROVIDER": "smtp",
+            "SMTP_HOST": "smtp.example.org",
+            "SMTP_PORT": 587,
+            "SMTP_USERNAME": "secret-mailer-user",
+            "SMTP_PASSWORD": "super-secret-smtp-value",
+            "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            "SMTP_USE_TLS": True,
+            "SMTP_USE_SSL": False,
+        }
+        diag = get_email_configuration_diagnostics(unconfigured_cfg)
+        self.assertFalse(diag["configured"])
+        self.assertFalse(diag["host_valid"])
+
+        with self.assertLogs("services.email_service", level="WARNING") as cm:
+            with self.assertRaises(EmailNotConfiguredError):
+                send_email(
+                    to_email="victim@example.org",
+                    subject="Reset Password",
+                    text_body="Reset link",
+                    config=unconfigured_cfg,
+                )
+        unconfig_logs = "\n".join(cm.output)
+        self.assertIn("category=email_not_configured", unconfig_logs)
+        self.assertIn("host_valid=False", unconfig_logs)
+        self.assertIn("port=587", unconfig_logs)
+        self.assertIn("tls_mode=starttls", unconfig_logs)
+        for sensitive in (
+            "smtp.example.org",
+            "secret-mailer-user",
+            "super-secret-smtp-value",
+            "noreply@smsi-foundation.org",
+            "victim@example.org",
+        ):
+            self.assertNotIn(sensitive, unconfig_logs)
+
+        valid_cfg = {
+            "EMAIL_PROVIDER": "smtp",
+            "SMTP_HOST": "smtp.smsi-test.org",
+            "SMTP_PORT": 587,
+            "SMTP_USERNAME": "secret-mailer-user",
+            "SMTP_PASSWORD": "super-secret-smtp-value",
+            "SMTP_FROM_EMAIL": "noreply@smsi-foundation.org",
+            "SMTP_FROM_NAME": "SMSI Community",
+            "SMTP_USE_TLS": True,
+            "SMTP_USE_SSL": False,
+        }
+        outbox: list = []
+        cases = [
+            (
+                smtplib.SMTPAuthenticationError(535, b"5.7.8 Auth failed secret-mailer-user"),
+                "smtp_authentication",
+                "SMTPAuthenticationError",
+                "535",
+            ),
+            (
+                smtplib.SMTPSenderRefused(
+                    550, b"5.7.1 Sender rejected", "noreply@smsi-foundation.org"
+                ),
+                "smtp_sender_rejected",
+                "SMTPSenderRefused",
+                "550",
+            ),
+            (
+                smtplib.SMTPRecipientsRefused(
+                    {"victim@example.org": (550, b"User unknown")}
+                ),
+                "smtp_recipient_rejected",
+                "SMTPRecipientsRefused",
+                "none",
+            ),
+            (
+                smtplib.SMTPDataError(554, b"5.7.1 Message rejected"),
+                "smtp_data_rejected",
+                "SMTPDataError",
+                "554",
+            ),
+            (
+                smtplib.SMTPNotSupportedError("STARTTLS extension not supported"),
+                "smtp_starttls_unsupported",
+                "SMTPNotSupportedError",
+                "none",
+            ),
+            (
+                ssl.SSLError("TLS handshake failure on smtp.smsi-test.org"),
+                "tls_ssl_error",
+                "SSLError",
+                "none",
+            ),
+            (
+                TimeoutError("Timed out talking to smtp.smsi-test.org"),
+                "network_timeout",
+                "TimeoutError",
+                "none",
+            ),
+            (
+                OSError("Network unreachable to smtp.smsi-test.org"),
+                "network_os_error",
+                "OSError",
+                "none",
+            ),
+            (
+                smtplib.SMTPConnectError(421, b"Service temporarily unavailable"),
+                "smtp_other",
+                "SMTPConnectError",
+                "421",
+            ),
+            (
+                smtplib.SMTPServerDisconnected("Server disconnected"),
+                "smtp_other",
+                "SMTPServerDisconnected",
+                "none",
+            ),
+        ]
+
+        for raised_exc, expected_category, expected_exc_name, expected_code in cases:
+            with self.subTest(exc=expected_exc_name):
+                def _failing_factory(host, port, timeout=10.0, _exc=raised_exc):
+                    return _RecordingSMTP(outbox, fail_on_send=_exc)
+
+                with self.assertLogs("services.email_service", level="WARNING") as err_logs:
+                    with self.assertRaises(EmailDeliveryError):
+                        send_email(
+                            to_email="victim@example.org",
+                            subject="Password Reset",
+                            text_body="Hello",
+                            config=valid_cfg,
+                            smtp_factory=_failing_factory,
+                        )
+                joined = "\n".join(err_logs.output)
+                self.assertIn(f"category={expected_category}", joined)
+                self.assertIn(f"exc={expected_exc_name}", joined)
+                self.assertIn(f"code={expected_code}", joined)
+                for sensitive in (
+                    "smtp.smsi-test.org",
+                    "secret-mailer-user",
+                    "super-secret-smtp-value",
+                    "noreply@smsi-foundation.org",
+                    "victim@example.org",
+                ):
+                    self.assertNotIn(sensitive, joined)
 
 
 class PasswordResetWebFlowTests(unittest.TestCase):
@@ -837,6 +983,120 @@ class PasswordResetWebFlowTests(unittest.TestCase):
         )
         self.assertEqual(login_c.status_code, 302)
         self.assertEqual(client_c.get("/community/new").status_code, 200)
+
+    def test_10_forgot_password_503_logging_and_zero_secret_leakage(self):
+        # 1. Missing/incomplete SMTP config -> 503 with non-sensitive boolean flags logged
+        csrf_1 = self._get_forgot_csrf()
+        session_cookie = self.client.get_cookie("session")
+        session_val = session_cookie.value if session_cookie and session_cookie.value else None
+        self.app.config["SMTP_FROM_EMAIL"] = ""
+        with self.assertLogs("routes.community", level="WARNING") as cm_cfg:
+            resp_cfg = self.client.post(
+                "/community/auth/forgot-password",
+                data={"csrf_token": csrf_1, "email": self.member_email},
+            )
+        self.assertEqual(resp_cfg.status_code, 503)
+        self.assertIn(
+            "Password reset email delivery is not configured on the server yet",
+            resp_cfg.get_data(as_text=True),
+        )
+        cfg_logs = "\n".join(cm_cfg.output)
+        self.assertIn("category=email_not_configured", cfg_logs)
+        self.assertIn("from_valid=False", cfg_logs)
+        self.assertIn("port=587", cfg_logs)
+        self.assertIn("tls_mode=starttls", cfg_logs)
+        for sensitive in (
+            self.member_email,
+            "smtp.smsi-test.org",
+            "mailer-account",
+            "smtp-test-secret-key",
+            csrf_1,
+        ):
+            self.assertNotIn(sensitive, cfg_logs)
+        self.assertTrue(session_val)
+        self.assertNotIn(session_val, cfg_logs)
+
+        # 2. SMTP transport failure during POST -> 503 with distinct category/code logged
+        self.app.config["SMTP_FROM_EMAIL"] = "noreply@smsi-foundation.org"
+        csrf_2 = self._get_forgot_csrf()
+        self.smtp_fail_error = smtplib.SMTPAuthenticationError(
+            535, b"5.7.8 Bad credentials mailer-account"
+        )
+        with self.assertLogs("services.email_service", level="WARNING") as cm_smtp:
+            resp_smtp = self.client.post(
+                "/community/auth/forgot-password",
+                data={"csrf_token": csrf_2, "email": self.member_email},
+            )
+        self.smtp_fail_error = None
+        self.assertEqual(resp_smtp.status_code, 503)
+        self.assertIn(
+            "Unable to send the reset email right now",
+            resp_smtp.get_data(as_text=True),
+        )
+        smtp_logs = "\n".join(cm_smtp.output)
+        self.assertIn("category=smtp_authentication", smtp_logs)
+        self.assertIn("exc=SMTPAuthenticationError", smtp_logs)
+        self.assertIn("code=535", smtp_logs)
+        for sensitive in (
+            self.member_email,
+            "smtp.smsi-test.org",
+            "mailer-account",
+            "smtp-test-secret-key",
+            "noreply@smsi-foundation.org",
+            "reset-password?token=",
+            csrf_2,
+        ):
+            self.assertNotIn(sensitive, smtp_logs)
+        self.assertTrue(session_val)
+        self.assertNotIn(session_val, smtp_logs)
+
+        # 3. Database / Mongo config error -> 503 logged without exposing URI or PII
+        csrf_3 = self._get_forgot_csrf()
+        with patch(
+            "routes.community.get_database",
+            side_effect=OperationFailure("not authorized on smsi_db", code=13),
+        ):
+            with self.assertLogs("routes.community", level="WARNING") as cm_db:
+                resp_db = self.client.post(
+                    "/community/auth/forgot-password",
+                    data={"csrf_token": csrf_3, "email": self.member_email},
+                )
+        self.assertEqual(resp_db.status_code, 503)
+        self.assertIn(
+            "Community database services are temporarily unavailable",
+            resp_db.get_data(as_text=True),
+        )
+        db_logs = "\n".join(cm_db.output)
+        self.assertIn("category=db_or_config_error", db_logs)
+        self.assertIn("exc=OperationFailure", db_logs)
+        self.assertIn("code=13", db_logs)
+        self.assertNotIn(self.member_email, db_logs)
+        self.assertNotIn(csrf_3, db_logs)
+
+        csrf_4 = self._get_forgot_csrf()
+        with patch(
+            "routes.community.get_database",
+            side_effect=ValueError(
+                "Invalid MONGO_URI mongodb+srv://admin:SuperSecretPass@cluster.mongodb.net/smsi_db"
+            ),
+        ):
+            with self.assertLogs("routes.community", level="WARNING") as cm_val:
+                resp_val = self.client.post(
+                    "/community/auth/forgot-password",
+                    data={"csrf_token": csrf_4, "email": self.member_email},
+                )
+        self.assertEqual(resp_val.status_code, 503)
+        val_logs = "\n".join(cm_val.output)
+        self.assertIn("category=db_or_config_error", val_logs)
+        self.assertIn("exc=ValueError", val_logs)
+        self.assertIn("code=none", val_logs)
+        for sensitive in (
+            "mongodb+srv://",
+            "SuperSecretPass",
+            self.member_email,
+            csrf_4,
+        ):
+            self.assertNotIn(sensitive, val_logs)
 
 
 if __name__ == "__main__":

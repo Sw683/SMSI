@@ -13,6 +13,7 @@ Security & reliability guarantees:
 from __future__ import annotations
 
 import html
+import logging
 import re
 import smtplib
 import ssl
@@ -40,6 +41,21 @@ _PLACEHOLDER_HOSTS = frozenset(
         "smtp.example.com",
         "mail.example.org",
     }
+)
+
+
+logger = logging.getLogger(__name__)
+
+_SMTP_EXCEPTION_DIAGNOSTICS: tuple[tuple[type[BaseException], str], ...] = (
+    (smtplib.SMTPAuthenticationError, "smtp_authentication"),
+    (smtplib.SMTPSenderRefused, "smtp_sender_rejected"),
+    (smtplib.SMTPRecipientsRefused, "smtp_recipient_rejected"),
+    (smtplib.SMTPDataError, "smtp_data_rejected"),
+    (smtplib.SMTPNotSupportedError, "smtp_starttls_unsupported"),
+    (smtplib.SMTPException, "smtp_other"),
+    (ssl.SSLError, "tls_ssl_error"),
+    (TimeoutError, "network_timeout"),
+    (OSError, "network_os_error"),
 )
 
 
@@ -118,17 +134,30 @@ def _sanitize_header_value(value: str, label: str) -> str:
     return text
 
 
-def get_email_configuration_status(config: Any = None) -> dict[str, Any]:
-    """
-    Return non-secret transactional email configuration readiness.
+def _classify_smtp_exception(exc: BaseException) -> tuple[str, str, int | None]:
+    """Return non-secret (category, exception_class, safe_smtp_code) for diagnostics."""
+    category = "smtp_unknown"
+    for exc_type, exc_category in _SMTP_EXCEPTION_DIAGNOSTICS:
+        if isinstance(exc, exc_type):
+            category = exc_category
+            break
+    raw_code = getattr(exc, "smtp_code", None)
+    smtp_code = (
+        raw_code
+        if isinstance(raw_code, int) and not isinstance(raw_code, bool)
+        else None
+    )
+    return category, type(exc).__name__, smtp_code
 
-    Returns dict with keys: configured, provider, from_email_configured, tls_mode.
-    """
+
+def _evaluate_email_configuration(config: Any = None) -> dict[str, Any]:
+    """Compute non-secret SMTP readiness flags and transport mode once."""
     provider = str(_cfg_get(config, "EMAIL_PROVIDER", "smtp") or "smtp").strip().lower()
     host = str(_cfg_get(config, "SMTP_HOST", "") or "").strip()
     from_email = str(_cfg_get(config, "SMTP_FROM_EMAIL", "") or "").strip()
     username = str(_cfg_get(config, "SMTP_USERNAME", "") or "").strip()
     password = str(_cfg_get(config, "SMTP_PASSWORD", "") or "")
+    port = max(1, min(65535, _cfg_int(config, "SMTP_PORT", 587)))
     use_ssl = _cfg_bool(config, "SMTP_USE_SSL", False)
     use_tls = _cfg_bool(config, "SMTP_USE_TLS", True)
 
@@ -165,8 +194,45 @@ def get_email_configuration_status(config: Any = None) -> dict[str, Any]:
     return {
         "configured": bool(configured),
         "provider": provider or "smtp",
+        "provider_smtp": provider == "smtp",
+        "host_valid": bool(host_valid),
         "from_email_configured": bool(from_valid),
+        "auth_consistent": bool(auth_consistent),
+        "username_set": bool(username),
+        "password_set": bool(password),
+        "port": port,
         "tls_mode": tls_mode,
+    }
+
+
+def get_email_configuration_diagnostics(config: Any = None) -> dict[str, Any]:
+    """Return non-secret boolean SMTP configuration diagnostics for safe logging."""
+    diag = _evaluate_email_configuration(config)
+    return {
+        "configured": diag["configured"],
+        "provider_smtp": diag["provider_smtp"],
+        "host_valid": diag["host_valid"],
+        "from_valid": diag["from_email_configured"],
+        "auth_consistent": diag["auth_consistent"],
+        "username_set": diag["username_set"],
+        "password_set": diag["password_set"],
+        "port": diag["port"],
+        "tls_mode": diag["tls_mode"],
+    }
+
+
+def get_email_configuration_status(config: Any = None) -> dict[str, Any]:
+    """
+    Return non-secret transactional email configuration readiness.
+
+    Returns dict with keys: configured, provider, from_email_configured, tls_mode.
+    """
+    diag = _evaluate_email_configuration(config)
+    return {
+        "configured": diag["configured"],
+        "provider": diag["provider"],
+        "from_email_configured": diag["from_email_configured"],
+        "tls_mode": diag["tls_mode"],
     }
 
 
@@ -179,19 +245,27 @@ def _build_email_message(
     text_body: str,
     html_body: str | None = None,
 ) -> EmailMessage:
-    safe_from_email = _sanitize_header_value(from_email, "sender email")
-    if not re.fullmatch(EMAIL_REGEX, safe_from_email):
-        raise EmailDeliveryError("Configured sender email address is invalid.")
+    try:
+        safe_from_email = _sanitize_header_value(from_email, "sender email")
+        if not re.fullmatch(EMAIL_REGEX, safe_from_email):
+            raise EmailDeliveryError("Configured sender email address is invalid.")
 
-    safe_to_email = _sanitize_header_value(to_email, "recipient email")
-    if not re.fullmatch(EMAIL_REGEX, safe_to_email):
-        raise EmailDeliveryError("Recipient email address is invalid.")
+        safe_to_email = _sanitize_header_value(to_email, "recipient email")
+        if not re.fullmatch(EMAIL_REGEX, safe_to_email):
+            raise EmailDeliveryError("Recipient email address is invalid.")
 
-    safe_from_name = str(from_name or "SMSI Community").strip() or "SMSI Community"
-    if _has_header_controls(safe_from_name):
-        raise EmailDeliveryError("Invalid sender display name.")
+        safe_from_name = str(from_name or "SMSI Community").strip() or "SMSI Community"
+        if _has_header_controls(safe_from_name):
+            raise EmailDeliveryError("Invalid sender display name.")
 
-    safe_subject = _sanitize_header_value(subject, "subject")
+        safe_subject = _sanitize_header_value(subject, "subject")
+    except EmailDeliveryError as exc:
+        logger.warning(
+            "Transactional email blocked by message validation "
+            "(category=email_validation, exc=%s, code=none).",
+            type(exc).__name__,
+        )
+        raise
 
     msg = EmailMessage()
     msg["Subject"] = safe_subject
@@ -221,14 +295,28 @@ def send_email(
     - EmailNotConfiguredError when SMTP configuration is absent or invalid.
     - EmailDeliveryError when headers are unsafe or SMTP transport fails.
     """
-    status = get_email_configuration_status(config)
-    if not status["configured"]:
+    diag = get_email_configuration_diagnostics(config)
+    if not diag["configured"]:
+        logger.warning(
+            "SMTP configuration unavailable "
+            "(category=email_not_configured, provider_smtp=%s, host_valid=%s, "
+            "from_valid=%s, auth_consistent=%s, username_set=%s, password_set=%s, "
+            "port=%s, tls_mode=%s).",
+            diag["provider_smtp"],
+            diag["host_valid"],
+            diag["from_valid"],
+            diag["auth_consistent"],
+            diag["username_set"],
+            diag["password_set"],
+            diag["port"],
+            diag["tls_mode"],
+        )
         raise EmailNotConfiguredError(
             "Transactional email service is not configured on the server."
         )
 
     host = str(_cfg_get(config, "SMTP_HOST", "") or "").strip()
-    port = max(1, min(65535, _cfg_int(config, "SMTP_PORT", 587)))
+    port = diag["port"]
     username = str(_cfg_get(config, "SMTP_USERNAME", "") or "").strip()
     password = str(_cfg_get(config, "SMTP_PASSWORD", "") or "")
     from_email = str(_cfg_get(config, "SMTP_FROM_EMAIL", "") or "").strip()
@@ -264,6 +352,13 @@ def send_email(
                 smtp.login(username, password)
             smtp.send_message(msg)
     except (smtplib.SMTPException, OSError, TimeoutError) as exc:
+        category, exc_class, smtp_code = _classify_smtp_exception(exc)
+        logger.warning(
+            "SMTP email delivery failed (category=%s, exc=%s, code=%s).",
+            category,
+            exc_class,
+            smtp_code if smtp_code is not None else "none",
+        )
         raise EmailDeliveryError(
             "Unable to deliver transactional email right now."
         ) from exc
@@ -278,6 +373,10 @@ def build_password_reset_email_content(
     """Build bilingual (en/hi) subject, text, and HTML bodies for a password reset link."""
     safe_url = str(reset_url or "").strip()
     if _has_header_controls(safe_url):
+        logger.warning(
+            "Password reset email blocked by URL validation "
+            "(category=email_validation, exc=EmailDeliveryError, code=none)."
+        )
         raise EmailDeliveryError("Unsafe characters in reset URL.")
     escaped_url = html.escape(safe_url, quote=True)
     minutes = max(1, int(expires_minutes))
@@ -336,6 +435,10 @@ def build_oauth_guidance_email_content(
     """Build bilingual guidance email when an OAuth-only account has no password set."""
     safe_url = str(login_url or "").strip()
     if _has_header_controls(safe_url):
+        logger.warning(
+            "OAuth guidance email blocked by URL validation "
+            "(category=email_validation, exc=EmailDeliveryError, code=none)."
+        )
         raise EmailDeliveryError("Unsafe characters in login URL.")
     escaped_url = html.escape(safe_url, quote=True)
 

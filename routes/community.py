@@ -8,6 +8,7 @@ mandatory explanations, comments/replies, and admin moderation workflows.
 
 from __future__ import annotations
 
+import logging
 import os
 from urllib.parse import urlsplit
 
@@ -67,6 +68,7 @@ from services.auth_service import (
 from services.email_service import (
     EmailDeliveryError,
     EmailNotConfiguredError,
+    get_email_configuration_diagnostics,
     get_email_configuration_status,
 )
 from services.community_service import (
@@ -91,6 +93,7 @@ from services.community_service import (
 )
 
 community_bp = Blueprint("community", __name__, url_prefix="/community")
+logger = logging.getLogger(__name__)
 
 
 def _resolved_lang() -> str:
@@ -853,6 +856,21 @@ def forgot_password():
             400,
         )
     except EmailNotConfiguredError:
+        diag = get_email_configuration_diagnostics(current_app.config)
+        logger.warning(
+            "Password reset unavailable: SMTP not configured "
+            "(category=email_not_configured, provider_smtp=%s, host_valid=%s, "
+            "from_valid=%s, auth_consistent=%s, username_set=%s, password_set=%s, "
+            "port=%s, tls_mode=%s).",
+            diag["provider_smtp"],
+            diag["host_valid"],
+            diag["from_valid"],
+            diag["auth_consistent"],
+            diag["username_set"],
+            diag["password_set"],
+            diag["port"],
+            diag["tls_mode"],
+        )
         return (
             render_template(
                 "community_auth.html",
@@ -874,7 +892,19 @@ def forgot_password():
             ),
             503,
         )
-    except (PyMongoError, ValueError):
+    except (PyMongoError, ValueError) as exc:
+        raw_code = getattr(exc, "code", None)
+        safe_code = (
+            raw_code
+            if isinstance(raw_code, int) and not isinstance(raw_code, bool)
+            else "none"
+        )
+        logger.warning(
+            "Password reset unavailable: database or configuration failure "
+            "(category=db_or_config_error, exc=%s, code=%s).",
+            type(exc).__name__,
+            safe_code,
+        )
         return (
             render_template(
                 "community_auth.html",
