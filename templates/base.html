@@ -10,10 +10,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta
     name="description"
-    content="{{ t.brand.name }} — {{ t.brand.foundation_name }}. {{ t.brand.vision }}"
+    content="{% block meta_description %}{{ t.brand.name }} — {{ t.brand.foundation_name }}. {{ t.brand.vision }}{% endblock %}"
   />
 
   <title>{% block title %}{{ app_name }} | {{ t.brand.tagline }}{% endblock %}</title>
+
+  {% set active_ga4_id = ga4_measurement_id | default('G-R0Y240JLXX', true) %}
+  {% if not suppress_analytics %}
+    {% if canonical_url %}
+      <link rel="canonical" href="{{ canonical_url }}" />
+      <meta property="og:url" content="{{ canonical_url }}" />
+    {% endif %}
+    <meta property="og:site_name" content="{{ app_name }}" />
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}" />
+    <meta property="og:title" content="{{ self.title() | striptags | trim }}" />
+    <meta property="og:description" content="{{ self.meta_description() | striptags | trim }}" />
+    {% block extra_head %}{% endblock %}
+  {% endif %}
 
   <link rel="icon" type="image/x-icon" href="{{ static_asset_url('images/favicon.ico') }}" />
   <link rel="icon" type="image/png" sizes="32x32" href="{{ static_asset_url('images/favicon-32x32.png') }}" />
@@ -26,17 +39,23 @@
 
   {% if not suppress_analytics %}
   <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-R0Y240JLXX"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{ active_ga4_id }}"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
 
-    gtag('config', 'G-R0Y240JLXX');
+    gtag('config', '{{ active_ga4_id }}');
   </script>
   {% endif %}
 </head>
-<body class="has-app-shell" data-i18n="{{ js_i18n | tojson | forceescape }}">
+<body
+  class="has-app-shell"
+  data-i18n="{{ js_i18n | tojson | forceescape }}"
+  data-ga4-id="{{ active_ga4_id if not suppress_analytics else '' }}"
+  data-ga4-events="{{ (ga4_queued_events | default([])) | tojson | forceescape if not suppress_analytics else '[]' }}"
+  data-ga4-page-event="{{ (ga4_page_event | default('')) | tojson | forceescape if (not suppress_analytics and ga4_page_event is defined and ga4_page_event) else '' }}"
+>
   <a class="skip-link" href="#main-content">{{ t.common.skip_to_content }}</a>
 
   {% set is_community = (request.blueprint == 'community') %}

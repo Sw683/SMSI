@@ -10,6 +10,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t.waste_to_business.meta_title }}{% endblock %}
+{% block meta_description %}{{ t.waste_to_business.meta_description }}{% endblock %}
 
 {% block content %}
   <!-- Hero Banner for Waste to Business -->
@@ -111,7 +112,7 @@
               <div class="wtb-card-footer">
                 <a
                   href="{{ url_for('waste_to_business', category=cat.id) }}#wtb-opportunities"
-                  class="btn btn-primary wtb-cat-explore"
+                  class="btn btn-dark wtb-cat-explore"
                   data-wtb-category-jump="{{ cat.id }}"
                 >
                   {{ t.waste_to_business.cat_explore_btn }}
@@ -197,8 +198,8 @@
         </div>
 
         <div class="filter-actions">
-          <button type="submit" class="btn btn-primary">{{ t.waste_to_business.filter_submit }}</button>
-          <a href="{{ url_for('waste_to_business') }}#wtb-opportunities" id="wtb-filter-reset" class="btn btn-secondary">
+          <button type="submit" class="btn btn-dark">{{ t.waste_to_business.filter_submit }}</button>
+          <a href="{{ url_for('waste_to_business') }}#wtb-opportunities" id="wtb-filter-reset" class="btn btn-outline">
             {{ t.waste_to_business.filter_reset }}
           </a>
         </div>
@@ -250,7 +251,7 @@
                 <div class="wtb-card-footer">
                   <a
                     href="{{ url_for('waste_to_business_detail', opportunity_id=opp.id) }}"
-                    class="btn btn-primary"
+                    class="btn btn-dark"
                   >
                     {{ t.waste_to_business.opp_explore_btn }}
                   </a>
@@ -270,4 +271,21 @@
 
   <!-- Section 6: Interactive Educational Business Estimator -->
   {% include "partials/wtb_calculator.html" %}
+
+  <section class="section alt-bg">
+    <div class="container">
+      <aside class="card cross-link-card" aria-labelledby="wtb-cross-link-heading">
+        <h2 id="wtb-cross-link-heading">{{ t.waste_to_business.cross_link_heading }}</h2>
+        <p>{{ t.waste_to_business.cross_link_body }}</p>
+        <div class="actions-left mt-sm">
+          <a href="{{ url_for('education_hub') }}" class="btn btn-dark btn-compact">
+            {{ t.waste_to_business.cross_link_edu_cta }}
+          </a>
+          <a href="{{ url_for('community.feed', category='reuse-repair') }}" class="btn btn-outline btn-compact">
+            {{ t.waste_to_business.cross_link_comm_cta }}
+          </a>
+        </div>
+      </aside>
+    </div>
+  </section>
 {% endblock %}

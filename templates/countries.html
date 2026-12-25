@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t.countries_section.heading }} | {{ app_name }}{% endblock %}
+{% block meta_description %}{{ t.countries_ui.meta_description }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">
@@ -18,7 +19,9 @@
 
   <section class="section">
     <div class="container">
+      <h2 class="sr-only">{{ t.countries_ui.eyebrow }}</h2>
       {% include "partials/country_directory.html" %}
+      <h2 class="sr-only">{{ t.countries_ui.compare_heading }}</h2>
       {% include "partials/country_compare.html" %}
 
       <p class="callout-note mt-md">

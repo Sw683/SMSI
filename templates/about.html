@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t.pages.about.page_title }} | {{ app_name }}{% endblock %}
+{% block meta_description %}{{ t.brand.vision }} {{ t.pages.about.mission_body | truncate(110) }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">

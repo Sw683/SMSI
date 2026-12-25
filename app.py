@@ -13,8 +13,9 @@ import hashlib
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from html import escape as xml_escape
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from flask import Flask, abort, g, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, session, url_for
 from pymongo.errors import PyMongoError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -25,7 +26,11 @@ from data.global_catalog import (
     GLOBAL_COUNTRIES,
     WASTE_PILLARS,
 )
+from db.additional_modules_data import ADDITIONAL_MODULE_ORDER
+from db.community_schemas import COMMUNITY_POSTS_COLLECTION
 from db.connection import get_database, test_database_connection
+from db.seed_data import SAMPLE_GLOBAL_MODULES
+from db.visual_modules_data import VISUAL_MODULE_ORDER
 from i18n.loader import get_translations
 from services.auth_service import (
     USER_SESSION_KEY,
@@ -111,6 +116,34 @@ def _normalize_static_relpath(path_or_filename: str) -> str:
     if cleaned.startswith("static/"):
         return cleaned[len("static/") :]
     return cleaned.lstrip("/")
+
+
+def _normalize_ga4_id(raw_id: Any) -> str:
+    """Return configured GA4 Measurement ID safely (fallback to existing site tag)."""
+    cleaned = str(raw_id or "").strip()
+    if cleaned and all(ch.isalnum() or ch in "-_" for ch in cleaned):
+        return cleaned
+    return "G-R0Y240JLXX"
+
+
+def _resolve_seo_base_url(app_config) -> str:
+    """Resolve safe public origin for canonical links, robots.txt, and sitemap.xml."""
+    configured = str(app_config.get("PUBLIC_BASE_URL", "") or "").strip().rstrip("/")
+    if configured:
+        parsed = urlsplit(configured)
+        if parsed.scheme.lower() in ("http", "https") and parsed.netloc and not parsed.username and not parsed.password:
+            return f"{parsed.scheme.lower()}://{parsed.netloc}"
+
+    host_url = (request.host_url or "").strip().rstrip("/")
+    parsed = urlsplit(host_url)
+    scheme = parsed.scheme.lower()
+    if scheme in ("http", "https") and parsed.netloc and not any(c in parsed.netloc for c in (" ", "\\", "@", "<", ">")):
+        if bool(app_config.get("RENDER", False)) or str(
+            request.headers.get("X-Forwarded-Proto", "")
+        ).split(",")[0].strip().lower() == "https":
+            scheme = "https"
+        return f"{scheme}://{parsed.netloc}"
+    return ""
 
 
 def _get_static_asset_version(
@@ -290,6 +323,27 @@ def create_app(config_class=Config) -> Flask:
             if toolbar_user is not None:
                 toolbar_csrf_token = get_or_create_csrf_token(session)
 
+        req_path = request.path or "/"
+        is_sensitive_path = (
+            req_path.startswith("/community/admin")
+            or req_path.startswith("/community/auth/reset-password")
+            or req_path.startswith("/api/")
+            or request.endpoint == "static"
+        )
+        ga4_queued_events = []
+        if not is_sensitive_path and "_ga4_events" in session:
+            raw_events = session.pop("_ga4_events", None)
+            if isinstance(raw_events, list):
+                ga4_queued_events = [
+                    ev for ev in raw_events if isinstance(ev, dict) and ev.get("name")
+                ][:10]
+
+        seo_origin = _resolve_seo_base_url(app.config)
+        clean_path = req_path if req_path.startswith("/") else f"/{req_path}"
+        canonical_url = (
+            f"{seo_origin}{clean_path}" if seo_origin and not is_sensitive_path else ""
+        )
+
         return {
             "app_name": app.config["APP_NAME"],
             "app_vision": app.config["VISION"],
@@ -305,6 +359,9 @@ def create_app(config_class=Config) -> Flask:
             "server_utc_now": get_utc_iso_now(),
             "toolbar_user": toolbar_user,
             "toolbar_csrf_token": toolbar_csrf_token,
+            "ga4_measurement_id": _normalize_ga4_id(app.config.get("GA4_MEASUREMENT_ID")),
+            "ga4_queued_events": ga4_queued_events,
+            "canonical_url": canonical_url,
         }
 
     # --------------------------------------------------------------------------
@@ -585,6 +642,94 @@ def create_app(config_class=Config) -> Flask:
             all_country_cards=all_country_cards,
             peer_code=peer_code,
         )
+
+    @app.route("/robots.txt", methods=["GET"])
+    def robots_txt():
+        """Serve search crawler directives protecting private auth, admin, and API routes."""
+        seo_origin = _resolve_seo_base_url(app.config)
+        lines = [
+            "User-agent: *",
+            "Allow: /",
+            "Disallow: /community/admin",
+            "Disallow: /community/auth/",
+            "Disallow: /api/",
+            "Disallow: /set-language",
+        ]
+        if seo_origin:
+            lines.append(f"Sitemap: {seo_origin}/sitemap.xml")
+        resp = Response("\n".join(lines) + "\n", mimetype="text/plain; charset=utf-8")
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+
+    @app.route("/sitemap.xml", methods=["GET"])
+    def sitemap_xml():
+        """Serve clean XML sitemap of public knowledge, resource, country, WTB, and Community URLs."""
+        seo_origin = _resolve_seo_base_url(app.config) or "https://smsi.onrender.com"
+        urls: list[tuple[str, str]] = [
+            (url_for("home"), "weekly"),
+            (url_for("education_hub"), "weekly"),
+            (url_for("waste_to_business"), "weekly"),
+            (url_for("global_resources"), "weekly"),
+            (url_for("countries_directory"), "weekly"),
+            (url_for("community.feed"), "daily"),
+            (url_for("solutions_page"), "monthly"),
+            (url_for("about_page"), "monthly"),
+            (url_for("contact_page"), "monthly"),
+            (url_for("contribute_page"), "monthly"),
+            (url_for("guidelines_page"), "monthly"),
+            (url_for("legal_page"), "monthly"),
+        ]
+        seen_paths: set[str] = {p for p, _ in urls}
+
+        for mod_slug in list(VISUAL_MODULE_ORDER) + list(ADDITIONAL_MODULE_ORDER) + [
+            m["slug"] for m in SAMPLE_GLOBAL_MODULES
+        ]:
+            p = url_for("education_module_detail", slug=mod_slug)
+            if p not in seen_paths:
+                seen_paths.add(p)
+                urls.append((p, "monthly"))
+
+        for opp in search_wtb_opportunities(lang="en"):
+            p = url_for("waste_to_business_detail", opportunity_id=opp["id"])
+            if p not in seen_paths:
+                seen_paths.add(p)
+                urls.append((p, "monthly"))
+
+        for country in list_countries(lang="en"):
+            p = url_for("country_detail", identifier=country["slug"])
+            if p not in seen_paths:
+                seen_paths.add(p)
+                urls.append((p, "monthly"))
+
+        try:
+            db = get_database()
+            approved_posts = list(
+                db[COMMUNITY_POSTS_COLLECTION]
+                .find({"moderation_status": "approved"}, {"_id": 1})
+                .sort([("created_at", -1)])
+                .limit(50)
+            )
+            for doc in approved_posts:
+                p = url_for("community.post_detail", post_id=str(doc["_id"]))
+                if p not in seen_paths:
+                    seen_paths.add(p)
+                    urls.append((p, "weekly"))
+        except (PyMongoError, ValueError):
+            pass
+
+        xml_items = [
+            f"  <url><loc>{xml_escape(seo_origin + path)}</loc><changefreq>{freq}</changefreq></url>"
+            for path, freq in urls
+        ]
+        xml_body = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "\n".join(xml_items)
+            + "\n</urlset>\n"
+        )
+        resp = Response(xml_body, mimetype="application/xml; charset=utf-8")
+        resp.headers["Cache-Control"] = "public, max-age=1800"
+        return resp
 
     @app.route("/about")
     def about_page():

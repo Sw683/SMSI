@@ -138,6 +138,9 @@ class Config:
         2.0, min(20.0, float(os.environ.get("SMTP_TIMEOUT_SECONDS", "10.0") or "10.0"))
     )
     PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    GA4_MEASUREMENT_ID = (
+        os.environ.get("GA4_MEASUREMENT_ID", "G-R0Y240JLXX").strip() or "G-R0Y240JLXX"
+    )
 
     # Default language at launch
     DEFAULT_LANGUAGE = "en"

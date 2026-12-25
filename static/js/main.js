@@ -605,7 +605,7 @@ function renderWtbOpportunityCards(grid, opportunities, form) {
     const footer = document.createElement("div");
     footer.className = "wtb-card-footer";
     const link = document.createElement("a");
-    link.className = "btn btn-primary";
+    link.className = "btn btn-dark";
     link.href = `${detailBase}${encodeURIComponent(opp.id || "")}`;
     link.textContent = exploreLabel;
     footer.appendChild(link);
@@ -1058,6 +1058,128 @@ function initGlobalCountryCompare() {
   });
 }
 
+const _GA4_ALLOWED_EVENTS = new Set([
+  "sign_up",
+  "login",
+  "community_view",
+  "post_create",
+  "comment_create",
+  "post_like",
+  "waste_report_submit",
+  "booking_start",
+  "booking_complete",
+]);
+
+const _GA4_SAFE_PARAM_ALLOWLIST = new Set([
+  "method",
+  "has_country",
+  "page_language",
+  "waste_category",
+  "has_image",
+  "has_external_link",
+  "moderation_status",
+  "is_reply",
+  "vote_type",
+  "feed_filter_category",
+  "feed_sort",
+  "has_search_query",
+  "posts_shown",
+  "page_number",
+  "viewer_status",
+]);
+
+const _GA4_BLOCKED_KEY_RE =
+  /(email|user.?name|password|token|phone|address|secret|message|title|description|body|reason|comment|ip)/i;
+
+const _dispatchedGa4EventIds = new Set();
+
+function sanitizeGa4Params(rawParams) {
+  const safe = {};
+  if (!rawParams || typeof rawParams !== "object") {
+    return safe;
+  }
+  Object.entries(rawParams).forEach(([key, value]) => {
+    if (
+      !_GA4_SAFE_PARAM_ALLOWLIST.has(key) ||
+      _GA4_BLOCKED_KEY_RE.test(key) ||
+      value === null ||
+      value === undefined
+    ) {
+      return;
+    }
+    if (typeof value === "boolean" || typeof value === "number") {
+      safe[key] = value;
+    } else if (typeof value === "string") {
+      safe[key] = value.slice(0, 64);
+    }
+  });
+  return safe;
+}
+
+function trackGa4Event(eventName, rawParams = {}, eventId = "") {
+  if (!_GA4_ALLOWED_EVENTS.has(eventName) || !document.body) {
+    return false;
+  }
+  const gaId = (document.body.dataset.ga4Id || "").trim();
+  if (!gaId) {
+    return false;
+  }
+  const dedupKey = eventId ? `${eventName}:${eventId}` : "";
+  if (dedupKey) {
+    if (_dispatchedGa4EventIds.has(dedupKey)) {
+      return false;
+    }
+    _dispatchedGa4EventIds.add(dedupKey);
+  }
+  if (typeof window.gtag !== "function") {
+    return false;
+  }
+  const safeParams = sanitizeGa4Params(rawParams);
+  window.gtag("event", eventName, safeParams);
+  return true;
+}
+
+function initSmsiAnalytics() {
+  if (!document.body || !(document.body.dataset.ga4Id || "").trim()) {
+    return;
+  }
+
+  const rawQueued = document.body.dataset.ga4Events || "";
+  if (rawQueued && rawQueued !== "[]") {
+    document.body.dataset.ga4Events = "[]";
+    try {
+      const events = JSON.parse(rawQueued);
+      if (Array.isArray(events)) {
+        events.forEach((ev) => {
+          if (ev && typeof ev.name === "string") {
+            trackGa4Event(ev.name, ev.params || {}, String(ev.event_id || ""));
+          }
+        });
+      }
+    } catch (_err) {}
+  }
+
+  const rawPageEv = (document.body.dataset.ga4PageEvent || "").trim();
+  if (rawPageEv) {
+    document.body.dataset.ga4PageEvent = "";
+    try {
+      const pageEv = JSON.parse(rawPageEv);
+      if (pageEv && typeof pageEv.name === "string") {
+        trackGa4Event(
+          pageEv.name,
+          pageEv.params || {},
+          String(pageEv.event_id || `page:${window.location.pathname}`)
+        );
+      }
+    } catch (_err) {}
+  }
+}
+
+window.smsiAnalytics = {
+  track: trackGa4Event,
+  sanitizeParams: sanitizeGa4Params,
+};
+
 function bootSmsiClient() {
   [
     initMobileNavigation,
@@ -1070,6 +1192,7 @@ function bootSmsiClient() {
     initGlobalCountryDirectory,
     initGlobalCountryCompare,
     initSurveyLauncher,
+    initSmsiAnalytics,
   ].forEach((initializer) => {
     try {
       initializer();

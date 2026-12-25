@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t.resources.page_title }} | {{ app_name }}{% endblock %}
+{% block meta_description %}{{ t.resources.meta_description }}{% endblock %}
 
 {% block content %}
   <!-- ========================================================================
@@ -38,6 +39,16 @@
           <p>{{ db_error }}</p>
         </div>
       {% else %}
+        <!-- Quick Filter Presets (1-tap discovery) -->
+        <nav class="community-topic-strip mb-sm" aria-label="{{ t.resources.quick_presets_label }}">
+          <span class="community-topic-label">{{ t.resources.quick_presets_label }}</span>
+          <a href="{{ url_for('global_resources', guidance='official_guidance') }}" class="community-topic-pill{% if filters.guidance == 'official_guidance' %} is-active{% endif %}">{{ t.resources.preset_official }}</a>
+          <a href="{{ url_for('global_resources', type='dataset') }}" class="community-topic-pill{% if filters.type == 'dataset' %} is-active{% endif %}">{{ t.resources.preset_datasets }}</a>
+          <a href="{{ url_for('global_resources', country='IN') }}" class="community-topic-pill{% if filters.country == 'IN' %} is-active{% endif %}">{{ t.resources.preset_india }}</a>
+          <a href="{{ url_for('global_resources', category='plastic-management') }}" class="community-topic-pill{% if filters.category == 'plastic-management' %} is-active{% endif %}">{{ t.resources.preset_plastics }}</a>
+          <a href="{{ url_for('global_resources', category='electronic-waste') }}" class="community-topic-pill{% if filters.category == 'electronic-waste' %} is-active{% endif %}">{{ t.resources.preset_ewaste }}</a>
+        </nav>
+
         <!-- Search & Multi-Facet Filter Form -->
         <form id="resource-filter-form" class="card resource-filter-card" method="get" action="{{ url_for('global_resources') }}">
           <div class="resource-filter-grid">
@@ -155,9 +166,30 @@
             <article class="card">
               <h3>{{ t.resources.empty_heading }}</h3>
               <p>{{ t.resources.empty_body }}</p>
+              <div class="actions-left mt-sm">
+                <a href="{{ url_for('global_resources') }}" class="btn btn-dark btn-compact">
+                  {{ t.resources.reset_filters }}
+                </a>
+                <a href="{{ url_for('community.feed') }}" class="btn btn-outline btn-compact">
+                  {{ t.resources.cross_link_comm_cta }}
+                </a>
+              </div>
             </article>
           {% endif %}
         </div>
+
+        <aside class="card cross-link-card mt-lg" aria-labelledby="resources-cross-link-heading">
+          <h2 id="resources-cross-link-heading">{{ t.resources.cross_link_heading }}</h2>
+          <p>{{ t.resources.cross_link_body }}</p>
+          <div class="actions-left mt-sm">
+            <a href="{{ url_for('education_hub') }}" class="btn btn-dark btn-compact">
+              {{ t.resources.cross_link_edu_cta }}
+            </a>
+            <a href="{{ url_for('community.feed') }}" class="btn btn-outline btn-compact">
+              {{ t.resources.cross_link_comm_cta }}
+            </a>
+          </div>
+        </aside>
       {% endif %}
     </div>
   </section>

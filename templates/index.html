@@ -1,5 +1,19 @@
 {% extends "base.html" %}
 
+{% block meta_description %}{{ t.home.meta_description }}{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": app_name ~ " — " ~ t.brand.foundation_name,
+  "description": t.brand.vision,
+  "url": canonical_url or url_for('home', _external=True)
+} | tojson }}
+</script>
+{% endblock %}
+
 {% block extra_styles %}
   <link rel="stylesheet" href="{{ static_asset_url('css/hero_story.css') }}" />
 {% endblock %}
@@ -739,6 +753,21 @@
             <li>{{ bullet }}</li>
           {% endfor %}
         </ul>
+
+        <div class="actions-left mt-md">
+          <a href="{{ url_for('community.feed') }}" class="btn btn-dark">
+            {{ t.home.community_visit_cta }}
+          </a>
+          {% if toolbar_user %}
+            <a href="{{ url_for('community.new_post') }}" class="btn btn-outline">
+              {{ t.home.community_new_post_cta }}
+            </a>
+          {% else %}
+            <a href="{{ url_for('community.register') }}" class="btn btn-outline">
+              {{ t.home.community_join_cta }}
+            </a>
+          {% endif %}
+        </div>
       </div>
 
       <div class="card">

@@ -6,6 +6,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ opp.title }} — {{ t.waste_to_business.detail_meta_suffix }}{% endblock %}
+{% block meta_description %}{{ opp.short_description }}{% endblock %}
 
 {% block content %}
   <!-- Opportunity Header & Main Visual -->

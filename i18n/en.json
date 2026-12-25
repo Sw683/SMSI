@@ -92,7 +92,11 @@
       "Post locations store Country (required), State/Province (optional), and City (optional).",
       "Never collects or displays exact residential addresses.",
       "Supports educational articles, images/videos, appreciation, comments, and misleading-content reporting (built in upcoming phases)."
-    ]
+    ],
+    "community_visit_cta": "Explore SMSI Community →",
+    "community_join_cta": "Join Free to Participate",
+    "community_new_post_cta": "Share an Idea or Photo",
+    "meta_description": "SMSI is the Global Environmental Education & Waste-Management Community sharing visual waste modules, verified official resources, country guides, and safe community discussions."
   },
   "education_section": {
     "heading": "Two-Level Global Educational System",
@@ -124,6 +128,7 @@
     "explore_cta": "Explore",
     "empty_results": "No countries match the current filter. Click Show All 15 or clear your search.",
     "open_full_countries_cta": "Open Full Country Directory & Comparison →",
+    "meta_description": "Compare national waste-management rules, recycling frameworks, e-waste programs, and organic recovery across global country profiles on SMSI.",
     "compare_heading": "Compare Countries",
     "compare_subtitle": "Compare household segregation, recycling, e-waste, organics, and core policies across two countries.",
     "compare_country_a": "First Country",
@@ -453,7 +458,18 @@
     "visit_source_cta": "Visit Official Source →",
     "empty_heading": "No matching resources found",
     "empty_body": "Try clearing one of the filters or searching a broader keyword.",
-    "source_language_notice": "Directory controls and category labels are shown in your selected language. Linked external government portals and source descriptions remain in their verified source text."
+    "source_language_notice": "Directory controls and category labels are shown in your selected language. Linked external government portals and source descriptions remain in their verified source text.",
+    "meta_description": "Search official waste-management agencies, regulatory portals, verified datasets, and international research directories across SMSI Global Resources.",
+    "quick_presets_label": "Quick filters:",
+    "preset_datasets": "Verified Datasets",
+    "preset_official": "Official Agencies",
+    "preset_india": "India Guidance",
+    "preset_plastics": "Plastics",
+    "preset_ewaste": "E-Waste",
+    "cross_link_heading": "Apply Verified Guidance With SMSI Tools",
+    "cross_link_body": "Combine official regulatory portals with visual handling modules or ask local waste-sorting questions in SMSI Community.",
+    "cross_link_edu_cta": "Explore Education Hub →",
+    "cross_link_comm_cta": "Discuss in SMSI Community →"
   },
   "education": {
     "hub_page_title": "Visual & Expanded Learning Hub",
@@ -603,7 +619,17 @@
     "question_label": "Question",
     "check_quiz_btn": "Check Quiz Answers",
     "reset_quiz_btn": "Reset Quiz",
-    "related_heading": "Explore More Educational Modules"
+    "related_heading": "Explore More Educational Modules",
+    "hub_meta_description": "Visual & Expanded SMSI Learning Hub featuring science modules, SVG infographics, safety handling steps, country rules, and interactive quizzes.",
+    "hub_quick_nav_label": "Learning path & sections:",
+    "hub_quick_core": "Core 4 Modules",
+    "hub_quick_specialized": "Specialized 6 Modules",
+    "hub_quick_more": "Foundational Guide",
+    "hub_next_heading": "Continue Beyond the Modules",
+    "hub_next_body": "Turn environmental knowledge into practical daily habits, circular small-business learning, or shared local discussions.",
+    "hub_next_wtb_cta": "Explore Waste to Business →",
+    "hub_next_community_cta": "Join SMSI Community →",
+    "hub_next_resources_cta": "Open Resource Directory →"
   },
   "footer": {
     "aria_label": "Global Footer",
@@ -826,6 +852,7 @@
   },
   "waste_to_business": {
     "meta_title": "Waste to Business — Turn Waste Into Opportunity | SMSI",
+    "meta_description": "Educational guide to circular small-business and resource recovery pathways across organic, plastic, paper, e-waste, and textile materials with transparent safety guidance.",
     "detail_meta_suffix": "Waste to Business | SMSI",
     "breadcrumb_hub": "Waste to Business",
     "hero_kicker": "SMSI Circular Livelihoods & Research Hub",
@@ -932,7 +959,11 @@
     "calc_out_total_cost": "Estimated Total Batch Cost",
     "calc_out_revenue": "Estimated Gross Revenue",
     "calc_out_profit": "Estimated Net Profit / Loss",
-    "calc_out_unit_cost": "Estimated Cost per Product"
+    "calc_out_unit_cost": "Estimated Cost per Product",
+    "cross_link_heading": "Learn Safety & Share Local Recovery Experience",
+    "cross_link_body": "Pair these circular opportunity guides with universal material science in our Learning Hub or discuss practical reuse workflows with SMSI Community members.",
+    "cross_link_edu_cta": "Review Learning Hub Safety →",
+    "cross_link_comm_cta": "Discuss Reuse & Repair in Community →"
   },
   "errors": {
     "home_modules_db": "Visual modules could not be loaded from MongoDB right now. Visit /api/health for database diagnostics.",
@@ -963,6 +994,7 @@
     "survey_retry_btn": "Retry Submission",
     "survey_duplicate_notice": "This response has already been recorded. Thank you!",
     "survey_storage_unavailable": "Google Sheets survey storage is not configured yet, so your response could not be recorded.",
+    "community_submitting": "Submitting...",
     "survey_network_error": "Could not reach the server to save your survey response. Your selections are kept—please retry in a moment.",
     "wtb_count_template": "Showing {count} verified Waste to Business guides",
     "wtb_empty_title": "No matching opportunities found",
@@ -1082,6 +1114,7 @@
     ]
   },
   "community": {
+    "meta_description": "Join SMSI Community to share practical waste-segregation ideas, composting methods, recycling projects, and constructive feedback worldwide.",
     "heading": "SMSI Community",
     "tagline": "Share ideas. Learn together. Create a cleaner future.",
     "intro_lines": {
@@ -1099,6 +1132,7 @@
     "breadcrumb_post": "Discussion",
     "nav_actions": {
       "create_post_btn": "Create a Post",
+      "join_community_btn": "Join Community Free",
       "login_btn": "Login",
       "register_btn": "Create Account",
       "logout_btn": "Log Out",
@@ -1108,7 +1142,22 @@
       "guest_mode_note": "Browsing as Guest — read, explore media, and report issues freely; log in to post, comment, or vote.",
       "guest_continue_btn": "Continue as Guest"
     },
+    "onboarding": {
+      "heading": "Start Participating in 3 Simple Steps",
+      "step1_title": "1. Explore Topics",
+      "step1_body": "Read verified member projects and feedback openly—no account required to browse.",
+      "step2_title": "2. Sign Up Free",
+      "step2_body": "Register with email or Google Sign-In to share posts, photos, comments, and reasoned votes.",
+      "step3_title": "3. Safe Publication",
+      "step3_body": "New posts enter admin moderation (pending_review) before appearing publicly so discussions stay safe."
+    },
+    "submissions": {
+      "heading": "Your Submitted Posts",
+      "subtitle": "Visible only to you while awaiting review or after moderation updates.",
+      "open_link": "View status →"
+    },
     "filters": {
+      "quick_topics_label": "Browse by waste topic:",
       "category_label": "Waste category",
       "all_categories": "All Waste Categories",
       "search_label": "Search discussions",
@@ -1260,9 +1309,40 @@
       "youtube_label": "Optional YouTube link (https://www.youtube.com/watch?v=... or https://youtu.be/...)",
       "links_hint": "Only verified https:// Instagram and YouTube links are accepted.",
       "submit_btn": "Submit Post for Review",
-      "moderation_notice": "Review policy: New posts stay pending_review until an SMSI moderator verifies relevance and safety."
+      "submitting_btn": "Submitting Post...",
+      "moderation_notice": "Review policy: New posts stay pending_review until an SMSI moderator verifies relevance and safety.",
+      "suggested_heading": "Suggested discussion starters (tap to pre-fill and customize):",
+      "topics": [
+        {
+          "label": "Kitchen Composting Setup",
+          "category": "composting",
+          "title": "Practical home composting setup for kitchen wet waste",
+          "prompt": "Method used (aerobic bin, bokashi, or pit), wet-to-dry leaf balance, odor prevention, and typical compost maturity results:"
+        },
+        {
+          "label": "Dry Plastic Sorting",
+          "category": "plastic-management",
+          "title": "Keeping household dry plastics clean and sorted for recycling",
+          "prompt": "How plastics are rinsed, dried, separated by resin type/rigidity, and handed over to clean collection channels:"
+        },
+        {
+          "label": "E-Waste & Battery Safety",
+          "category": "e-waste",
+          "title": "Safe storage and authorized drop-off for old batteries and electronics",
+          "prompt": "Precautions used (terminal taping, intact casing storage) and authorized municipal or manufacturer take-back center used:"
+        },
+        {
+          "label": "Repair & Reuse Guide",
+          "category": "reuse-repair",
+          "title": "Repair or reuse method extending household product lifespan",
+          "prompt": "Item repaired or repurposed, tools or materials required, safety checks, and lasting reduction in everyday waste:"
+        }
+      ]
     },
     "detail": {
+      "jump_comments_btn": "Jump to Discussion",
+      "jump_feedback_btn": "Jump to Feedback",
+      "submitting_btn": "Submitting...",
       "pending_banner_title": "Awaiting Admin Approval",
       "pending_banner_body": "Thank you for contributing! This post is currently in the moderation review queue (pending_review) and is not publicly visible in the feed yet.",
       "rejected_banner": "This post is not approved for public display.",

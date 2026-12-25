@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t.education.hub_page_title }} | {{ app_name }}{% endblock %}
+{% block meta_description %}{{ t.education.hub_meta_description }}{% endblock %}
 
 {% block content %}
   <section class="module-hero">
@@ -25,13 +26,24 @@
         {{ t.education.hub_separation_body_suffix }}
       </div>
 
+      <nav class="hub-quick-bar mb-md" aria-label="{{ t.education.hub_quick_nav_label }}">
+        <span class="community-topic-label">{{ t.education.hub_quick_nav_label }}</span>
+        <a href="#core-modules" class="community-topic-pill">{{ t.education.hub_quick_core }}</a>
+        <a href="#specialized-modules" class="community-topic-pill">{{ t.education.hub_quick_specialized }}</a>
+        {% if other_modules %}
+          <a href="#foundational-modules" class="community-topic-pill">{{ t.education.hub_quick_more }}</a>
+        {% endif %}
+        <a href="{{ url_for('waste_to_business') }}" class="community-topic-pill">{{ t.footer.quick_links.waste_to_business }}</a>
+        <a href="{{ url_for('community.feed') }}" class="community-topic-pill">{{ t.nav.community }}</a>
+      </nav>
+
       {% if db_error %}
         <div class="card error-card">
           <h2>{{ t.common.db_error_heading }}</h2>
           <p>{{ db_error }}</p>
         </div>
       {% else %}
-        <header class="section-header">
+        <header id="core-modules" class="section-header">
           <h2>{{ t.education.core_heading }}</h2>
           <p>{{ t.education.core_intro }}</p>
         </header>
@@ -44,7 +56,7 @@
         </div>
 
         {% if additional_modules %}
-          <header class="section-header sub-header">
+          <header id="specialized-modules" class="section-header sub-header">
             <h2>{{ t.education.specialized_heading }}</h2>
             <p>{{ t.education.specialized_intro }}</p>
           </header>
@@ -58,18 +70,34 @@
         {% endif %}
 
         {% if other_modules %}
-          <header class="section-header sub-header">
-            <h3>{{ t.education.other_heading }}</h3>
+          <header id="foundational-modules" class="section-header sub-header">
+            <h2>{{ t.education.other_heading }}</h2>
             <p>{{ t.education.other_intro }}</p>
           </header>
 
           <div class="edu-cards-grid">
-            {% set card_heading_tag = "h4" %}
+            {% set card_heading_tag = "h3" %}
             {% for mod in other_modules %}
               {% include "partials/education_card.html" %}
             {% endfor %}
           </div>
         {% endif %}
+
+        <aside class="card cross-link-card mt-lg" aria-labelledby="hub-next-heading">
+          <h2 id="hub-next-heading">{{ t.education.hub_next_heading }}</h2>
+          <p>{{ t.education.hub_next_body }}</p>
+          <div class="actions-left mt-sm">
+            <a href="{{ url_for('waste_to_business') }}" class="btn btn-dark btn-compact">
+              {{ t.education.hub_next_wtb_cta }}
+            </a>
+            <a href="{{ url_for('community.feed') }}" class="btn btn-outline btn-compact">
+              {{ t.education.hub_next_community_cta }}
+            </a>
+            <a href="{{ url_for('global_resources') }}" class="btn btn-outline btn-compact">
+              {{ t.education.hub_next_resources_cta }}
+            </a>
+          </div>
+        </aside>
       {% endif %}
     </div>
   </section>

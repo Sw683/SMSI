@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ country.name }} — {{ t.countries_section.heading }} | {{ app_name }}{% endblock %}
+{% block meta_description %}{{ country.name }}: {{ country.highlight }}{% endblock %}
 
 {% block content %}
   <!-- ========================================================================
