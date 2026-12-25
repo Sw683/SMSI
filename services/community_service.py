@@ -12,6 +12,7 @@ Handles:
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import hashlib
 import io
 import re
@@ -54,6 +55,7 @@ from services.auth_service import check_and_increment_rate_limit
 _MAX_IMAGE_PIXELS = 20_000_000
 _MAX_IMAGE_EDGE_PX = 1600
 _MAX_EXTERNAL_LINKS_PER_POST = 3
+_DUPLICATE_SUBMISSION_WINDOW_SECONDS = 180
 
 _DISALLOWED_UPLOAD_EXTENSIONS = frozenset(
     {
@@ -593,6 +595,29 @@ def create_community_post(
     )
     validated_links = validate_external_links(external_links)
 
+    norm_cat = (category or "").strip().lower()
+    recent_posts = list(
+        database[COMMUNITY_POSTS_COLLECTION]
+        .find({"author_id": author_oid, "title": clean_title})
+        .sort([("created_at", DESCENDING)])
+        .limit(1)
+    )
+    if recent_posts:
+        latest_post = recent_posts[0]
+        latest_created = latest_post.get("created_at")
+        if latest_created is not None:
+            if latest_created.tzinfo is None:
+                latest_created = latest_created.replace(tzinfo=timezone.utc)
+            age_secs = (utc_now() - latest_created).total_seconds()
+            if (
+                0 <= age_secs <= _DUPLICATE_SUBMISSION_WINDOW_SECONDS
+                and latest_post.get("category") == norm_cat
+                and latest_post.get("description") == clean_description
+            ):
+                raise CommunityConflictError(
+                    "Duplicate submission blocked: you already submitted this exact post moments ago."
+                )
+
     max_images = _cfg_int(
         app_config, "COMMUNITY_MAX_IMAGES_PER_POST", Config.COMMUNITY_MAX_IMAGES_PER_POST
     )
@@ -689,6 +714,42 @@ def list_approved_community_posts(
     }
 
 
+def list_member_recent_submissions(
+    database: Database,
+    *,
+    author_user: Mapping[str, Any] | None,
+    limit: int = 5,
+) -> list[dict[str, Any]]:
+    """Return a logged-in member's own recent submissions and moderation statuses safely."""
+    if not isinstance(author_user, Mapping) or author_user.get("status") != "active":
+        return []
+    try:
+        author_oid = coerce_object_id(author_user.get("id"), "author_id")
+    except ValueError:
+        return []
+
+    docs = list(
+        database[COMMUNITY_POSTS_COLLECTION]
+        .find({"author_id": author_oid})
+        .sort([("created_at", DESCENDING)])
+        .limit(max(1, min(10, int(limit))))
+    )
+    items: list[dict[str, Any]] = []
+    for doc in docs:
+        status = str(doc.get("moderation_status") or "pending_review")
+        items.append(
+            {
+                "id": str(doc["_id"]),
+                "title": doc["title"],
+                "category": doc["category"],
+                "moderation_status": status,
+                "created_at": doc["created_at"],
+                "moderation_note": doc.get("moderation_note") if status != "approved" else None,
+            }
+        )
+    return items
+
+
 def get_community_post_detail(
     database: Database,
     post_id: Any,
@@ -780,6 +841,27 @@ def add_community_comment(
     clean_body = _validate_clean_non_spam_text(
         body, "body", min_len=2, max_len=1200, multiline=True
     )
+
+    recent_comments = list(
+        database[COMMUNITY_COMMENTS_COLLECTION]
+        .find({"post_id": post_oid, "author_id": author_oid})
+        .sort([("created_at", DESCENDING)])
+        .limit(1)
+    )
+    if recent_comments:
+        latest_c = recent_comments[0]
+        latest_c_at = latest_c.get("created_at")
+        if latest_c_at is not None:
+            if latest_c_at.tzinfo is None:
+                latest_c_at = latest_c_at.replace(tzinfo=timezone.utc)
+            if (
+                0 <= (utc_now() - latest_c_at).total_seconds() <= _DUPLICATE_SUBMISSION_WINDOW_SECONDS
+                and latest_c.get("parent_comment_id") == parent_oid
+                and latest_c.get("body") == clean_body
+            ):
+                raise CommunityConflictError(
+                    "Duplicate comment blocked: your identical comment was already posted."
+                )
 
     try:
         comment_doc = build_community_comment_document(

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t.community.new_post.page_title }} | {{ app_name }}{% endblock %}
+{% block meta_description %}{{ t.community.new_post.subtitle }}{% endblock %}
 
 {% block content %}
   <section class="module-hero community-hero">
@@ -25,6 +26,23 @@
         {{ t.community.new_post.moderation_notice }}
       </div>
 
+      <div class="card community-topics-box mb-md" aria-label="{{ t.community.new_post.suggested_heading }}">
+        <p class="community-topics-heading"><strong>{{ t.community.new_post.suggested_heading }}</strong></p>
+        <div class="community-topic-strip community-topic-starters">
+          {% for starter in t.community.new_post.topics %}
+            <button
+              type="button"
+              class="community-topic-pill"
+              data-topic-fill="true"
+              data-topic-category="{{ starter.category }}"
+              data-topic-title="{{ starter.title }}"
+              data-topic-prompt="{{ starter.prompt }}"
+              aria-pressed="false"
+            >{{ starter.label }}</button>
+          {% endfor %}
+        </div>
+      </div>
+
       {% if form_error %}
         <div class="card error-card mb-md" role="alert">
           <p>{{ form_error }}</p>
@@ -40,7 +58,10 @@
         <input type="hidden" name="csrf_token" value="{{ community_csrf_token }}" />
 
         <div class="filter-field">
-          <label for="post-title">{{ t.community.new_post.title_label }}</label>
+          <div class="community-field-head">
+            <label for="post-title">{{ t.community.new_post.title_label }}</label>
+            <span class="community-field-hint" data-char-counter-for="post-title">0 / 140</span>
+          </div>
           <input
             type="text"
             id="post-title"
@@ -80,7 +101,10 @@
         </div>
 
         <div class="filter-field">
-          <label for="post-description">{{ t.community.new_post.description_label }}</label>
+          <div class="community-field-head">
+            <label for="post-description">{{ t.community.new_post.description_label }}</label>
+            <span class="community-field-hint" data-char-counter-for="post-description">0 / 4000</span>
+          </div>
           <textarea
             id="post-description"
             name="description"

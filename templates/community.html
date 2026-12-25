@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t.community.heading }} | {{ app_name }}{% endblock %}
+{% block meta_description %}{{ t.community.meta_description }}{% endblock %}
 
 {% block content %}
   <section class="community-hero-band">
@@ -28,6 +29,14 @@
           <a href="{{ url_for('community.new_post') }}" class="btn btn-primary community-create-cta">
             {{ t.community.nav_actions.create_post_btn }}
           </a>
+          {% if not community_user %}
+            <a href="{{ url_for('community.register') }}" class="btn btn-secondary">
+              {{ t.community.nav_actions.join_community_btn }}
+            </a>
+            <a href="{{ url_for('community.login') }}" class="btn btn-secondary">
+              {{ t.community.nav_actions.login_btn }}
+            </a>
+          {% endif %}
           {% if community_user and community_user.role == 'admin' %}
             <a href="{{ url_for('community.admin_dashboard') }}" class="btn btn-secondary">
               {{ t.community.nav_actions.admin_btn }}
@@ -38,9 +47,75 @@
     </div>
   </section>
 
+  {% if not community_user %}
+    <section class="community-onboarding-band" aria-labelledby="community-onboarding-heading">
+      <div class="container">
+        <h2 id="community-onboarding-heading" class="community-onboarding-heading">{{ t.community.onboarding.heading }}</h2>
+        <div class="community-onboarding-grid">
+          <article class="card community-step-card">
+            <h3>{{ t.community.onboarding.step1_title }}</h3>
+            <p>{{ t.community.onboarding.step1_body }}</p>
+          </article>
+          <article class="card community-step-card">
+            <h3>{{ t.community.onboarding.step2_title }}</h3>
+            <p>{{ t.community.onboarding.step2_body }}</p>
+          </article>
+          <article class="card community-step-card">
+            <h3>{{ t.community.onboarding.step3_title }}</h3>
+            <p>{{ t.community.onboarding.step3_body }}</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
   <section class="section community-feed-section">
     <div class="container">
       {% include "partials/community_flash.html" %}
+
+      {% if community_user and member_submissions %}
+        <div class="card community-member-submissions mb-md" aria-labelledby="member-submissions-heading">
+          <div class="community-submissions-head">
+            <div>
+              <h2 id="member-submissions-heading">{{ t.community.submissions.heading }}</h2>
+              <p class="community-field-hint">{{ t.community.submissions.subtitle }}</p>
+            </div>
+            <a href="{{ url_for('community.new_post') }}" class="btn btn-outline btn-compact">
+              {{ t.community.nav_actions.create_post_btn }}
+            </a>
+          </div>
+          <ul class="community-submission-list">
+            {% for sub in member_submissions %}
+              <li class="community-submission-item">
+                <div class="community-submission-meta">
+                  <span class="badge {% if sub.moderation_status == 'approved' %}badge-live{% else %}badge-planned{% endif %}">
+                    {{ sub.moderation_status }}
+                  </span>
+                  <span class="pill-tag">{{ t.community.categories.get(sub.category, sub.category) }}</span>
+                  <strong>{{ sub.title }}</strong>
+                </div>
+                <a href="{{ url_for('community.post_detail', post_id=sub.id) }}" class="module-link">
+                  {{ t.community.submissions.open_link }}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <div class="community-topic-strip" aria-label="{{ t.community.filters.quick_topics_label }}">
+        <span class="community-topic-label">{{ t.community.filters.quick_topics_label }}</span>
+        <a
+          href="{{ url_for('community.feed', sort=filters.sort) }}"
+          class="community-topic-pill{% if not filters.category %} is-active{% endif %}"
+        >{{ t.community.filters.all_categories }}</a>
+        {% for cat_key in ('composting', 'plastic-management', 'e-waste', 'recycling', 'reuse-repair', 'waste-reduction', 'hazardous-waste') %}
+          <a
+            href="{{ url_for('community.feed', category=cat_key, sort=filters.sort) }}"
+            class="community-topic-pill{% if filters.category == cat_key %} is-active{% endif %}"
+          >{{ t.community.categories.get(cat_key, cat_key) }}</a>
+        {% endfor %}
+      </div>
 
       <div class="community-feed-header">
         <h2>{{ t.community.filters.latest_heading }}</h2>
@@ -197,6 +272,25 @@
             <div class="card callout-note">
               <h2>{{ t.community.filters.empty_title }}</h2>
               <p>{{ t.community.filters.empty_body }}</p>
+              <div class="actions-left mt-sm">
+                {% if filters.category or filters.q or filters.sort != 'newest' %}
+                  <a href="{{ url_for('community.feed') }}" class="btn btn-outline btn-compact">
+                    {{ t.community.filters.reset_btn }}
+                  </a>
+                {% endif %}
+                {% if community_user %}
+                  <a href="{{ url_for('community.new_post') }}" class="btn btn-dark btn-compact">
+                    {{ t.community.nav_actions.create_post_btn }}
+                  </a>
+                {% else %}
+                  <a href="{{ url_for('community.register') }}" class="btn btn-dark btn-compact">
+                    {{ t.community.nav_actions.join_community_btn }}
+                  </a>
+                {% endif %}
+                <a href="{{ url_for('education_hub') }}" class="btn btn-outline btn-compact">
+                  {{ t.footer.quick_links.education }}
+                </a>
+              </div>
             </div>
           {% endif %}
         </div>

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import secrets
 from urllib.parse import urlsplit
 
 from flask import (
@@ -35,6 +36,7 @@ from db.community_schemas import (
 from db.connection import get_database
 from i18n.loader import get_translations
 from services.auth_service import (
+    USER_SESSION_KEY,
     AuthValidationError,
     AuthenticationFailedError,
     AuthorizationError,
@@ -74,6 +76,7 @@ from services.email_service import (
 )
 from services.community_service import (
     CommunityConflictError,
+    CommunityError,
     CommunityNotFoundError,
     CommunityPermissionError,
     CommunityValidationError,
@@ -82,6 +85,7 @@ from services.community_service import (
     get_community_post_detail,
     list_admin_moderation_queue,
     list_approved_community_posts,
+    list_member_recent_submissions,
     list_post_comments,
     list_post_vote_reasons,
     moderate_community_comment,
@@ -194,6 +198,47 @@ def inject_community_context():
     }
 
 
+_GA4_SAFE_ALLOWED_EVENTS = frozenset(
+    {"sign_up", "login", "post_create", "comment_create", "post_like"}
+)
+_GA4_SAFE_PARAM_KEYS = frozenset(
+    {
+        "method",
+        "has_country",
+        "page_language",
+        "waste_category",
+        "has_image",
+        "has_external_link",
+        "moderation_status",
+        "is_reply",
+        "vote_type",
+    }
+)
+
+
+def _queue_ga4_event(event_name: str, params: dict | None = None) -> None:
+    """Append one privacy-safe server-confirmed GA4 event to session flash queue."""
+    if event_name not in _GA4_SAFE_ALLOWED_EVENTS:
+        return
+    clean_params: dict[str, object] = {}
+    for k, v in (params or {}).items():
+        if k not in _GA4_SAFE_PARAM_KEYS or v is None:
+            continue
+        if isinstance(v, (bool, int)):
+            clean_params[k] = v
+        elif isinstance(v, str):
+            clean_params[k] = v[:64]
+    queued = list(session.get("_ga4_events") or [])
+    queued.append(
+        {
+            "event_id": secrets.token_hex(8),
+            "name": event_name,
+            "params": clean_params,
+        }
+    )
+    session["_ga4_events"] = queued[-10:]
+
+
 @community_bp.route("", methods=["GET"])
 def feed():
     """Render public SMSI Community hub with approved posts, filters, and future ad rail."""
@@ -211,18 +256,27 @@ def feed():
         page = 1
 
     feed_data = {"posts": [], "total": 0, "page": page, "page_size": 12}
+    member_submissions = []
+    viewer = None
     db_error = None
     filter_error = None
 
     try:
+        db = get_database()
         feed_data = list_approved_community_posts(
-            get_database(),
+            db,
             category=category,
             keyword=keyword,
             sort=sort,
             page=page,
             page_size=12,
         )
+        if session.get(USER_SESSION_KEY):
+            viewer = get_current_community_user(db, session)
+            if viewer is not None:
+                member_submissions = list_member_recent_submissions(
+                    db, author_user=viewer, limit=5
+                )
     except CommunityValidationError as exc:
         filter_error = str(exc)
         category = ""
@@ -235,12 +289,28 @@ def feed():
     except (PyMongoError, ValueError):
         db_error = c_i18n["errors"]["db_unavailable"]
 
+    ga4_page_event = {
+        "event_id": secrets.token_hex(8),
+        "name": "community_view",
+        "params": {
+            "feed_filter_category": category or "all",
+            "feed_sort": sort,
+            "has_search_query": bool(keyword),
+            "posts_shown": len(feed_data.get("posts") or []),
+            "page_number": int(feed_data.get("page") or page),
+            "viewer_status": "member" if viewer else "guest",
+            "page_language": _resolved_lang(),
+        },
+    }
+
     return render_template(
         "community.html",
         feed_data=feed_data,
+        member_submissions=member_submissions,
         filters={"category": category, "q": keyword, "sort": sort},
         db_error=db_error,
         filter_error=filter_error,
+        ga4_page_event=ga4_page_event,
     )
 
 
@@ -430,6 +500,14 @@ def register():
             country_code=country_code,
         )
         login_user_session(session, user)
+        _queue_ga4_event(
+            "sign_up",
+            {
+                "method": "email",
+                "has_country": bool(country_code),
+                "page_language": _resolved_lang(),
+            },
+        )
         flash(c_i18n["flash"]["registered"].format(username=user["username"]), "success")
         return redirect(next_url, code=302)
     except AuthValidationError as exc:
@@ -498,6 +576,11 @@ def login():
         if should_offer_link:
             return redirect(url_for("community.confirm_oauth_link", next=next_url), code=302)
 
+        if user.get("role") != "admin":
+            _queue_ga4_event(
+                "login",
+                {"method": "email", "page_language": _resolved_lang()},
+            )
         flash(c_i18n["flash"]["logged_in"].format(username=user["username"]), "success")
         return redirect(next_url, code=302)
     except RateLimitExceededError as exc:
@@ -570,6 +653,11 @@ def _handle_verified_oauth_result(verified: dict, next_url: str, c_i18n: dict):
     if outcome["outcome"] == "authenticated":
         user = outcome["user"]
         login_user_session(session, user)
+        if user.get("role") != "admin":
+            _queue_ga4_event(
+                "login",
+                {"method": "google", "page_language": _resolved_lang()},
+            )
         flash(c_i18n["flash"]["logged_in"].format(username=user["username"]), "success")
         return redirect(next_url, code=302)
 
@@ -671,6 +759,14 @@ def complete_oauth_profile():
         )
         clear_pending_oauth_identity(session)
         login_user_session(session, user)
+        _queue_ga4_event(
+            "sign_up",
+            {
+                "method": "google",
+                "has_country": bool(country_code),
+                "page_language": _resolved_lang(),
+            },
+        )
         flash(c_i18n["flash"]["registered"].format(username=user["username"]), "success")
         return redirect(next_url, code=302)
     except AuthValidationError as exc:
@@ -1201,10 +1297,29 @@ def new_post():
             external_links=external_links,
             app_config=current_app.config,
         )
+        _queue_ga4_event(
+            "post_create",
+            {
+                "waste_category": created_post.get("category") or category,
+                "has_image": bool(created_post.get("images")),
+                "has_external_link": bool(created_post.get("external_links")),
+                "moderation_status": created_post.get("moderation_status", "pending_review"),
+                "page_language": _resolved_lang(),
+            },
+        )
         flash(c_i18n["flash"]["post_pending_review"], "success")
         return redirect(
             url_for("community.post_detail", post_id=created_post["id"], submitted="1"),
             code=302,
+        )
+    except CommunityConflictError as exc:
+        return (
+            render_template(
+                "community_new.html",
+                form_error=str(exc),
+                form_values=form_values,
+            ),
+            409,
         )
     except (CommunityValidationError, CommunityPermissionError) as exc:
         return (
@@ -1291,13 +1406,28 @@ def vote_post(post_id: str):
     reason = request.form.get("reason", "")
 
     try:
-        submit_post_vote(
+        vote_result = submit_post_vote(
             db,
             post_id=post_id,
             voter_user=member,
             vote=vote_choice,
             reason=reason,
         )
+        if vote_result.get("vote") == "good":
+            post_cat = ""
+            try:
+                post_meta = get_community_post_detail(db, post_id, viewer_user=member)
+                post_cat = str(post_meta.get("category") or "")
+            except (CommunityError, PyMongoError, ValueError):
+                post_cat = ""
+            _queue_ga4_event(
+                "post_like",
+                {
+                    "vote_type": "good",
+                    "waste_category": post_cat,
+                    "page_language": _resolved_lang(),
+                },
+            )
         flash(c_i18n["flash"]["vote_saved"], "success")
     except CommunityNotFoundError:
         return _render_error_page(
@@ -1347,7 +1477,23 @@ def comment_post(post_id: str):
             body=body,
             parent_comment_id=parent_comment_id,
         )
+        post_cat = ""
+        try:
+            post_meta = get_community_post_detail(db, post_id, viewer_user=member)
+            post_cat = str(post_meta.get("category") or "")
+        except (CommunityError, PyMongoError, ValueError):
+            post_cat = ""
+        _queue_ga4_event(
+            "comment_create",
+            {
+                "is_reply": bool(parent_comment_id),
+                "waste_category": post_cat,
+                "page_language": _resolved_lang(),
+            },
+        )
         flash(c_i18n["flash"]["comment_posted"], "success")
+    except CommunityConflictError as exc:
+        flash(str(exc), "warning")
     except CommunityNotFoundError:
         return _render_error_page(
             c_i18n["errors"]["post_not_found_title"],
@@ -1467,7 +1613,7 @@ def admin_dashboard():
             503,
         )
 
-    return render_template("community_admin.html", queue=queue)
+    return render_template("community_admin.html", queue=queue, suppress_analytics=True)
 
 
 @community_bp.route("/admin/posts/<string:post_id>/moderate", methods=["POST"])

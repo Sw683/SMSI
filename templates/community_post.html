@@ -1,6 +1,23 @@
 {% extends "base.html" %}
 
 {% block title %}{{ post.title }} | {{ t.community.heading }}{% endblock %}
+{% block meta_description %}{{ post.description | truncate(155) }}{% endblock %}
+{% block og_type %}article{% endblock %}
+
+{% block extra_head %}
+{% if post.moderation_status == 'approved' %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "DiscussionForumPosting",
+  "headline": post.title,
+  "articleSection": t.community.categories.get(post.category, post.category),
+  "datePublished": post.created_at.strftime('%Y-%m-%dT%H:%M:%SZ'),
+  "url": canonical_url or url_for('community.post_detail', post_id=post.id, _external=True)
+} | tojson }}
+</script>
+{% endif %}
+{% endblock %}
 
 {% block content %}
   <section class="module-hero community-hero">
@@ -135,6 +152,15 @@
       </article>
 
       {% if post.moderation_status == 'approved' %}
+        <nav class="community-jump-bar mb-md" aria-label="{{ t.community.breadcrumb_post }}">
+          <a href="#comments" class="btn btn-dark btn-compact">
+            {{ t.community.detail.jump_comments_btn }} ({{ post.comment_count }})
+          </a>
+          <a href="#feedback" class="btn btn-outline btn-compact">
+            {{ t.community.detail.jump_feedback_btn }} ({{ vote_data.good_count + vote_data.bad_count }})
+          </a>
+        </nav>
+
         <!-- Reasoned Good / Bad Voting Section -->
         <section id="feedback" class="card mb-md">
           <h2>{{ t.community.detail.feedback_heading }}</h2>

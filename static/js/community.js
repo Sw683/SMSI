@@ -158,8 +158,81 @@
     }
   }
 
+  function initCommunityTopicStarters() {
+    const buttons = document.querySelectorAll("[data-topic-fill]");
+    const titleInput = document.getElementById("post-title");
+    const categorySelect = document.getElementById("post-category");
+    const descInput = document.getElementById("post-description");
+    if (!buttons.length || !titleInput || !categorySelect || !descInput) {
+      return;
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextCat = (btn.dataset.topicCategory || "").trim();
+        const nextTitle = (btn.dataset.topicTitle || "").trim();
+        const nextPrompt = (btn.dataset.topicPrompt || "").trim();
+        if (nextCat) {
+          categorySelect.value = nextCat;
+        }
+        if (nextTitle && !titleInput.value.trim()) {
+          titleInput.value = nextTitle;
+        }
+        if (nextPrompt && !descInput.value.trim()) {
+          descInput.value = nextPrompt;
+        }
+        buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === btn)));
+        titleInput.dispatchEvent(new Event("input"));
+        descInput.dispatchEvent(new Event("input"));
+        titleInput.focus();
+      });
+    });
+  }
+
+  function initCommunityCharCounters() {
+    const counters = document.querySelectorAll("[data-char-counter-for]");
+    counters.forEach((counter) => {
+      const targetId = counter.dataset.charCounterFor;
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) {
+        return;
+      }
+      const maxLen = input.getAttribute("maxlength") || "";
+      const updateCounter = () => {
+        const currentLen = (input.value || "").length;
+        counter.textContent = maxLen ? `${currentLen} / ${maxLen}` : String(currentLen);
+      };
+      input.addEventListener("input", updateCounter);
+      updateCounter();
+    });
+  }
+
+  function initCommunitySubmitGuard() {
+    const forms = document.querySelectorAll("form.community-form");
+    const submittingText = getCommunityJsTranslation("community_submitting", "Submitting...");
+    forms.forEach((form) => {
+      form.addEventListener("submit", (event) => {
+        if (form.dataset.submitting === "1") {
+          event.preventDefault();
+          return;
+        }
+        form.dataset.submitting = "1";
+        const submitButtons = form.querySelectorAll('button[type="submit"]');
+        submitButtons.forEach((btn) => {
+          btn.disabled = true;
+          if (!btn.name) {
+            btn.textContent = submittingText;
+          }
+        });
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initImageUploadPreview();
     initGoogleIdentitySignIn();
+    initCommunityTopicStarters();
+    initCommunityCharCounters();
+    initCommunitySubmitGuard();
   });
 })();
