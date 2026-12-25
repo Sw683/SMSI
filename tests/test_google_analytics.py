@@ -61,6 +61,9 @@ class GoogleAnalyticsIntegrationTests(unittest.TestCase):
         ga_owners = []
         for path in template_files:
             rel_name = path.relative_to(TEMPLATES_DIR).as_posix()
+            if rel_name.startswith("dataset_review"):
+                # Isolated loopback-only dataset review tool template
+                continue
             text = path.read_text(encoding="utf-8")
             if re.search(r"<head[\s>]", text, re.IGNORECASE):
                 head_owners.append(rel_name)
@@ -71,8 +74,18 @@ class GoogleAnalyticsIntegrationTests(unittest.TestCase):
         self.assertEqual(ga_owners, ["base.html"])
 
         base_html = (TEMPLATES_DIR / "base.html").read_text(encoding="utf-8")
-        self.assertEqual(base_html.count(GA_SCRIPT_SRC), 1)
-        self.assertEqual(base_html.count(f"gtag('config', '{GA_MEASUREMENT_ID}')"), 1)
+        self.assertIn("https://www.googletagmanager.com/gtag/js?id={{ active_ga4_id }}", base_html)
+        self.assertIn("gtag('config', '{{ active_ga4_id }}');", base_html)
+        self.assertIn("ga4_measurement_id | default('G-R0Y240JLXX'", base_html)
+
+    def test_ga4_measurement_id_is_configurable_without_losing_default(self):
+        self.assertEqual(self.app.config["GA4_MEASUREMENT_ID"], GA_MEASUREMENT_ID)
+        with patch.object(self.app, "config", {**self.app.config, "GA4_MEASUREMENT_ID": "G-CUSTOM9999"}):
+            resp = self.client.get("/about")
+            self.assertEqual(resp.status_code, 200)
+            html = resp.get_data(as_text=True)
+            self.assertIn("https://www.googletagmanager.com/gtag/js?id=G-CUSTOM9999", html)
+            self.assertIn("gtag('config', 'G-CUSTOM9999');", html)
 
     def test_public_html_pages_include_single_ga4_tag_inside_head(self):
         visual_modules = _mock_visual_modules()

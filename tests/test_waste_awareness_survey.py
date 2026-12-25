@@ -586,8 +586,13 @@ class WasteAwarenessSurveyWebTests(unittest.TestCase):
             self.assertIn("Continue", en_html)
             self.assertIn("Submit Survey", en_html)
             self.assertEqual(en_html.count('class="survey-step-fieldset"'), 5)
-            # Only deferred main.js + async GA4 loader + inline GA4 config (survey.js remains lazy-loaded).
-            self.assertEqual(en_html.count("<script"), 3)
+            # Only deferred main.js + async GA4 loader + inline GA4 config (survey.js remains lazy-loaded; JSON-LD exempt).
+            executable_scripts = re.findall(
+                r'<script\b(?![^>]*type="application/ld\+json")',
+                en_html,
+                re.IGNORECASE,
+            )
+            self.assertEqual(len(executable_scripts), 3)
             self.assertEqual(en_html.count("/static/js/main.js"), 1)
             self.assertNotRegex(en_html, r"<script[^>]+survey\.js")
             # Language selection screen must never pre-check a default language
