@@ -1350,5 +1350,31 @@
       "instagram_url_mismatch": "The Instagram URL field must contain a valid https://www.instagram.com/p/... or /reel/... link.",
       "youtube_url_mismatch": "The YouTube URL field must contain a valid https://www.youtube.com/watch?v=... or https://youtu.be/... link."
     }
+  },
+  "ai_chat": {
+    "launcher_label": "SMSI Smart Waste Assistant",
+    "launcher_aria": "Open SMSI Smart Waste Assistant",
+    "title": "SMSI Smart Waste Assistant",
+    "subtitle": "Free Verified Waste, Recycling & Business Guide",
+    "close_aria": "Close Smart Waste Assistant",
+    "clear_btn": "Clear",
+    "clear_aria": "Clear conversation history",
+    "welcome_message": "Hello! Welcome to the free SMSI Smart Waste Assistant. Ask about sorting wet, dry, hazardous, or e-waste, Waste-to-Business ideas, or exploring SMSI features. Local municipal bin rules vary by city.",
+    "quick_prompts_aria": "Suggested waste questions",
+    "prompt_1": "How do I separate wet and dry kitchen waste?",
+    "prompt_2": "How should I safely dispose of old batteries?",
+    "prompt_3": "What plastics can usually be recycled?",
+    "prompt_4": "How can I earn from waste (Waste to Business)?",
+    "input_label": "Ask a waste management question",
+    "input_placeholder": "Ask about sorting, composting, Waste-to-Business...",
+    "send_btn": "Send",
+    "loading_text": "Finding verified guidance...",
+    "disclaimer": "Free educational guidance from SMSI. Always verify local municipal disposal rules.",
+    "you_label": "You",
+    "assistant_label": "SMSI Assistant",
+    "error_empty": "Please enter a question before sending.",
+    "error_network": "Could not reach SMSI Smart Waste Assistant right now. Please try again.",
+    "error_generic": "Unable to generate a response right now. Please try again.",
+    "char_limit_label": "characters"
   }
 }
