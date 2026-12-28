@@ -447,6 +447,42 @@ function initResourceDirectoryFilter() {
   }
 }
 
+function initAiChatLauncher() {
+  const rootEl = document.getElementById("smsi-ai-chat-root");
+  const launcherBtn = document.getElementById("ai-chat-launcher");
+
+  if (!rootEl || !launcherBtn) {
+    return;
+  }
+
+  let controllerPromise = null;
+
+  function loadChatController() {
+    if (controllerPromise) {
+      return controllerPromise;
+    }
+    const moduleUrl = rootEl.dataset.chatModuleUrl;
+    if (!moduleUrl) {
+      return Promise.resolve(null);
+    }
+    controllerPromise = import(moduleUrl)
+      .then((mod) => mod.initAiChatWidget(rootEl))
+      .catch(() => {
+        controllerPromise = null;
+        return null;
+      });
+    return controllerPromise;
+  }
+
+  launcherBtn.addEventListener("click", () => {
+    loadChatController().then((controller) => {
+      if (controller) {
+        controller.togglePanel();
+      }
+    });
+  });
+}
+
 function initSurveyLauncher() {
   const modalEl = document.getElementById("waste-survey-modal");
   const openBtn = document.getElementById("open-waste-survey-btn");
@@ -1070,6 +1106,7 @@ function bootSmsiClient() {
     initGlobalCountryDirectory,
     initGlobalCountryCompare,
     initSurveyLauncher,
+    initAiChatLauncher,
   ].forEach((initializer) => {
     try {
       initializer();

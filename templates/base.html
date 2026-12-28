@@ -20,6 +20,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="{{ static_asset_url('images/favicon-16x16.png') }}" />
   <link rel="apple-touch-icon" sizes="180x180" href="{{ static_asset_url('images/apple-touch-icon.png') }}" />
   <link rel="stylesheet" href="{{ static_asset_url('css/styles.css') }}" />
+  <link rel="stylesheet" href="{{ static_asset_url('css/ai_chat.css') }}" />
   {% block extra_styles %}{% endblock %}
   <!-- Defer executes main.js after HTML parsing without blocking initial render -->
   <script src="{{ static_asset_url('js/main.js') }}" defer></script>
@@ -456,6 +457,7 @@
   </div><!-- /.app-shell -->
 
   {% include "partials/waste_survey_modal.html" %}
+  {% include "partials/ai_chat_widget.html" %}
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

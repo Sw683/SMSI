@@ -1,0 +1,122 @@
+{# Floating SMSI Free Rule-Based Smart Waste Assistant Widget (available across all pages via base.html;
+   operates with zero paid LLM API calls and lazy-loads static/js/ai_chat.js cleanly via main.js). #}
+{% set effective_chat_csrf = community_csrf_token if community_csrf_token is defined else (chat_csrf_token | default('', true)) %}
+<div
+  id="smsi-ai-chat-root"
+  class="ai-chat-widget"
+  data-chat-module-url="{{ static_asset_url('js/ai_chat.js') }}"
+  data-chat-api-url="{{ url_for('ai_chat.chat') }}"
+  data-chat-session-url="{{ url_for('ai_chat.chat_session') }}"
+  data-chat-status-url="{{ url_for('ai_chat.chat_status') }}"
+  data-csrf="{{ effective_chat_csrf }}"
+  data-max-length="{{ ai_chat_max_message_length | default(1000, true) }}"
+  data-strings="{{ t.ai_chat | tojson | forceescape }}"
+>
+  <button
+    type="button"
+    id="ai-chat-launcher"
+    class="ai-chat-launcher"
+    aria-expanded="false"
+    aria-controls="ai-chat-panel"
+    aria-label="{{ t.ai_chat.launcher_aria }}"
+  >
+    <svg class="ai-chat-launcher-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M12 7v4" />
+      <path d="M10 9h4" />
+    </svg>
+    <span class="ai-chat-launcher-text">{{ t.ai_chat.launcher_label }}</span>
+  </button>
+
+  <section
+    id="ai-chat-panel"
+    class="ai-chat-panel"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="ai-chat-title"
+    hidden
+  >
+    <header class="ai-chat-header">
+      <div class="ai-chat-header-title">
+        <span class="ai-chat-badge-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <div>
+          <h2 id="ai-chat-title">{{ t.ai_chat.title }}</h2>
+          <p class="ai-chat-subtitle">{{ t.ai_chat.subtitle }}</p>
+        </div>
+      </div>
+
+      <div class="ai-chat-header-actions">
+        <button
+          type="button"
+          id="ai-chat-clear-btn"
+          class="ai-chat-icon-btn ai-chat-clear-btn"
+          aria-label="{{ t.ai_chat.clear_aria }}"
+        >
+          {{ t.ai_chat.clear_btn }}
+        </button>
+        <button
+          type="button"
+          id="ai-chat-close-btn"
+          class="ai-chat-icon-btn"
+          aria-label="{{ t.ai_chat.close_aria }}"
+        >
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+    </header>
+
+    <div
+      id="ai-chat-messages"
+      class="ai-chat-messages"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+    >
+      <div class="ai-chat-msg ai-chat-msg-assistant">
+        <span class="ai-chat-msg-author">{{ t.ai_chat.assistant_label }}</span>
+        <div class="ai-chat-msg-bubble">{{ t.ai_chat.welcome_message }}</div>
+      </div>
+    </div>
+
+    <div id="ai-chat-quick-prompts" class="ai-chat-quick-prompts" aria-label="{{ t.ai_chat.quick_prompts_aria }}">
+      <button type="button" class="ai-chat-chip" data-chat-prompt="{{ t.ai_chat.prompt_1 }}">{{ t.ai_chat.prompt_1 }}</button>
+      <button type="button" class="ai-chat-chip" data-chat-prompt="{{ t.ai_chat.prompt_2 }}">{{ t.ai_chat.prompt_2 }}</button>
+      <button type="button" class="ai-chat-chip" data-chat-prompt="{{ t.ai_chat.prompt_3 }}">{{ t.ai_chat.prompt_3 }}</button>
+      <button type="button" class="ai-chat-chip" data-chat-prompt="{{ t.ai_chat.prompt_4 }}">{{ t.ai_chat.prompt_4 }}</button>
+    </div>
+
+    <div id="ai-chat-loading" class="ai-chat-loading" role="status" aria-live="polite" hidden>
+      <span class="ai-chat-spinner" aria-hidden="true"></span>
+      <span>{{ t.ai_chat.loading_text }}</span>
+    </div>
+
+    <div id="ai-chat-error" class="ai-chat-error" role="alert" hidden></div>
+
+    <form id="ai-chat-form" class="ai-chat-form" novalidate>
+      <label for="ai-chat-input" class="sr-only">{{ t.ai_chat.input_label }}</label>
+      <textarea
+        id="ai-chat-input"
+        class="ai-chat-input"
+        rows="2"
+        maxlength="{{ ai_chat_max_message_length | default(1000, true) }}"
+        placeholder="{{ t.ai_chat.input_placeholder }}"
+        required
+      ></textarea>
+      <div class="ai-chat-form-footer">
+        <span id="ai-chat-char-count" class="ai-chat-char-count">
+          0 / {{ ai_chat_max_message_length | default(1000, true) }} {{ t.ai_chat.char_limit_label }}
+        </span>
+        <button type="submit" id="ai-chat-send-btn" class="ai-chat-send-btn">
+          {{ t.ai_chat.send_btn }}
+        </button>
+      </div>
+    </form>
+
+    <p class="ai-chat-disclaimer">{{ t.ai_chat.disclaimer }}</p>
+  </section>
+</div>

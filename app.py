@@ -28,6 +28,7 @@ from data.global_catalog import (
 from db.connection import get_database, test_database_connection
 from i18n.loader import get_translations
 from services.auth_service import (
+    CSRF_SESSION_KEY,
     USER_SESSION_KEY,
     get_current_community_user,
     get_or_create_csrf_token,
@@ -57,6 +58,7 @@ from services.survey_service import (
     submit_anonymous_survey,
 )
 from routes.community import community_bp
+from routes.ai_chat import ai_chat_bp
 from services.waste_to_business_service import (
     get_wtb_facets,
     get_wtb_opportunity_by_id,
@@ -305,6 +307,8 @@ def create_app(config_class=Config) -> Flask:
             "server_utc_now": get_utc_iso_now(),
             "toolbar_user": toolbar_user,
             "toolbar_csrf_token": toolbar_csrf_token,
+            "chat_csrf_token": session.get(CSRF_SESSION_KEY, ""),
+            "ai_chat_max_message_length": app.config.get("AI_CHAT_MAX_MESSAGE_LENGTH", 1000),
         }
 
     # --------------------------------------------------------------------------
@@ -651,6 +655,7 @@ def create_app(config_class=Config) -> Flask:
         )
 
     app.register_blueprint(community_bp)
+    app.register_blueprint(ai_chat_bp)
 
     # --------------------------------------------------------------------------
     # JSON API ROUTES
