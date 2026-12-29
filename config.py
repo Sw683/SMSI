@@ -139,6 +139,41 @@ class Config:
     )
     PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
+    # Free local Smart Assistant settings (the public chat path does not call Gemini).
+    AI_CHAT_MAX_MESSAGE_LENGTH = max(
+        100,
+        min(4000, int(os.environ.get("AI_CHAT_MAX_MESSAGE_LENGTH", "1000") or "1000")),
+    )
+    AI_CHAT_MAX_OUTPUT_TOKENS = max(
+        64,
+        min(2048, int(os.environ.get("AI_CHAT_MAX_OUTPUT_TOKENS", "500") or "500")),
+    )
+    AI_CHAT_MAX_HISTORY_TURNS = 8
+    AI_CHAT_GUEST_DAILY_LIMIT = max(
+        0,
+        min(1000, int(os.environ.get("AI_CHAT_GUEST_DAILY_LIMIT", "5") or "5")),
+    )
+    AI_CHAT_MEMBER_DAILY_LIMIT = max(
+        0,
+        min(5000, int(os.environ.get("AI_CHAT_MEMBER_DAILY_LIMIT", "20") or "20")),
+    )
+    AI_CHAT_ADMIN_DAILY_LIMIT = max(
+        0,
+        min(10000, int(os.environ.get("AI_CHAT_ADMIN_DAILY_LIMIT", "100") or "100")),
+    )
+    AI_CHAT_PER_MINUTE_LIMIT = max(
+        1,
+        min(120, int(os.environ.get("AI_CHAT_PER_MINUTE_LIMIT", "5") or "5")),
+    )
+    AI_CHAT_RATE_WINDOW_SECONDS = 60
+    AI_LOG_RETENTION_DAYS = max(
+        30,
+        min(3650, int(os.environ.get("AI_LOG_RETENTION_DAYS", "365") or "365")),
+    )
+    # The public assistant is local; it has no selectable paid model.
+    AI_ALLOWED_MODELS = ("smsi-smart-assistant-v1",)
+    AI_MODEL_PRICING = {}
+
     # Default language at launch
     DEFAULT_LANGUAGE = "en"
 

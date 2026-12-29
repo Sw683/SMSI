@@ -19,6 +19,12 @@ from pymongo.database import Database
 from pymongo.errors import OperationFailure, WriteError
 
 from db.additional_modules_data import ADDITIONAL_MODULES, ADDITIONAL_MODULE_ORDER
+from db.ai_schemas import (
+    AI_COLLECTION_SPECS,
+    AI_GLOBAL_SETTINGS_DOC_ID,
+    AI_SETTINGS_COLLECTION,
+    build_default_ai_settings_document,
+)
 from db.community_schemas import COMMUNITY_COLLECTION_SPECS
 from db.connection import close_mongo_client, get_database
 from db.resources_data import VERIFIED_GLOBAL_RESOURCES
@@ -388,12 +394,71 @@ def ensure_community_database(database: Database | None = None) -> dict[str, Any
     }
 
 
+
+def ensure_ai_database(database: Database | None = None) -> dict[str, Any]:
+    """
+    Idempotently initialize SMSI AI collections (ai_usage, ai_settings, ai_logs),
+    strict $jsonSchema validators, indexes, and default ai_settings singleton
+    without overwriting existing configuration or documents.
+    """
+    target_db = database if database is not None else get_database()
+    collections_summary: dict[str, dict[str, Any]] = {}
+
+    for col_name, validator, index_specs in AI_COLLECTION_SPECS:
+        collection, newly_created, validator_updated = ensure_collection_with_validator(
+            target_db,
+            col_name,
+            validator,
+        )
+        indexes = ensure_indexes(collection, index_specs)
+        collections_summary[col_name] = {
+            "newly_created": newly_created,
+            "validator_updated": validator_updated,
+            "indexes": indexes,
+            "total_documents": collection.count_documents({}),
+        }
+
+    if collections_summary[AI_SETTINGS_COLLECTION]["validator_updated"]:
+        settings_result = target_db[AI_SETTINGS_COLLECTION].update_one(
+            {"_id": AI_GLOBAL_SETTINGS_DOC_ID},
+            {"$setOnInsert": build_default_ai_settings_document()},
+            upsert=True,
+        )
+        default_seeded = settings_result.upserted_id is not None
+    else:
+        default_seeded = False
+
+    collections_summary[AI_SETTINGS_COLLECTION]["total_documents"] = target_db[
+        AI_SETTINGS_COLLECTION
+    ].count_documents({})
+    collections_summary[AI_SETTINGS_COLLECTION]["default_seeded"] = default_seeded
+
+    all_validators_updated = all(
+        info["validator_updated"] for info in collections_summary.values()
+    )
+    summary: dict[str, Any] = {
+        "database": target_db.name,
+        "collections": collections_summary,
+        "all_validators_updated": all_validators_updated,
+    }
+    if not all_validators_updated:
+        summary["required_privilege"] = "collMod (dbAdmin)"
+        summary["migration_warning"] = (
+            "One or more existing AI collection validators could not be updated because "
+            "collMod requires dbAdmin privileges. On existing databases, rerun "
+            "python -m db.init_db with temporary dbAdmin privileges; for a fresh staging "
+            "database, run python -m db.init_db once during initial setup."
+        )
+    return summary
+
+
 if __name__ == "__main__":
     summary = initialize_educational_database(seed_samples=True)
     visual_summary = ensure_visual_learning_modules()
     additional_summary = ensure_additional_educational_modules()
     resources_summary = ensure_global_resources()
     community_summary = ensure_community_database()
+    ai_summary = ensure_ai_database()
 
     print("SMSI Educational & Global Resources Database Initialization")
     print("-----------------------------------------------------------")
@@ -413,4 +478,7 @@ if __name__ == "__main__":
             f"- {name}: created={info['newly_created']}, "
             f"docs={info['total_documents']}, indexes={len(info['indexes'])}"
         )
+    print("AI collections:")
+    for name, info in ai_summary["collections"].items():
+        print(f"- {name}: created={info['newly_created']}, docs={info['total_documents']}, indexes={len(info['indexes'])}")
     close_mongo_client()

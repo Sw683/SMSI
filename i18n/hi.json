@@ -1350,5 +1350,31 @@
       "instagram_url_mismatch": "Instagram लिंक फ़ील्ड में वैध https://www.instagram.com/p/... या /reel/... URL होना आवश्यक है।",
       "youtube_url_mismatch": "YouTube लिंक फ़ील्ड में वैध https://www.youtube.com/watch?v=... या https://youtu.be/... URL होना आवश्यक है।"
     }
+  },
+  "ai_chat": {
+    "launcher_label": "SMSI Smart Waste Assistant",
+    "launcher_aria": "SMSI Smart Waste Assistant खोलें",
+    "title": "SMSI Smart Waste Assistant",
+    "subtitle": "निःशुल्क कचरा पृथक्करण व व्यवसाय मार्गदर्शक",
+    "close_aria": "स्मार्ट कचरा सहायक बंद करें",
+    "clear_btn": "साफ़ करें",
+    "clear_aria": "वार्तालाप इतिहास साफ़ करें",
+    "welcome_message": "नमस्ते! SMSI Smart Waste Assistant में आपका स्वागत है। गीले, सूखे, खतरनाक, ई-कचरे के पृथक्करण, कचरे से व्यवसाय (Waste to Business) या SMSI सुविधाओं के बारे में पूछें। स्थानीय नगरपालिका नियम शहर के अनुसार भिन्न हो सकते हैं।",
+    "quick_prompts_aria": "सुझाए गए कचरा-प्रबंधन प्रश्न",
+    "prompt_1": "रसोई के गीले और सूखे कचरे को अलग कैसे करें?",
+    "prompt_2": "पुरानी बैटरियों का सुरक्षित निपटान कैसे करें?",
+    "prompt_3": "कौन-से प्लास्टिक सामान्यतः रीसाइकिल किए जा सकते हैं?",
+    "prompt_4": "कचरे से व्यवसाय (Waste to Business) कैसे शुरू करें?",
+    "input_label": "कचरा प्रबंधन से जुड़ा प्रश्न पूछें",
+    "input_placeholder": "पृथक्करण, खाद, व्यवसाय या ई-कचरे के बारे में पूछें...",
+    "send_btn": "भेजें",
+    "loading_text": "सत्यापित जानकारी खोज रहे हैं...",
+    "disclaimer": "निःशुल्क शैक्षिक मार्गदर्शन। स्थानीय नगरपालिका नियम अवश्य सत्यापित करें।",
+    "you_label": "आप",
+    "assistant_label": "SMSI सहायक",
+    "error_empty": "कृपया भेजने से पहले प्रश्न लिखें।",
+    "error_network": "अभी SMSI सहायक से संपर्क नहीं हो सका। कृपया पुनः प्रयास करें।",
+    "error_generic": "अभी उत्तर तैयार नहीं किया जा सका। कृपया कुछ क्षण बाद पुनः प्रयास करें।",
+    "char_limit_label": "अक्षर"
   }
 }

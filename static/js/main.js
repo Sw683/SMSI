@@ -447,6 +447,50 @@ function initResourceDirectoryFilter() {
   }
 }
 
+function initAiChatLauncher() {
+  const rootEl = document.getElementById("smsi-ai-chat-root");
+  const launcherBtn = document.getElementById("ai-chat-launcher");
+
+  if (!rootEl || !launcherBtn) {
+    return;
+  }
+
+  let controllerPromise = null;
+  let isLoadingController = false;
+
+  function loadChatController() {
+    if (controllerPromise) {
+      return controllerPromise;
+    }
+    const moduleUrl = rootEl.dataset.chatModuleUrl;
+    if (!moduleUrl) {
+      return Promise.resolve(null);
+    }
+    isLoadingController = true;
+    controllerPromise = import(moduleUrl)
+      .then((mod) => mod.initAiChatWidget(rootEl))
+      .catch(() => {
+        controllerPromise = null;
+        return null;
+      })
+      .finally(() => {
+        isLoadingController = false;
+      });
+    return controllerPromise;
+  }
+
+  launcherBtn.addEventListener("click", () => {
+    if (isLoadingController) {
+      return;
+    }
+    loadChatController().then((controller) => {
+      if (controller) {
+        controller.togglePanel();
+      }
+    });
+  });
+}
+
 function initSurveyLauncher() {
   const modalEl = document.getElementById("waste-survey-modal");
   const openBtn = document.getElementById("open-waste-survey-btn");
@@ -1070,6 +1114,7 @@ function bootSmsiClient() {
     initGlobalCountryDirectory,
     initGlobalCountryCompare,
     initSurveyLauncher,
+    initAiChatLauncher,
   ].forEach((initializer) => {
     try {
       initializer();
