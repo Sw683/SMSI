@@ -9,8 +9,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from bson import ObjectId
-from app import create_app
-from db.ai_schemas import AI_GLOBAL_SETTINGS_DOC_ID, AI_LOGS_COLLECTION
+from pymongo.errors import ConnectionFailure, OperationFailure, WriteError
+
+from app import STATIC_INFO_ENDPOINTS, create_app
+from db.ai_schemas import AI_GLOBAL_SETTINGS_DOC_ID, AI_LOGS_COLLECTION, AI_USAGE_COLLECTION
 from db.community_schemas import COMMUNITY_USERS_COLLECTION
 from db.init_db import (
     ensure_ai_database,
@@ -20,8 +22,13 @@ from db.init_db import (
     initialize_educational_database,
 )
 from i18n.loader import find_missing_translation_keys, load_language_file
-from services.ai_usage_service import get_actor_quota_status
-from services.auth_service import login_user_session, register_community_user
+from services.ai_usage_service import ensure_ai_collections, get_actor_quota_status
+from services.auth_service import (
+    CSRF_SESSION_KEY,
+    USER_SESSION_KEY,
+    login_user_session,
+    register_community_user,
+)
 from services.education_service import clear_education_caches
 from services.smart_assistant_service import (
     _VERIFIED_NAV_ROUTES,
@@ -714,3 +721,378 @@ console.log(JSON.stringify({
         self.assertEqual(out["msgCountAfterClear"], 1)
         self.assertEqual(out["lastMethod"], "POST")
         self.assertEqual(out["lastHistoryLen"], 0)
+
+    def test_static_info_pages_never_public_cache_csrf_or_user_session_data(self):
+        info_routes = ("/about", "/solutions", "/contact", "/contribute", "/guidelines", "/legal")
+        self.assertTrue({"about_page", "solutions_page", "legal_page"}.issubset(STATIC_INFO_ENDPOINTS))
+
+        # 1. Truly anonymous visitor (empty session) preserves public, max-age=300
+        for route in info_routes:
+            anon_resp = self.client.get(route)
+            self.assertEqual(anon_resp.status_code, 200)
+            self.assertEqual(anon_resp.headers.get("Cache-Control"), "public, max-age=300")
+            self.assertIn('data-csrf=""', anon_resp.get_data(as_text=True))
+
+        # 2. Language-only session (no auth/CSRF): private without ?lang, public with explicit ?lang
+        lang_client = self.app.test_client()
+        with lang_client.session_transaction() as sess:
+            sess["lang"] = "hi"
+        hi_default = lang_client.get("/about")
+        self.assertEqual(hi_default.headers.get("Cache-Control"), "private, max-age=300")
+        hi_explicit = lang_client.get("/about?lang=en")
+        self.assertEqual(hi_explicit.headers.get("Cache-Control"), "public, max-age=300")
+
+        # 3. Guest with active chat CSRF session: NEVER public (even with ?lang=en)
+        guest_client = self.app.test_client()
+        csrf = self.bootstrap(client=guest_client, ip="198.51.100.71")
+        for path in ("/about", "/about?lang=en", "/solutions", "/legal?lang=hi"):
+            guest_resp = guest_client.get(path)
+            self.assertEqual(guest_resp.status_code, 200)
+            self.assertNotIn("public", (guest_resp.headers.get("Cache-Control") or "").lower())
+            self.assertEqual(guest_resp.headers.get("Cache-Control"), "no-store")
+            self.assertIn(f'data-csrf="{csrf}"', guest_resp.get_data(as_text=True))
+
+        # 4. Authenticated member session (USER_SESSION_KEY, toolbar_user, toolbar_csrf_token, chat_csrf_token): NEVER public
+        member = register_community_user(
+            self.db,
+            username="cachemember",
+            email="cachemember@example.test",
+            password="StrongPassword9!",
+        )
+        member_client = self.app.test_client()
+        with member_client.session_transaction() as sess:
+            login_user_session(sess, member)
+            sess_csrf = sess[CSRF_SESSION_KEY]
+            self.assertIn(USER_SESSION_KEY, sess)
+
+        for path in ("/about", "/about?lang=en", "/contact", "/guidelines?lang=hi"):
+            auth_resp = member_client.get(path)
+            self.assertEqual(auth_resp.status_code, 200)
+            self.assertEqual(auth_resp.headers.get("Cache-Control"), "no-store")
+            self.assertNotIn("public", (auth_resp.headers.get("Cache-Control") or "").lower())
+            body = auth_resp.get_data(as_text=True)
+            self.assertIn("cachemember", body)
+            self.assertIn(sess_csrf, body)
+
+    def test_legacy_phase2_strict_ai_usage_validator_and_non_validation_errors(self):
+        legacy_allowed_fields = {
+            "_id",
+            "scope",
+            "actor_key",
+            "actor_id",
+            "user_role",
+            "period_key",
+            "request_count",
+            "input_tokens",
+            "output_tokens",
+            "total_tokens",
+            "estimated_cost_usd",
+            "window_start",
+            "expires_at",
+            "created_at",
+            "updated_at",
+        }
+
+        class LegacyStrictUsageCollectionWrapper:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def _assert_legacy_doc_fields(self, candidate: dict):
+                extra = set(candidate.keys()) - legacy_allowed_fields
+                if extra:
+                    raise WriteError(f"Document failed validation: additionalProperties {sorted(extra)}", 121)
+
+            def update_one(self, filt, update, upsert=False):
+                if "$setOnInsert" in update:
+                    self._assert_legacy_doc_fields(update["$setOnInsert"])
+                if "$set" in update:
+                    self._assert_legacy_doc_fields(update["$set"])
+                return self._inner.update_one(filt, update, upsert=upsert)
+
+            def find_one_and_update(self, filt, update, **kwargs):
+                for op in ("$set", "$inc"):
+                    if op in update:
+                        self._assert_legacy_doc_fields(update[op])
+                return self._inner.find_one_and_update(filt, update, **kwargs)
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+        # Wrap ONLY ai_usage with a Phase 2 strict validator (while preserving current validator elsewhere)
+        orig_ai_usage = self.db[AI_USAGE_COLLECTION]
+        strict_legacy_col = LegacyStrictUsageCollectionWrapper(orig_ai_usage)
+
+        class LegacyUsageDbProxy:
+            def __init__(self, base_db):
+                self._base = base_db
+
+            def __getitem__(self, name):
+                if name == AI_USAGE_COLLECTION:
+                    return strict_legacy_col
+                return self._base[name]
+
+            def __getattr__(self, name):
+                return getattr(self._base, name)
+
+        legacy_db = LegacyUsageDbProxy(self.db)
+        with patch("routes.ai_chat.get_database", return_value=legacy_db):
+            # Guest: 5 daily requests succeed with legacy validator, 6th hits 429, zero duplicate docs
+            guest_client = self.app.test_client()
+            csrf = self.bootstrap(client=guest_client, ip="198.51.100.81")
+            for idx in range(5):
+                resp = self.ask(f"Legacy schema plastic query {idx + 1}", csrf, client=guest_client, ip="198.51.100.81")
+                self.assertEqual(resp.status_code, 200, msg=resp.get_data(as_text=True))
+            limited = self.ask("Sixth legacy request", csrf, client=guest_client, ip="198.51.100.81")
+            self.assertEqual(limited.status_code, 429)
+            self.assertEqual(limited.get_json()["limit_scope"], "daily")
+
+            # Verify no duplicate daily/minute/monthly docs per actor_key + period_key
+            daily_keys = [
+                (d["scope"], d["actor_key"], d["period_key"])
+                for d in orig_ai_usage.find({"scope": "daily"})
+            ]
+            self.assertEqual(len(daily_keys), len(set(daily_keys)))
+            # Confirm Phase 2 legacy docs omitted newer status counters and preserved HMAC keys
+            for d in orig_ai_usage.find({}):
+                self.assertTrue(set(d.keys()).issubset(legacy_allowed_fields))
+                self.assertNotIn("198.51.100.81", str(d))
+
+            # Logged-in member also succeeds cleanly under legacy strict validator
+            member = register_community_user(
+                self.db,
+                username="legacymember",
+                email="legacymember@example.test",
+                password="StrongPassword9!",
+            )
+            m_client = self.app.test_client()
+            with m_client.session_transaction() as sess:
+                login_user_session(sess, member)
+            m_csrf = self.bootstrap(client=m_client, ip="198.51.100.82")
+            m_resp = self.ask("Legacy member question on batteries", m_csrf, client=m_client, ip="198.51.100.82")
+            self.assertEqual(m_resp.status_code, 200)
+            self.assertEqual(m_resp.get_json()["role"], "member")
+
+            # Non-validation DB errors (code != 121, OperationFailure 13, ConnectionFailure) MUST NOT be swallowed -> 503
+            for err in (
+                WriteError("Non-validation write failure", 50),
+                OperationFailure("Command unauthorized", 13),
+                ConnectionFailure("Atlas connection lost"),
+            ):
+                err_client = self.app.test_client()
+                err_csrf = self.bootstrap(client=err_client, ip="198.51.100.83")
+                with patch.object(orig_ai_usage, "update_one", side_effect=err):
+                    fail_resp = self.ask("Should fail 503", err_csrf, client=err_client, ip="198.51.100.83")
+                self.assertEqual(fail_resp.status_code, 503, msg=f"Expected 503 for {err!r}")
+
+        # Verify current schema path writes extended status counters intact
+        cur_client = self.app.test_client()
+        cur_csrf = self.bootstrap(client=cur_client, ip="198.51.100.84")
+        cur_resp = self.ask("Current schema verification", cur_csrf, client=cur_client, ip="198.51.100.84")
+        self.assertEqual(cur_resp.status_code, 200)
+        cur_daily_docs = [
+            d for d in self.db[AI_USAGE_COLLECTION].find({"scope": "daily"})
+            if d.get("actor_key", "").startswith("guest_sid:") and d.get("success_count", 0) >= 1
+        ]
+        self.assertGreaterEqual(len(cur_daily_docs), 1)
+
+    def test_responses_never_recommend_unavailable_waste_scanner(self):
+        test_queries = (
+            ("en", "hello"),
+            ("hi", "नमस्ते"),
+            ("en", "namaste help"),
+            ("en", "How do I dispose of a plastic bottle?"),
+            ("en", "What should I do with an old mobile phone?"),
+            ("en", "What about mask or glove?"),
+            ("hi", "रसोई के गीले और सूखे कचरे को अलग कैसे करें?"),
+            ("hi", "पुरानी बैटरियों का सुरक्षित निपटान कैसे करें?"),
+            ("hi", "मास्क कहाँ डालें?"),
+            ("en", "Geela aur sookha kachra kaise alag kare?"),
+            ("en", "Purane LED bulb ka kya kare?"),
+        )
+        for lang, q in test_queries:
+            res = generate_smart_assistant_reply(message=q, language_code=lang, database=self.db)
+            reply_lower = res["reply"].lower()
+            self.assertNotIn("waste scanner", reply_lower, msg=f"Stale scanner mention for {q!r}")
+            self.assertNotIn("/waste-scanner", reply_lower, msg=f"Stale scanner route for {q!r}")
+            self.assertNotIn("image results", reply_lower, msg=f"Stale image-scanner disclaimer for {q!r}")
+            for link in res["links"]:
+                self.assertNotIn("waste-scanner", link["url"].lower())
+
+    def test_security_headers_policy_403_no_retry_double_click_and_collection_cache(self):
+        # 1. X-Content-Type-Options: nosniff on success AND all JSON error codes (400, 403, 415, 429, 503)
+        r_sess = self.client.get("/api/chat/session")
+        self.assertEqual(r_sess.headers.get("X-Content-Type-Options"), "nosniff")
+        csrf = r_sess.get_json()["csrf_token"]
+
+        r_403_csrf = self.client.post("/api/chat", json={"message": "hi"})
+        self.assertEqual(r_403_csrf.status_code, 403)
+        self.assertEqual(r_403_csrf.get_json().get("error_code"), "csrf_invalid")
+        self.assertEqual(r_403_csrf.headers.get("X-Content-Type-Options"), "nosniff")
+
+        r_415 = self.client.post("/api/chat", data="raw", headers={"X-CSRF-Token": csrf})
+        self.assertEqual(r_415.status_code, 415)
+        self.assertEqual(r_415.headers.get("X-Content-Type-Options"), "nosniff")
+
+        r_400 = self.ask("", csrf)
+        self.assertEqual(r_400.status_code, 400)
+        self.assertEqual(r_400.headers.get("X-Content-Type-Options"), "nosniff")
+
+        self.db["ai_settings"].update_one({"_id": AI_GLOBAL_SETTINGS_DOC_ID}, {"$set": {"global_enabled": False}})
+        r_403_policy = self.ask("Where does paper go?", csrf)
+        self.assertEqual(r_403_policy.status_code, 403)
+        self.assertEqual(r_403_policy.get_json().get("error_code"), "global_disabled")
+        self.assertEqual(r_403_policy.headers.get("X-Content-Type-Options"), "nosniff")
+        self.db["ai_settings"].update_one({"_id": AI_GLOBAL_SETTINGS_DOC_ID}, {"$set": {"global_enabled": True}})
+
+        with patch("routes.ai_chat.get_database", side_effect=ConnectionFailure("down")):
+            r_503 = self.ask("hi", csrf)
+            self.assertEqual(r_503.status_code, 503)
+            self.assertEqual(r_503.headers.get("X-Content-Type-Options"), "nosniff")
+
+        # 2. Policy 403 does NOT trigger CSRF refresh/retry, while csrf_invalid 403 DOES retry once
+        root_dir = Path(self.app.root_path)
+        js_path = (root_dir / "static" / "js" / "ai_chat.js").resolve()
+        main_js_path = (root_dir / "static" / "js" / "main.js").resolve()
+        subprocess.run(["node", "--check", str(js_path)], check=True)
+        subprocess.run(["node", "--check", str(main_js_path)], check=True)
+        main_src = main_js_path.read_text(encoding="utf-8")
+        self.assertIn("isLoadingController", main_src)
+
+        node_script = """
+import { pathToFileURL } from "node:url";
+const jsUrl = pathToFileURL(process.argv[1]).href;
+const elements = new Map();
+function makeEl(tag, id = "") {
+  const attrs = {};
+  const listeners = {};
+  const children = [];
+  const el = {
+    tagName: tag.toUpperCase(), id, hidden: false, disabled: false, value: "", maxLength: 1000,
+    dataset: { chatApiUrl: "/api/chat", chatSessionUrl: "/api/chat/session", chatStatusUrl: "/api/chat/status", csrf: "initial-csrf", strings: "{}" },
+    children,
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return attrs[k] ?? null; },
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    append(...nodes) { children.push(...nodes); },
+    appendChild(node) { children.push(node); return node; },
+    replaceChildren() { children.length = 0; },
+    querySelectorAll() { return []; },
+    focus() {},
+    get childElementCount() { return children.length; },
+  };
+  if (id) elements.set(id, el);
+  return el;
+}
+for (const [tag, id] of [
+  ["button", "ai-chat-launcher"], ["section", "ai-chat-panel"], ["button", "ai-chat-close-btn"],
+  ["button", "ai-chat-clear-btn"], ["div", "ai-chat-messages"], ["div", "ai-chat-quick-prompts"],
+  ["div", "ai-chat-loading"], ["div", "ai-chat-error"], ["form", "ai-chat-form"],
+  ["textarea", "ai-chat-input"], ["span", "ai-chat-char-count"], ["button", "ai-chat-send-btn"],
+]) makeEl(tag, id);
+elements.get("ai-chat-panel").hidden = true;
+globalThis.document = {
+  getElementById(id) { return elements.get(id) || null; },
+  createElement(tag) { return makeEl(tag); },
+  addEventListener() {},
+  documentElement: { lang: "en" },
+};
+
+let mode = "policy_403";
+const calls = [];
+globalThis.fetch = async (url, init = {}) => {
+  calls.push(String(url));
+  if (String(url).includes("/api/chat/status")) {
+    return { ok: true, status: 200, async json() { return { max_message_length: 1000 }; } };
+  }
+  if (String(url).includes("/api/chat/session")) {
+    return { ok: true, status: 200, async json() { return { csrf_token: "refreshed-csrf" }; } };
+  }
+  if (mode === "policy_403") {
+    return { ok: false, status: 403, async json() { return { status: "forbidden", error_code: "global_disabled", error: "Disabled by admin" }; } };
+  }
+  const tok = (init.headers || {})["X-CSRF-Token"];
+  if (tok !== "refreshed-csrf") {
+    return { ok: false, status: 403, async json() { return { status: "forbidden", error_code: "csrf_invalid", error: "CSRF expired" }; } };
+  }
+  return { ok: true, status: 200, async json() { return { reply: "Recovered reply", links: [] }; } };
+};
+const { initAiChatWidget } = await import(jsUrl);
+const ctrl = initAiChatWidget(makeEl("div", "smsi-ai-chat-root"));
+
+await ctrl.sendMessage("Test policy 403");
+const policyCalls = [...calls];
+const policyError = elements.get("ai-chat-error").textContent;
+
+calls.length = 0;
+mode = "csrf_retry";
+await ctrl.sendMessage("Test csrf 403 recovery");
+const csrfCalls = [...calls];
+const lastMsgText = elements.get("ai-chat-messages").children.at(-1).children[1].textContent;
+console.log(JSON.stringify({ policyCalls, policyError, csrfCalls, lastMsgText }));
+"""
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script, str(js_path)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        js_out = json.loads(proc.stdout.strip())
+        # Policy 403 must NOT hit /api/chat/session or send a duplicate POST /api/chat
+        self.assertEqual(len([c for c in js_out["policyCalls"] if "/api/chat/session" in c]), 0)
+        self.assertEqual(len([c for c in js_out["policyCalls"] if "/api/chat?" in c]), 1)
+        self.assertEqual(js_out["policyError"], "Disabled by admin")
+        # CSRF 403 MUST refresh /api/chat/session and recover with second POST /api/chat
+        self.assertEqual(len([c for c in js_out["csrfCalls"] if "/api/chat/session" in c]), 1)
+        self.assertEqual(len([c for c in js_out["csrfCalls"] if "/api/chat?" in c]), 2)
+        self.assertEqual(js_out["lastMsgText"], "Recovered reply")
+
+        # 3. Rapid double-click on launcher while async import() is pending only toggles once
+        fn_start = main_src.index("function initAiChatLauncher()")
+        fn_end = main_src.index("function initSurveyLauncher()", fn_start)
+        launcher_fn_src = main_src[fn_start:fn_end].replace("import(moduleUrl)", "__mockImport(moduleUrl)")
+        launcher_node = f"""
+const clickHandlers = [];
+const rootEl = {{ dataset: {{ chatModuleUrl: "/static/js/ai_chat.js" }} }};
+const launcherBtn = {{ addEventListener(t, fn) {{ if (t === "click") clickHandlers.push(fn); }} }};
+globalThis.document = {{
+  getElementById(id) {{
+    if (id === "smsi-ai-chat-root") return rootEl;
+    if (id === "ai-chat-launcher") return launcherBtn;
+    return null;
+  }},
+}};
+let resolveMod;
+let importCalls = 0;
+let toggleCalls = 0;
+function __mockImport() {{
+  importCalls += 1;
+  return new Promise((res) => {{ resolveMod = res; }});
+}}
+{launcher_fn_src}
+initAiChatLauncher();
+clickHandlers[0]();
+clickHandlers[0]();
+resolveMod({{ initAiChatWidget() {{ return {{ togglePanel() {{ toggleCalls += 1; }} }}; }} }});
+await new Promise((r) => setTimeout(r, 20));
+clickHandlers[0]();
+await new Promise((r) => setTimeout(r, 20));
+console.log(JSON.stringify({{ importCalls, toggleCalls }}));
+"""
+        l_proc = subprocess.run(
+            ["node", "--input-type=module", "-e", launcher_node],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        l_out = json.loads(l_proc.stdout.strip())
+        self.assertEqual(l_out["importCalls"], 1)
+        self.assertEqual(l_out["toggleCalls"], 2)  # 1 open from double-click + 1 normal click after loaded
+
+        # 4. ensure_ai_collections caches per DB instance to avoid repeated list_collection_names calls
+        cached_db = _FakeDatabase("ensure_cache_test_db")
+        ensure_ai_database(cached_db)
+        with patch.object(cached_db, "list_collection_names", wraps=cached_db.list_collection_names) as list_spy:
+            ensure_ai_collections(cached_db)
+            ensure_ai_collections(cached_db)
+            ensure_ai_collections(cached_db)
+            self.assertEqual(list_spy.call_count, 1)

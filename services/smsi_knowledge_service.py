@@ -11,7 +11,7 @@ Design principles:
   structured entries) is searched deterministically with bilingual EN/HI normalization,
   weighted field scoring, synonym expansion, and strict character/chunk budgets.
 - Clearly marks verified SMSI matches vs no-match states and flags condition-dependent
-  ambiguous waste items so Gemini asks clarifying questions instead of guessing.
+  ambiguous waste items so the assistant asks clarifying questions instead of guessing.
 """
 
 from __future__ import annotations
@@ -37,8 +37,7 @@ from db.schemas import (
 )
 from db.seed_data import SAMPLE_COUNTRY_GUIDES, SAMPLE_GLOBAL_MODULES
 from db.visual_modules_data import VISUAL_MODULES, VISUAL_MODULE_ORDER
-from services.waste_guidance import DISCLAIMER as SCANNER_DISCLAIMER
-from services.waste_guidance import GUIDANCE as SCANNER_GUIDANCE
+from services.waste_guidance import GUIDANCE as WASTE_CLASS_GUIDANCE
 from services.waste_to_business_service import ALL_WTB_OPPORTUNITIES
 
 logger = logging.getLogger(__name__)
@@ -405,24 +404,6 @@ _CONCEPT_SYNONYMS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "scanner",
-        (
-            "scanner",
-            "classify",
-            "classifier",
-            "upload",
-            "photo",
-            "image",
-            "picture",
-            "camera",
-            "स्कैनर",
-            "फोटो",
-            "तस्वीर",
-            "पहचान",
-            "वर्गीकरण",
-        ),
-    ),
-    (
         "community",
         (
             "community",
@@ -690,10 +671,11 @@ def _build_static_entries() -> tuple[KnowledgeEntry, ...]:
         ),
     }
 
-    for category, info in SCANNER_GUIDANCE.items():
+    hi_taxonomy_note = "अंतिम निपटान से पहले उत्पाद लेबल जांचें और स्थानीय नगरपालिका नियमों का पालन करें।"
+    for category, info in WASTE_CLASS_GUIDANCE.items():
         en_extra, hi_extra, kw = taxonomy_notes[category]
         body_en = _compact_text(f"{info['description']} {info['disposal']} {en_extra}")
-        body_hi = _compact_text(f"{hi_extra} {SCANNER_DISCLAIMER}")
+        body_hi = _compact_text(f"{hi_extra} {hi_taxonomy_note}")
         toks = _normalize_tokens(f"{category} {body_en} {body_hi} {kw}")
         entries.append(
             _make_entry(

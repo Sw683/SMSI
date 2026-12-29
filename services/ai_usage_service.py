@@ -20,6 +20,8 @@ import math
 import os
 import secrets
 import threading
+import time
+import weakref
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -57,6 +59,8 @@ DEFAULT_LOG_RETENTION_DAYS = 365
 DEFAULT_MODEL_PRICING: dict[str, dict[str, float]] = {}
 
 _AI_COLS_LOCK = threading.RLock()
+_AI_COLS_CACHE_TTL_SECONDS = 300.0
+_ENSURED_AI_DBS: weakref.WeakKeyDictionary[Database, float] = weakref.WeakKeyDictionary()
 logger = logging.getLogger(__name__)
 
 
@@ -139,14 +143,38 @@ def get_allowed_ai_models(app_config: Any = None) -> tuple[str, ...]:
     return tuple(cleaned)
 
 
-def ensure_ai_collections(database: Database) -> None:
+def _is_schema_validation_write_error(exc: WriteError) -> bool:
+    """Return True only for MongoDB $jsonSchema validation rejections, never duplicates/auth/IO."""
+    if isinstance(exc, DuplicateKeyError):
+        return False
+    if getattr(exc, "code", None) == 121:
+        return True
+    if getattr(exc, "code", None) is None:
+        msg = str(exc).lower()
+        return "validat" in msg or "schema" in msg or "additionalproperties" in msg
+    return False
+
+
+def ensure_ai_collections(database: Database, *, force: bool = False) -> None:
     """
     Idempotently ensure ai_usage, ai_settings, and ai_logs collections and missing
     indexes exist without dropping or resetting existing collections/indexes.
+
+    Caches verified Database instances briefly (TTL 300s) to avoid repeated
+    list_collection_names/index_information round-trips on every request.
     """
     from db.init_db import ensure_collection_with_validator, ensure_indexes
 
     with _AI_COLS_LOCK:
+        now_mono = time.monotonic()
+        if not force:
+            try:
+                verified_at = _ENSURED_AI_DBS.get(database)
+                if verified_at is not None and (now_mono - verified_at) < _AI_COLS_CACHE_TTL_SECONDS:
+                    return
+            except TypeError:
+                pass
+
         existing = set(database.list_collection_names())
         for col_name, validator, index_specs in AI_COLLECTION_SPECS:
             if col_name not in existing:
@@ -160,6 +188,11 @@ def ensure_ai_collections(database: Database) -> None:
                 ]
                 if missing_specs:
                     ensure_indexes(col, missing_specs)
+
+        try:
+            _ENSURED_AI_DBS[database] = now_mono
+        except TypeError:
+            pass
 
 
 def ensure_ai_usage_collection(database: Database) -> None:
@@ -516,18 +549,14 @@ def _seed_usage_doc_idempotent(
     window_start: datetime | None = None,
     expires_at: datetime | None = None,
 ) -> None:
-    doc = {
+    filter_doc = {"scope": scope, "actor_key": actor_key, "period_key": period_key}
+    base_fields = {
         "scope": scope,
         "actor_key": actor_key,
         "actor_id": actor_id,
         "user_role": user_role,
         "period_key": period_key,
         "request_count": 0,
-        "success_count": 0,
-        "failed_count": 0,
-        "rate_limited_count": 0,
-        "disabled_count": 0,
-        "suspended_count": 0,
         "input_tokens": 0,
         "output_tokens": 0,
         "total_tokens": 0,
@@ -537,14 +566,30 @@ def _seed_usage_doc_idempotent(
         "created_at": now,
         "updated_at": now,
     }
+    doc = {
+        **base_fields,
+        "success_count": 0,
+        "failed_count": 0,
+        "rate_limited_count": 0,
+        "disabled_count": 0,
+        "suspended_count": 0,
+    }
     try:
-        collection.update_one(
-            {"scope": scope, "actor_key": actor_key, "period_key": period_key},
-            {"$setOnInsert": doc},
-            upsert=True,
-        )
+        collection.update_one(filter_doc, {"$setOnInsert": doc}, upsert=True)
     except DuplicateKeyError:
         pass
+    except WriteError as exc:
+        if not _is_schema_validation_write_error(exc):
+            raise
+        logger.warning(
+            "ai_usage collection rejected extended status counters (%s); "
+            "using legacy Phase 2 schema compatibility until db.init_db runs with dbAdmin.",
+            getattr(exc, "code", "validation"),
+        )
+        try:
+            collection.update_one(filter_doc, {"$setOnInsert": base_fields}, upsert=True)
+        except DuplicateKeyError:
+            pass
 
 
 def _release_usage_slot(
@@ -947,42 +992,15 @@ def record_ai_usage_and_log(
 
     usage_col = database[AI_USAGE_COLLECTION]
     for scope_name, period_key in (("daily", date_key), ("monthly", month_key)):
-        try:
-            _seed_usage_doc_idempotent(
-                usage_col,
-                scope=scope_name,
-                actor_key=primary_key,
-                period_key=period_key,
-                actor_id=actor_id,
-                user_role=user_role,
-                now=now_utc,
-            )
-        except WriteError:
-            # Backward-compatible seed for legacy Phase 2 strict validators without status counters
-            legacy_seed = {
-                "scope": scope_name,
-                "actor_key": primary_key,
-                "actor_id": actor_id,
-                "user_role": user_role,
-                "period_key": period_key,
-                "request_count": 0,
-                "input_tokens": 0,
-                "output_tokens": 0,
-                "total_tokens": 0,
-                "estimated_cost_usd": 0.0,
-                "window_start": None,
-                "expires_at": None,
-                "created_at": now_utc,
-                "updated_at": now_utc,
-            }
-            try:
-                usage_col.update_one(
-                    {"scope": scope_name, "actor_key": primary_key, "period_key": period_key},
-                    {"$setOnInsert": legacy_seed},
-                    upsert=True,
-                )
-            except DuplicateKeyError:
-                pass
+        _seed_usage_doc_idempotent(
+            usage_col,
+            scope=scope_name,
+            actor_key=primary_key,
+            period_key=period_key,
+            actor_id=actor_id,
+            user_role=user_role,
+            now=now_utc,
+        )
 
         base_inc: dict[str, Any] = {
             "input_tokens": int(eff_in or 0) if eff_usage_status in ("reported", "not_applicable") else 0,
@@ -1009,7 +1027,9 @@ def record_ai_usage_and_log(
                 {"$inc": ext_inc, "$set": {"updated_at": now_utc}},
                 return_document=ReturnDocument.AFTER,
             )
-        except WriteError:
+        except WriteError as exc:
+            if not _is_schema_validation_write_error(exc):
+                raise
             usage_col.find_one_and_update(
                 {"scope": scope_name, "actor_key": primary_key, "period_key": period_key},
                 {"$inc": base_inc, "$set": {"updated_at": now_utc}},

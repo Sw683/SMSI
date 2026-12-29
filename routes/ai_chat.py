@@ -49,6 +49,13 @@ logger = logging.getLogger(__name__)
 ai_chat_bp = Blueprint("ai_chat", __name__)
 
 
+@ai_chat_bp.after_request
+def _apply_chat_security_headers(response):
+    """Ensure every chatbot response (including errors) sets X-Content-Type-Options: nosniff."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return response
+
+
 def _utc_iso_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -175,6 +182,7 @@ def chat():
             jsonify(
                 {
                     "status": "forbidden",
+                    "error_code": "csrf_invalid",
                     "error": "Security token (CSRF) missing or invalid. Please refresh and try again.",
                 }
             ),
@@ -265,7 +273,7 @@ def chat():
             error_category=exc.reason_code,
             app_config=current_app.config,
         )
-        return jsonify({"status": "forbidden", "error": str(exc)}), 403
+        return jsonify({"status": "forbidden", "error_code": exc.reason_code, "error": str(exc)}), 403
     except AiRateLimitExceededError as exc:
         _record_usage_best_effort(
             db,

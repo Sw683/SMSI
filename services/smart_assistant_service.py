@@ -26,8 +26,7 @@ from services.smsi_knowledge_service import (
     detect_query_language,
     retrieve_smsi_context_safe,
 )
-from services.waste_guidance import DISCLAIMER as SCANNER_DISCLAIMER
-from services.waste_guidance import GUIDANCE as SCANNER_GUIDANCE
+from services.waste_guidance import GUIDANCE as WASTE_CLASS_GUIDANCE
 from services.waste_to_business_service import (
     get_wtb_opportunity_by_id,
     list_wtb_categories,
@@ -35,6 +34,13 @@ from services.waste_to_business_service import (
 )
 
 logger = logging.getLogger(__name__)
+
+_ASSISTANT_DISCLAIMER_EN = (
+    "Educational guidance only: always inspect product labels and follow your local municipal disposal rules."
+)
+_ASSISTANT_DISCLAIMER_HI = (
+    "यह केवल शैक्षिक मार्गदर्शन है: अंतिम निपटान से पहले हमेशा उत्पाद लेबल और अपने स्थानीय नगरपालिका नियम अवश्य जांचें।"
+)
 
 SMART_ASSISTANT_MODEL_ID = "smsi-smart-assistant-v1"
 DEFAULT_MAX_MESSAGE_LENGTH = 1000
@@ -438,7 +444,7 @@ def _format_greeting_reply(lang: str, hinglish: bool) -> tuple[str, list[dict[st
             "मैं आपकी इन कामों में मदद कर सकता हूँ:\n"
             "• कचरा पहचान व पृथक्करण: Wet Waste, Dry Waste, Hazardous Waste और E-Waste के नियम।\n"
             "• कचरे से व्यवसाय: रीसाइक्लिंग, कम्पोस्टिंग और Waste to Business प्रक्रिया व उत्पाद विचार।\n"
-            "• SMSI सुविधाएँ: AI Waste Scanner, 11 शिक्षा मॉड्यूल, 15 देशों के नियम और कम्युनिटी।\n\n"
+            "• SMSI सुविधाएँ: 11 शिक्षा मॉड्यूल, Waste to Business मार्गदर्शिकाएँ, 15 देशों के नियम, आधिकारिक संसाधन और कम्युनिटी।\n\n"
             "शुरुआत के लिए पूछें: 'रसोई का गीला और सूखा कचरा कैसे अलग करें?' या 'प्लास्टिक कचरे से व्यवसाय कैसे शुरू करें?'"
         )
     elif hinglish:
@@ -447,7 +453,7 @@ def _format_greeting_reply(lang: str, hinglish: bool) -> tuple[str, list[dict[st
             "I can help you with:\n"
             "• Geela vs Sookha Kachra (Wet Waste, Dry Waste, Hazardous Waste, E-Waste) sorting and safe disposal.\n"
             "• Kabaad/Waste se Business ideas (composting, plastic/paper recycling products & steps).\n"
-            "• Navigating SMSI tools like Waste Scanner, Education Hub, Country Rules, and Community.\n\n"
+            "• Navigating SMSI tools like Education Hub, Waste to Business, Country Guides, Official Resources, and Community.\n\n"
             "Try asking: 'Geela aur sookha kachra kaise alag kare?' or 'How to earn from plastic waste?'"
         )
     else:
@@ -457,7 +463,7 @@ def _format_greeting_reply(lang: str, hinglish: bool) -> tuple[str, list[dict[st
             "• Waste Sorting & Safe Disposal: Wet Waste, Dry Waste, Hazardous Waste, and E-Waste rules.\n"
             "• Recycling & Composting: Step-by-step guidance from SMSI's 11 verified learning modules.\n"
             "• Earning from Waste: Verified Waste-to-Business processes, products, and planning tools.\n"
-            "• Platform Tools: Using SMSI Waste Scanner, Country Guides, Official Resources, and Community.\n\n"
+            "• Platform Tools: Using SMSI's Education Hub, Waste-to-Business Guides, Country Guides, Official Resources, and Community.\n\n"
             "Ask about any item (e.g., blister packs, LED bulbs, kitchen peels) or a recycling business idea to get started!"
         )
 
@@ -657,7 +663,7 @@ def _format_ambiguity_reply(lang: str, hinglish: bool, ctx: dict[str, Any]) -> t
         reply = (
             "सटीक श्रेणी बताने से पहले एक छोटा स्पष्टीकरण आवश्यक है:\n\n"
             f"{note_bullets}\n\n"
-            "कृपया वस्तु की स्थिति (साफ/खाली या उपयोग किया गया/भोजन-युक्त/बल्ब प्रकार) बताएं, या तस्वीर जाँचने के लिए SMSI Waste Scanner का उपयोग करें।"
+            "कृपया वस्तु की स्थिति (साफ/खाली या उपयोग किया गया/भोजन-युक्त/बल्ब प्रकार) बताएं, या विस्तृत मार्गदर्शन के लिए SMSI Education Hub और Country Guides देखें।"
         )
     else:
         prefix = "Quick check before sorting (condition matters):\n\n" if not hinglish else "Sahi bin batane se pehle ek chhota sawal:\n\n"
@@ -770,7 +776,7 @@ def _format_classification_and_education_reply(
 
     cat_blocks: list[str] = []
     for cat in matched_categories[:2]:
-        guidance = SCANNER_GUIDANCE.get(cat, {})
+        guidance = WASTE_CLASS_GUIDANCE.get(cat, {})
         if lang == "hi":
             # Pull the Hindi curated body directly from the context item when available
             hi_body = ""
@@ -796,14 +802,14 @@ def _format_classification_and_education_reply(
         reply = (
             "सत्यापित SMSI कचरा प्रबंधन मार्गदर्शन:\n\n"
             f"{body_sections}\n\n"
-            f"ध्यान दें: {SCANNER_DISCLAIMER} आप चाहें तो तस्वीर से जांच के लिए Waste Scanner या विस्तृत पाठ के लिए Education Hub देख सकते हैं।"
+            f"ध्यान दें: {_ASSISTANT_DISCLAIMER_HI} विस्तृत पाठ और सुरक्षित उदाहरणों के लिए आप Education Hub या Country Guides देख सकते हैं।"
         )
     else:
         lead = "SMSI Verified Waste Segregation Guidance:\n\n" if not hinglish else "Namaste! Sahi segregation (Geela / Sookha / Hazardous / E-Waste) ke niyam:\n\n"
         reply = (
             f"{lead}"
             f"{body_sections}\n\n"
-            f"Next Steps & Note: {SCANNER_DISCLAIMER} You can also test a photo in SMSI Waste Scanner or read full safety guides in Education Hub."
+            f"Next Steps & Note: {_ASSISTANT_DISCLAIMER_EN} Explore full safety guides in Education Hub or municipal rules in Country Guides."
         )
 
     link_candidates.extend(

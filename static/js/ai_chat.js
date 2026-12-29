@@ -289,16 +289,21 @@ export function initAiChatWidget(rootEl) {
     try {
       let token = await ensureChatSession(false);
       let response = await postChatRequest(trimmed, priorHistory, token);
-      if (response.status === 403) {
-        token = await ensureChatSession(true);
-        response = await postChatRequest(trimmed, priorHistory, token);
-      }
-
       let data = null;
       try {
         data = await response.json();
       } catch (_jsonErr) {
         data = null;
+      }
+
+      if (response.status === 403 && (!data || !data.error_code || data.error_code === "csrf_invalid")) {
+        token = await ensureChatSession(true);
+        response = await postChatRequest(trimmed, priorHistory, token);
+        try {
+          data = await response.json();
+        } catch (_jsonErr) {
+          data = null;
+        }
       }
 
       if (data) {

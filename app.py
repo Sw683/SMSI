@@ -228,9 +228,18 @@ def create_app(config_class=Config) -> Flask:
             and "Set-Cookie" not in response.headers
         ):
             info_age = app.config["INFO_PAGE_CACHE_MAX_AGE"]
-            # If a user has a persisted session language (without explicit ?lang= in URL),
-            # mark cache 'private' so shared CDNs never serve one user's language to another.
-            if "lang" in session and "lang" not in request.args:
+            # Never public-cache responses containing any session-specific user or CSRF data.
+            has_session_specific_info = bool(
+                session.get(USER_SESSION_KEY)
+                or session.get(CSRF_SESSION_KEY)
+                or getattr(g, "_smsi_has_session_data", False)
+                or any(key != "lang" for key in session.keys())
+            )
+            if has_session_specific_info:
+                response.headers["Cache-Control"] = "no-store"
+            elif "lang" in session and "lang" not in request.args:
+                # If a user has a persisted session language (without explicit ?lang= in URL),
+                # mark cache 'private' so shared CDNs never serve one user's language to another.
                 response.headers["Cache-Control"] = f"private, max-age={info_age}"
             else:
                 response.headers["Cache-Control"] = f"public, max-age={info_age}"
@@ -292,6 +301,16 @@ def create_app(config_class=Config) -> Flask:
             if toolbar_user is not None:
                 toolbar_csrf_token = get_or_create_csrf_token(session)
 
+        chat_csrf_token = session.get(CSRF_SESSION_KEY, "")
+        if (
+            toolbar_user is not None
+            or bool(toolbar_csrf_token)
+            or bool(chat_csrf_token)
+            or bool(session.get(USER_SESSION_KEY))
+            or bool(session.get(CSRF_SESSION_KEY))
+        ):
+            g._smsi_has_session_data = True
+
         return {
             "app_name": app.config["APP_NAME"],
             "app_vision": app.config["VISION"],
@@ -307,7 +326,7 @@ def create_app(config_class=Config) -> Flask:
             "server_utc_now": get_utc_iso_now(),
             "toolbar_user": toolbar_user,
             "toolbar_csrf_token": toolbar_csrf_token,
-            "chat_csrf_token": session.get(CSRF_SESSION_KEY, ""),
+            "chat_csrf_token": chat_csrf_token,
             "ai_chat_max_message_length": app.config.get("AI_CHAT_MAX_MESSAGE_LENGTH", 1000),
         }
 

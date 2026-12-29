@@ -456,6 +456,7 @@ function initAiChatLauncher() {
   }
 
   let controllerPromise = null;
+  let isLoadingController = false;
 
   function loadChatController() {
     if (controllerPromise) {
@@ -465,16 +466,23 @@ function initAiChatLauncher() {
     if (!moduleUrl) {
       return Promise.resolve(null);
     }
+    isLoadingController = true;
     controllerPromise = import(moduleUrl)
       .then((mod) => mod.initAiChatWidget(rootEl))
       .catch(() => {
         controllerPromise = null;
         return null;
+      })
+      .finally(() => {
+        isLoadingController = false;
       });
     return controllerPromise;
   }
 
   launcherBtn.addEventListener("click", () => {
+    if (isLoadingController) {
+      return;
+    }
     loadChatController().then((controller) => {
       if (controller) {
         controller.togglePanel();
