@@ -8,12 +8,21 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from bson import ObjectId
 from app import create_app
 from db.ai_schemas import AI_GLOBAL_SETTINGS_DOC_ID, AI_LOGS_COLLECTION
-from db.init_db import ensure_ai_database, ensure_community_database
+from db.community_schemas import COMMUNITY_USERS_COLLECTION
+from db.init_db import (
+    ensure_ai_database,
+    ensure_community_database,
+    ensure_global_resources,
+    ensure_visual_learning_modules,
+    initialize_educational_database,
+)
 from i18n.loader import find_missing_translation_keys, load_language_file
 from services.ai_usage_service import get_actor_quota_status
 from services.auth_service import login_user_session, register_community_user
+from services.education_service import clear_education_caches
 from services.smart_assistant_service import (
     _VERIFIED_NAV_ROUTES,
     generate_smart_assistant_reply,
@@ -430,3 +439,278 @@ console.log(JSON.stringify({ afterOpen, afterCloseBtn, afterEscape, afterSurveyE
         self.assertTrue(state["afterEscape"]["escPrevented"])
         self.assertTrue(state["afterSurveyEvent"]["hidden"])
         self.assertEqual(state["afterSurveyEvent"]["active"], "waste-survey-modal")
+
+    def test_chat_endpoint_requires_post_and_health_checks_succeed(self):
+        fake_health = {
+            "connected": True,
+            "ping_ok": True,
+            "database": "smsi_db",
+            "latency_ms": 12.5,
+            "message": "Successfully connected to MongoDB Atlas and verified ping.",
+        }
+        with patch("app.test_database_connection", return_value=fake_health):
+            health_resp = self.client.get("/api/health")
+        self.assertEqual(health_resp.status_code, 200)
+        health_body = health_resp.get_json()
+        self.assertEqual(health_body["status"], "ok")
+        self.assertTrue(health_body["database_connected"])
+        self.assertEqual(health_body["database_name"], "smsi_db")
+
+        status_resp = self.client.get("/api/chat/status")
+        self.assertEqual(status_resp.status_code, 200)
+        status_body = status_resp.get_json()
+        self.assertEqual(status_body["mode"], "free_rule_based")
+        self.assertFalse(status_body["paid_api_enabled"])
+
+        get_chat_resp = self.client.get("/api/chat")
+        self.assertEqual(get_chat_resp.status_code, 405)
+
+        csrf = self.bootstrap(ip="198.51.100.51")
+        post_chat_resp = self.ask("Where should clean cardboard go?", csrf, ip="198.51.100.51")
+        self.assertEqual(post_chat_resp.status_code, 200)
+        self.assertIn("reply", post_chat_resp.get_json())
+
+    def test_widget_renders_on_homepage_and_all_intended_pages(self):
+        clear_education_caches()
+        self.addCleanup(clear_education_caches)
+        initialize_educational_database(self.db, seed_samples=True)
+        ensure_visual_learning_modules(self.db)
+        ensure_global_resources(self.db)
+
+        routes_to_check = (
+            "/",
+            "/education",
+            "/waste-to-business",
+            "/waste-to-business/vermicompost-composting",
+            "/resources",
+            "/countries",
+            "/countries/india",
+            "/community",
+            "/community/auth/login",
+            "/community/auth/register",
+            "/solutions",
+            "/about",
+            "/contact",
+            "/contribute",
+            "/guidelines",
+            "/legal",
+        )
+        with (
+            patch("routes.community.get_database", return_value=self.db),
+            patch("services.education_service.get_database", return_value=self.db),
+            patch(
+                "app.search_global_resources",
+                return_value=([], {"resource_types": [], "categories": [], "countries": [], "guidance_kinds": []}),
+            ),
+        ):
+            for route in routes_to_check:
+                resp = self.client.get(route)
+                self.assertEqual(resp.status_code, 200, msg=f"Route failed: {route}")
+                html = resp.get_data(as_text=True)
+                self.assertIn('id="smsi-ai-chat-root"', html, msg=f"Missing widget root on {route}")
+                self.assertIn('id="ai-chat-launcher"', html, msg=f"Missing launcher on {route}")
+                self.assertIn('id="ai-chat-quick-prompts"', html, msg=f"Missing suggested prompts on {route}")
+                self.assertIn('id="ai-chat-clear-btn"', html, msg=f"Missing clear button on {route}")
+                self.assertIn("ai_chat.css", html, msg=f"Missing ai_chat.css on {route}")
+                self.assertIn("main.js", html, msg=f"Missing main.js on {route}")
+
+            lang_resp = self.client.post("/set-language", data={"lang": "hi", "next": "/"})
+            self.assertEqual(lang_resp.status_code, 302)
+            hi_home = self.client.get("/").get_data(as_text=True)
+            self.assertIn("साफ़ करें", hi_home)
+            self.assertIn("भेजें", hi_home)
+
+    def test_real_community_login_admin_quota_and_per_minute_rate_limit(self):
+        member = register_community_user(
+            self.db,
+            username="logintestuser",
+            email="logintest@example.test",
+            password="StrongPassword9!",
+        )
+        with (
+            patch("routes.community.get_database", return_value=self.db),
+            patch("services.education_service.get_database", return_value=self.db),
+        ):
+            login_page = self.client.get("/community/auth/login", environ_base={"REMOTE_ADDR": "198.51.100.61"})
+            self.assertEqual(login_page.status_code, 200)
+            with self.client.session_transaction() as sess:
+                form_csrf = sess["_community_csrf_token"]
+            login_resp = self.client.post(
+                "/community/auth/login",
+                data={
+                    "csrf_token": form_csrf,
+                    "email": "logintest@example.test",
+                    "password": "StrongPassword9!",
+                },
+                environ_base={"REMOTE_ADDR": "198.51.100.61"},
+            )
+            self.assertEqual(login_resp.status_code, 302)
+
+            status_resp = self.client.get("/api/chat/status", environ_base={"REMOTE_ADDR": "198.51.100.61"})
+            status_body = status_resp.get_json()
+            self.assertEqual(status_body["role"], "member")
+            self.assertTrue(status_body["is_authenticated"])
+            self.assertEqual(status_body["daily_limit"], 20)
+
+            csrf = self.bootstrap(ip="198.51.100.61")
+            # Enable standard 5/minute limit (member daily limit is 20, so 6th request in 60s hits minute limit)
+            self.db["ai_settings"].update_one(
+                {"_id": AI_GLOBAL_SETTINGS_DOC_ID},
+                {"$set": {"per_minute_limit": 5}},
+            )
+            self.app.config["AI_CHAT_PER_MINUTE_LIMIT"] = 5
+
+            member_reply = self.ask("Where should used batteries go?", csrf, ip="198.51.100.61")
+            self.assertEqual(member_reply.status_code, 200)
+            self.assertEqual(member_reply.get_json()["role"], "member")
+
+            for idx in range(4):
+                ok_resp = self.ask(f"Sorting item {idx + 2}", csrf, ip="198.51.100.61")
+                self.assertEqual(ok_resp.status_code, 200)
+
+            rate_limited = self.ask("Sixth question in same minute", csrf, ip="198.51.100.61")
+            self.assertEqual(rate_limited.status_code, 429)
+            self.assertEqual(rate_limited.get_json()["limit_scope"], "minute")
+            self.assertIn("Retry-After", rate_limited.headers)
+
+        # Verify admin daily quota resolution (100/day)
+        self.db[COMMUNITY_USERS_COLLECTION].update_one(
+            {"_id": ObjectId(member["id"])},
+            {"$set": {"role": "admin"}},
+        )
+        admin_status = self.client.get("/api/chat/status", environ_base={"REMOTE_ADDR": "198.51.100.61"}).get_json()
+        self.assertEqual(admin_status["role"], "admin")
+        self.assertEqual(admin_status["daily_limit"], 100)
+
+    def test_frontend_js_suggested_prompts_clear_and_toggle(self):
+        root_dir = Path(self.app.root_path)
+        js_path = (root_dir / "static" / "js" / "ai_chat.js").resolve()
+        node_script = """
+import { pathToFileURL } from "node:url";
+const jsUrl = pathToFileURL(process.argv[1]).href;
+const elements = new Map();
+function makeEl(tag, id = "") {
+  const attrs = {};
+  const listeners = {};
+  const children = [];
+  const el = {
+    tagName: tag.toUpperCase(),
+    id,
+    hidden: false,
+    disabled: false,
+    value: "",
+    maxLength: 1000,
+    scrollHeight: 100,
+    scrollTop: 0,
+    dataset: { chatApiUrl: "/api/chat", chatSessionUrl: "/api/chat/session", chatStatusUrl: "/api/chat/status", csrf: "csrf-tok", strings: "{}" },
+    children,
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return attrs[k] ?? null; },
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    dispatch(type, ev = { preventDefault() {} }) { for (const fn of listeners[type] || []) fn(ev); },
+    append(...nodes) { children.push(...nodes); },
+    appendChild(node) { children.push(node); return node; },
+    replaceChildren() { children.length = 0; },
+    querySelectorAll(sel) {
+      if (id === "ai-chat-quick-prompts" && sel === "[data-chat-prompt]") {
+        return elements.get("quick-chip-1") ? [elements.get("quick-chip-1")] : [];
+      }
+      return [];
+    },
+    focus() { el._focused = true; },
+    get childElementCount() { return children.length; },
+  };
+  if (id) elements.set(id, el);
+  return el;
+}
+for (const [tag, id] of [
+  ["button", "ai-chat-launcher"],
+  ["section", "ai-chat-panel"],
+  ["button", "ai-chat-close-btn"],
+  ["button", "ai-chat-clear-btn"],
+  ["div", "ai-chat-messages"],
+  ["div", "ai-chat-quick-prompts"],
+  ["div", "ai-chat-loading"],
+  ["div", "ai-chat-error"],
+  ["form", "ai-chat-form"],
+  ["textarea", "ai-chat-input"],
+  ["span", "ai-chat-char-count"],
+  ["button", "ai-chat-send-btn"],
+]) makeEl(tag, id);
+elements.get("ai-chat-panel").hidden = true;
+const chip = makeEl("button", "quick-chip-1");
+chip.setAttribute("data-chat-prompt", "How do I separate wet and dry kitchen waste?");
+const fetchCalls = [];
+globalThis.document = {
+  getElementById(id) { return elements.get(id) || null; },
+  createElement(tag) { return makeEl(tag); },
+  addEventListener() {},
+  documentElement: { lang: "en" },
+};
+globalThis.fetch = async (url, init = {}) => {
+  fetchCalls.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null });
+  if (String(url).includes("/api/chat/status")) {
+    return { ok: true, status: 200, async json() { return { max_message_length: 1000 }; } };
+  }
+  return { ok: true, status: 200, async json() { return { reply: "Keep kitchen scraps in Wet Waste.", links: [] }; } };
+};
+const { initAiChatWidget } = await import(jsUrl);
+const ctrl = initAiChatWidget(makeEl("div", "smsi-ai-chat-root"));
+
+// Toggle open & close
+ctrl.togglePanel();
+const openedHidden = elements.get("ai-chat-panel").hidden;
+ctrl.togglePanel();
+const closedHidden = elements.get("ai-chat-panel").hidden;
+ctrl.togglePanel();
+
+// Empty input error does not invoke POST /api/chat
+elements.get("ai-chat-input").value = "   ";
+elements.get("ai-chat-form").dispatch("submit");
+const emptyErrorHidden = elements.get("ai-chat-error").hidden;
+const fetchCountAfterEmpty = fetchCalls.filter((c) => c.method === "POST").length;
+
+// Clicking suggested prompt chip sends POST /api/chat and hides quick prompts
+chip.dispatch("click");
+await new Promise((r) => setTimeout(r, 20));
+const promptsHiddenAfterSend = elements.get("ai-chat-quick-prompts").hidden;
+const msgCountAfterSend = elements.get("ai-chat-messages").children.length;
+
+// Clear conversation resets messages to 1 welcome bubble, clears history, and restores prompts
+elements.get("ai-chat-clear-btn").dispatch("click");
+const promptsHiddenAfterClear = elements.get("ai-chat-quick-prompts").hidden;
+const msgCountAfterClear = elements.get("ai-chat-messages").children.length;
+
+// Next send has empty history
+await ctrl.sendMessage("Follow-up after clear");
+const lastPost = fetchCalls.filter((c) => c.method === "POST").pop();
+console.log(JSON.stringify({
+  openedHidden,
+  closedHidden,
+  emptyErrorHidden,
+  fetchCountAfterEmpty,
+  promptsHiddenAfterSend,
+  msgCountAfterSend,
+  promptsHiddenAfterClear,
+  msgCountAfterClear,
+  lastMethod: lastPost.method,
+  lastHistoryLen: lastPost.body.history.length,
+}));
+"""
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script, str(js_path)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        out = json.loads(proc.stdout.strip())
+        self.assertFalse(out["openedHidden"])
+        self.assertTrue(out["closedHidden"])
+        self.assertFalse(out["emptyErrorHidden"])
+        self.assertEqual(out["fetchCountAfterEmpty"], 0)
+        self.assertTrue(out["promptsHiddenAfterSend"])
+        self.assertEqual(out["msgCountAfterSend"], 2)
+        self.assertFalse(out["promptsHiddenAfterClear"])
+        self.assertEqual(out["msgCountAfterClear"], 1)
+        self.assertEqual(out["lastMethod"], "POST")
+        self.assertEqual(out["lastHistoryLen"], 0)
